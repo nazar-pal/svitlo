@@ -16,8 +16,7 @@ export function formatDuration(ms: number): string {
 
 export function formatHours(hours: number, t: TFunction): string {
   const minutes = Math.round(hours * 60)
-  if (minutes < 60) return `${minutes}${t('time.m')}`
+  if (minutes < 60) return t('time.minutes', { value: minutes })
   const tenths = Math.round(hours * 10) / 10
-  if (tenths < 10) return `${tenths.toFixed(1)}${t('time.h')}`
-  return `${Math.round(hours)}${t('time.h')}`
+  return t('time.hours', { value: tenths < 10 ? tenths : Math.round(hours) })
 }

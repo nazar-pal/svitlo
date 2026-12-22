@@ -297,6 +297,17 @@ describe('StartupCoordinator', () => {
     await waitFor(() => expect(probe().phase).toBe('ready'))
   })
 
+  it('keeps one connection when the first sync completes', async () => {
+    const fake = createFakePowerSyncRuntime()
+    await renderCoordinator(fake)
+    await act(async () => fake.resolveInit())
+    await act(async () => fake.setHasSynced(true))
+
+    expect(probe().phase).toBe('ready')
+    expect(fake.connectMock).toHaveBeenCalledTimes(1)
+    expect(fake.disconnectMock).not.toHaveBeenCalled()
+  })
+
   it('transitions to db-failed when init rejects', async () => {
     const fake = createFakePowerSyncRuntime()
     const { getByText, queryByText } = await renderCoordinator(fake)

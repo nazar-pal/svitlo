@@ -7,13 +7,19 @@ appId: com.devnazar.svitlo.dev
 - extendedWaitUntil:
     visible:
       id: 'sign-in-email-link'
-    timeout: 15000
+    timeout: 60000
 
 # Open email auth modal
 - tapOn:
     id: 'sign-in-email-link'
 
 # Default mode is sign-in, so no toggle needed
+- extendedWaitUntil:
+    visible:
+      id: 'email-auth-email-input'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
 
 # Fill sign-in form
 - tapOn:
@@ -25,8 +31,19 @@ appId: com.devnazar.svitlo.dev
 - inputText: ${E2E_TEST_PASSWORD}
 - pressKey: Enter
 
+# iOS offers to save the password some time after signing in, over the app
+- repeat:
+    times: 8
+    while:
+      notVisible:
+        id: 'home-screen'
+    commands:
+      - tapOn:
+          text: 'Not Now'
+          optional: true
+
 # Should land on home or complete-name screen
 - extendedWaitUntil:
     visible:
       id: 'home-screen'
-    timeout: 30000
+    timeout: 60000

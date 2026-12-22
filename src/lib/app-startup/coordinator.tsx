@@ -73,17 +73,18 @@ export function StartupCoordinator({
     }
   }, [state.phase, runtime])
 
-  // Drive connect/disconnect from session status. Same semantics as the
-  // old PowerSyncProvider effect: connect when session is valid and the DB
-  // is open; cleanup disconnects on any transition away from valid.
+  // Connect while the database is open and the session is valid. A boolean, so
+  // that moving from first-sync to ready does not reconnect.
+  const shouldConnect =
+    (state.phase === 'first-sync' || state.phase === 'ready') &&
+    sessionStatus === 'valid'
   useEffect(() => {
-    if (state.phase !== 'first-sync' && state.phase !== 'ready') return
-    if (sessionStatus !== 'valid') return
+    if (!shouldConnect) return
     runtime.connect()
     return () => {
       runtime.disconnect()
     }
-  }, [state.phase, sessionStatus, runtime])
+  }, [shouldConnect, runtime])
 
   // Advance out of first-sync once PowerSync reports its initial sync is
   // complete. `hasSynced` only matters in first-sync — the reducer ignores

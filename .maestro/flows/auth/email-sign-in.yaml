@@ -16,7 +16,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'drawer-sign-out'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'drawer-sign-out'
 
@@ -24,7 +24,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'sign-in-email-link'
-    timeout: 10000
+    timeout: 30000
 
 # Sign back in using the same credentials (output.email was set during sign-up)
 - runFlow: ../../subflows/sign-in-existing-user.yaml

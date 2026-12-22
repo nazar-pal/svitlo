@@ -150,7 +150,9 @@ export default function EmailAuthScreen() {
             }
             secureTextEntry
             autoCapitalize="none"
-            textContentType={isSignUp ? 'newPassword' : 'password'}
+            // This form exists only in development builds. With a password type,
+            // iOS suggests a strong password, which swallows typed text.
+            textContentType="oneTimeCode"
             returnKeyType={isSignUp ? 'next' : 'done'}
             onSubmitEditing={() =>
               isSignUp ? confirmPasswordRef.current?.focus() : submit()
@@ -166,7 +168,7 @@ export default function EmailAuthScreen() {
               placeholder={t('auth.confirmPasswordPlaceholder')}
               secureTextEntry
               autoCapitalize="none"
-              textContentType="newPassword"
+              textContentType="oneTimeCode"
               returnKeyType="done"
               onSubmitEditing={submit}
             />

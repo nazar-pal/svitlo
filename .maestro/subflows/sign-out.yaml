@@ -1,0 +1,16 @@
+appId: com.devnazar.svitlo.dev
+---
+# Reusable subflow: Sign out from the drawer and wait for the sign-in screen.
+
+- tapOn:
+    id: 'drawer-toggle'
+- extendedWaitUntil:
+    visible:
+      id: 'drawer-sign-out'
+    timeout: 30000
+- tapOn:
+    id: 'drawer-sign-out'
+- extendedWaitUntil:
+    visible:
+      id: 'sign-in-email-link'
+    timeout: 60000

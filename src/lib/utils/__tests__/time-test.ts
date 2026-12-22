@@ -66,8 +66,8 @@ describe('formatHours', () => {
     expect(formatHours(0.99, t)).toBe('59m')
   })
 
-  it('rolls over to the next unit instead of showing 60m or 10.0h', () => {
-    expect(formatHours(0.995, t)).toBe('1.0h')
+  it('rolls over to the next unit instead of showing 60m', () => {
+    expect(formatHours(0.995, t)).toBe('1h')
     expect(formatHours(9.96, t)).toBe('10h')
   })
 
@@ -75,8 +75,8 @@ describe('formatHours', () => {
     expect(formatHours(3.5, t)).toBe('3.5h')
   })
 
-  it('formats exactly 1 hour with one decimal', () => {
-    expect(formatHours(1.0, t)).toBe('1.0h')
+  it('drops the decimal from whole hours', () => {
+    expect(formatHours(1.0, t)).toBe('1h')
   })
 
   it('rounds large hours to integer', () => {
@@ -88,6 +88,9 @@ describe('formatHours', () => {
   })
 
   it('uses the language of the given t', () => {
-    expect(formatHours(10, getFixedT('uk'))).toBe('10год')
+    const ukT = getFixedT('uk')
+    expect(formatHours(10, ukT)).toBe('10\u00a0год')
+    expect(formatHours(5.6, ukT)).toBe('5,6\u00a0год')
+    expect(formatHours(0.5, ukT)).toBe('30\u00a0хв')
   })
 })

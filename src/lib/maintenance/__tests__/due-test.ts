@@ -406,7 +406,9 @@ describe('computeNextMaintenance', () => {
 describe('formatMaintenanceLabel', () => {
   it('uses the language of the given t', () => {
     const info = { hoursRemaining: 10, daysRemaining: null }
-    expect(formatMaintenanceLabel(info, getFixedT('uk'))).toBe('через 10год')
+    expect(formatMaintenanceLabel(info, getFixedT('uk'))).toBe(
+      'через 10\u00a0год'
+    )
   })
 
   describe('overdue', () => {
@@ -418,7 +420,7 @@ describe('formatMaintenanceLabel', () => {
         },
         t
       )
-      expect(label).toBe('5.0h overdue')
+      expect(label).toBe('5h overdue')
     })
 
     it('formats days only', () => {
@@ -479,7 +481,7 @@ describe('formatMaintenanceLabel', () => {
         },
         t
       )
-      expect(label).toBe('in 5.0h')
+      expect(label).toBe('in 5h')
     })
 
     it('formats days only', () => {

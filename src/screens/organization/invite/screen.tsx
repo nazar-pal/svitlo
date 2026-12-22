@@ -36,7 +36,7 @@ function InviteForm({ userId, orgId }: { userId: string; orgId: string }) {
       submitIcon="paperplane.fill"
       formError={formError}
     >
-      <Text className="text-muted text-3.75 leading-5.5">
+      <Text className="text-muted text-[15px] leading-5.5">
         {t('organization.inviteDesc')}
       </Text>
 

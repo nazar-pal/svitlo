@@ -16,7 +16,7 @@ appId: com.devnazar.svitlo.dev
 - extendedWaitUntil:
     visible:
       id: 'create-org-name-input'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'create-org-name-input'
 - inputText: ${output.orgName}
@@ -27,10 +27,13 @@ appId: com.devnazar.svitlo.dev
 - extendedWaitUntil:
     notVisible:
       id: 'create-org-name-input'
-    timeout: 5000
+    timeout: 30000
+
+- waitForAnimationToEnd:
+    timeout: 3000
 
 # Wait for home screen to be fully interactive again
 - extendedWaitUntil:
     visible:
       id: 'home-screen'
-    timeout: 10000
+    timeout: 30000

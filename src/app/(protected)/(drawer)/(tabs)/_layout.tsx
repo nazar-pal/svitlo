@@ -59,10 +59,7 @@ export default function AppTabs() {
           <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" />
         </NativeTabs.Trigger>
 
-        <NativeTabs.Trigger
-          name="members"
-          role={isLiquidGlassAvailable() ? 'search' : undefined}
-        >
+        <NativeTabs.Trigger name="members">
           <NativeTabs.Trigger.Label selectedStyle={{ color: accentColor }}>
             {t('tabs.members')}
           </NativeTabs.Trigger.Label>

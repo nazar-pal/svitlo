@@ -226,12 +226,12 @@ function MaintenanceListItem({
 
             <View className="flex-1 gap-1">
               <Text
-                className="text-foreground text-4.25 font-semibold"
+                className="text-foreground text-[17px] font-semibold"
                 numberOfLines={1}
               >
                 {item.taskName}
               </Text>
-              <Text className="text-muted text-3.25" numberOfLines={1}>
+              <Text className="text-muted text-[13px]" numberOfLines={2}>
                 {generatorTitle}
                 {' · '}
                 <Text className={statusColorClass}>{statusText}</Text>

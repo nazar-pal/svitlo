@@ -29,7 +29,7 @@ export function EmptyState({
           {title}
         </Text>
         {description ? (
-          <Text className="text-muted text-3.75 max-w-70 text-center leading-5.5">
+          <Text className="text-muted max-w-70 text-center text-[15px] leading-5.5">
             {description}
           </Text>
         ) : null}

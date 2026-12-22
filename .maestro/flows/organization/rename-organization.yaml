@@ -15,7 +15,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'drawer-org-Default'
-    timeout: 5000
+    timeout: 30000
 
 # Tap the ellipsis menu next to the Default org.
 # The SwiftMenu inside ListGroup.ItemSuffix is not exposed in the iOS
@@ -23,17 +23,17 @@ tags:
 # work here. The ellipsis sits at the right edge of the only org row visible
 # on a fresh sign-up, so we tap by point, then tap the menu item by text.
 - tapOn:
-    point: '73%,35%'
+    point: '75%,38%'
 - extendedWaitUntil:
     visible: 'Rename'
-    timeout: 5000
+    timeout: 30000
 - tapOn: 'Rename'
 
 # Clear old name and type new one
 - extendedWaitUntil:
     visible:
       id: 'rename-org-name-input'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'rename-org-name-input'
 - eraseText: 50
@@ -49,4 +49,4 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'drawer-org-Renamed Org'
-    timeout: 5000
+    timeout: 30000

@@ -112,7 +112,7 @@ export function GeneratorCarousel({
 
       <SafeAreaView
         testID="home-screen"
-        edges={{ bottom: true }}
+        edges={{ top: true, bottom: true }}
         className="bg-background flex-1"
       >
         <Animated.FlatList

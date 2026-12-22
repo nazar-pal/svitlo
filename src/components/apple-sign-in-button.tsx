@@ -37,7 +37,7 @@ export function AppleSignInButton({
           onPress={onPress}
         />
         {isSigningIn && (
-          <View className="rounded-3.5 absolute inset-0 items-center justify-center bg-black/60 dark:bg-white/60">
+          <View className="absolute inset-0 items-center justify-center rounded-[14px] bg-black/60 dark:bg-white/60">
             <Spinner color={isDark ? 'black' : 'white'} />
           </View>
         )}

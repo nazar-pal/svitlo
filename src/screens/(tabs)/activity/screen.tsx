@@ -151,7 +151,7 @@ export default function ActivityScreen() {
   }
 
   const pickerContent = (
-    <Host matchContents style={{ height: 31 }}>
+    <Host style={{ height: 31 }}>
       <Picker<Filter>
         selection={filter}
         onSelectionChange={value => {

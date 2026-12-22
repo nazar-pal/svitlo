@@ -8,11 +8,13 @@ End-to-end tests for the iOS development build, run with [Maestro](https://maest
 .maestro/
 ├── config.yaml         # workspace config (appId, env, flow glob)
 ├── flows/              # one file per user-facing scenario
+│   ├── account/
 │   ├── auth/
 │   ├── generators/
 │   ├── maintenance/
 │   ├── navigation/
 │   └── organization/
+├── outage/             # steps of e2e/backend-outage.sh, not run on their own
 └── subflows/           # reusable building blocks called via runFlow
 ```
 
@@ -22,38 +24,37 @@ everything matching `flows/**` (see `config.yaml`).
 
 ## Running locally
 
+Install [Maestro](https://docs.maestro.dev/getting-started/installing-maestro)
+2.14 or later and Docker, boot an English iOS simulator, and install the dev
+build on it once with `bun run ios`. Then, in separate terminals:
+
+```bash
+bun run e2e:backend       # throwaway Postgres + PowerSync in Docker
+bun run e2e:dev           # the app server, pointed at that backend
+bun run ai:stub           # stands in for Google Gemini
+```
+
 ```bash
 bun run e2e               # all flows
 bun run e2e:auth          # one category
 bun run e2e:smoke         # only flows tagged "smoke"
+bun run e2e:outage        # nothing is lost when the database goes away
+bun run e2e:backend:down  # stop the backend and erase its data
 ```
 
-Requires:
+When port 8081 is taken, start the app server with `METRO_PORT=8082 bun run
+e2e:dev` and pass the same port to Maestro: `bun run e2e -e METRO_PORT=8082`.
 
-- A booted iOS simulator (use `xcrun simctl list devices` to confirm).
-- The dev build installed on that simulator (`bun run ios` once, or any
-  EAS development build of the `dev` variant).
-- Metro running on `http://localhost:8081` — `launch-dev-app.yaml` deep-links
-  into it. Start it with `bun run dev`.
+To run faster, boot two simulators and split the flows between them:
+`maestro --device <id>,<id> test --shard-split 2 .maestro/`.
 
-The `E2E_TEST_PASSWORD` env var is set in `config.yaml` and is the password
-all generated test accounts use.
+Every flow signs up its own user, so flows do not depend on each other.
 
 ## Environment isolation — IMPORTANT
 
-These flows hit the **real backend** that the dev build was compiled against
-(Neon Postgres + the PowerSync sync service). Every run that goes through
-`setup-signed-in-user`:
-
-1. Generates a fresh user `e2e-${Date.now()}@test.svitlo.app`.
-2. Triggers the BetterAuth `user.create.after` hook, which auto-creates a
-   `Default` organization server-side.
-3. Leaves all of that data behind. **There is no teardown.**
-
-Do **not** run these flows against staging or production. Only run against a
-dev backend you are comfortable accumulating throwaway `*@test.svitlo.app`
-users in. A scheduled purge of test data is a known gap — see "Known gaps"
-below.
+`bun run e2e:dev` takes its settings from `e2e/backend/local.env`, which wins
+over `.env.local`. Do not run the flows against `bun run dev`: that server uses
+the database in `.env.local`, and the flows create users and delete accounts.
 
 ## Authoring conventions
 
@@ -109,7 +110,10 @@ Examples actually used in this app:
 - `home-actions-menu`, `home-action-settings`, `home-action-maintenance`
 - `drawer-org-${name}`, `drawer-create-org`
 - `email-auth-name-input`, `email-auth-email-input`, `email-auth-toggle-mode`
-- `create-gen-title-input`, `create-gen-manual-mode`
+- `create-gen-title-input`, `create-gen-manual-mode`, `create-gen-ai-mode`
+- `home-start-stop-button`, `home-status-label` (only on the current card)
+- `drawer-privacy-policy`, `drawer-delete-account`
+- `invitation-accept`, `invitation-decline`, `sync-rejections`
 - `gen-settings-title-input`, `gen-settings-delete`
 - `create-template-name-input`, `create-template-hours-input`
 
@@ -141,15 +145,11 @@ levels.
 Several flows have load-bearing comments about iOS quirks. Read them before
 editing:
 
-- **Strong Password autofill** — `subflows/sign-up-fresh-user.yaml` uses
-  `pressKey: Enter` to advance between password fields instead of
-  `tapOn`. Tapping a password field directly triggers iOS auto-fill and
-  blocks input.
-- **iOS 26 floating tab bar** — `flows/navigation/tab-navigation.yaml`
-  visits the Members tab last. The Members screen has a search bar, which
-  on iOS 26 collapses sibling tab labels into a floating pill.
-- **Dev FAB** — `src/lib/hide-dev-fab.ts` disables the Expo dev menu FAB
-  in dev builds so it doesn't intercept taps on `header-submit`.
+- **Password autofill** — the password fields use
+  `textContentType="oneTimeCode"`, because iOS otherwise suggests a strong
+  password that swallows typed text.
+- **Dev menu** — `launch-dev-app.yaml` opens the app with `disableAutoLaunch`
+  and `disableFab`, so the Expo dev menu never covers the app.
 - **ListGroup accessibility labels** — HeroUI Native's `ListGroup.Item`
   rolls children into a single iOS accessibility label like
   `"icon, Title, Description"`. Use a regex when matching by text:
@@ -164,32 +164,16 @@ editing:
 
 Flows declare `tags:` in their frontmatter. Current tags:
 
-- `auth` `generators` `maintenance` `navigation` `organization` `team` —
-  category tags, one per flow
-- `smoke` — quickest "is anything totally broken" run; currently
-  `email-sign-up` and `tab-navigation`
+- `account` `auth` `generators` `maintenance` `navigation` `organization` —
+  category tags, one per flow; `team` and `ai` mark flows across categories
+- `smoke` — quickest "is anything totally broken" run
 
 `bun run e2e:smoke` filters by the `smoke` tag.
 
 ## Known gaps
 
-Captured here so they don't get rediscovered every quarter.
-
-1. **No server-side cleanup.** Every run leaves test users, orgs,
-   generators, and invitations in Neon. No purge job exists. The longer
-   this goes unaddressed, the slower fresh sign-ups become as PowerSync
-   sync streams take longer on first connect.
-2. **No CI.** Flows are local-only — nothing runs them on PRs.
-3. **iOS only.** `config.yaml` targets `com.devnazar.svitlo.dev` (the iOS
-   dev bundle). Several flows depend on iOS-specific behavior. Web is not
-   covered (it shouldn't be — the web target is landing-only) and Android
-   is not currently a target per `CLAUDE.md`.
-4. **No offline scenario.** PowerSync local-first behavior is the entire
-   reason for the stack, but there's no flow that toggles the network and
-   verifies offline writes. Maestro's `setAirplaneMode` is a no-op on iOS
-   simulators, so this would need Network Link Conditioner or a custom
-   `runScript` — neither is set up.
-5. **Sign-up runs as setup for every test.** Each flow takes ~25s of
-   setup just to sign up a fresh account. A shared seed user with stable
-   data (used by every test that doesn't specifically exercise sign-up)
-   would cut suite runtime significantly. Currently not implemented.
+1. **Not in CI.** GitHub Actions runs the unit and integration tests; these
+   flows need a macOS runner with a simulator, so they run locally.
+2. **iOS only.** The web target is landing-only and Android is not a target.
+3. **Sign in with Apple is not covered.** The simulator cannot complete it
+   without an Apple account, so the flows use the development-only email form.

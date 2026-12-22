@@ -43,12 +43,13 @@ async function openSheet() {
     {
       _layout: () => <Stack />,
       index: () => <Text>home</Text>,
-      sheet: Sheet
+      // A real route name, because `router.push` only accepts those.
+      're-auth': Sheet
     },
     { initialUrl: '/' }
   )
-  await act(async () => router.push('/sheet'))
-  expect(screen).toHavePathname('/sheet')
+  await act(async () => router.push('/re-auth'))
+  expect(screen).toHavePathname('/re-auth')
 }
 
 describe('useSheetForm', () => {
@@ -72,7 +73,7 @@ describe('useSheetForm', () => {
     await fireEvent.changeText(screen.getByTestId('name'), 'Oil change')
     await act(async () => router.back())
 
-    expect(screen).toHavePathname('/sheet')
+    expect(screen).toHavePathname('/re-auth')
     expect(alert).toHaveBeenCalledTimes(1)
 
     const discard = alert.mock.calls[0][2]?.find(
@@ -102,6 +103,6 @@ describe('useSheetForm', () => {
     expect(screen.getByText('ALREADY_MEMBER')).toBeTruthy()
     await act(async () => router.back())
     expect(alert).toHaveBeenCalledTimes(1)
-    expect(screen).toHavePathname('/sheet')
+    expect(screen).toHavePathname('/re-auth')
   })
 })

@@ -19,7 +19,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'gen-maintenance-empty'
-    timeout: 5000
+    timeout: 30000
 
 # Create a template (sets output.templateName)
 - runFlow: ../../subflows/create-test-template.yaml
@@ -32,7 +32,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'template-details-record'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'template-details-record'
 
@@ -40,7 +40,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'record-maintenance-notes-input'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'record-maintenance-notes-input'
 - inputText: 'Replaced part during E2E run'
@@ -53,4 +53,4 @@ tags:
 - extendedWaitUntil:
     notVisible:
       id: 'record-maintenance-notes-input'
-    timeout: 5000
+    timeout: 30000

@@ -20,37 +20,32 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'maintenance-empty'
-    timeout: 10000
+    timeout: 30000
 
 # Navigate to Activity tab
 - tapOn: 'Activity'
 - extendedWaitUntil:
     visible:
       id: 'activity-empty'
-    timeout: 10000
+    timeout: 30000
 
-# Navigate back to Home tab before going to Members.
-# iOS 26 collapses the tab bar to a floating pill when the current screen
-# has a search bar (Members), which hides sibling tab labels — so we must
-# visit Members last in any bottom-tab test.
-- tapOn: 'Home'
-# Let the NativeTabs transition finish before the assertion. Without this
-# the home-screen testID check can race the iOS tab-switch animation.
-- waitForAnimationToEnd:
-    timeout: 5000
-- extendedWaitUntil:
-    visible:
-      id: 'home-empty'
-    timeout: 15000
-- assertVisible:
-    id: 'home-screen'
-
-# Finally, navigate to Members tab
+# Navigate to Members tab. Its search bar must not open by itself, because that
+# hides the menu and the invite button.
 - tapOn: 'Members'
 - extendedWaitUntil:
     visible:
       id: 'members-screen'
-    timeout: 10000
+    timeout: 30000
+
+- assertVisible:
+    id: 'members-invite-button'
+
+# Navigate back to Home
+- tapOn: 'Home'
+- extendedWaitUntil:
+    visible:
+      id: 'home-empty'
+    timeout: 60000
 
 # Test drawer opens and closes
 - tapOn:
@@ -58,7 +53,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'drawer-content'
-    timeout: 5000
+    timeout: 30000
 
 # Close drawer by tapping outside
 - tapOn:

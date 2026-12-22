@@ -1,0 +1,6 @@
+appId: com.devnazar.svitlo.dev
+---
+# Part 1 of e2e/backend-outage.sh: a signed-in user with one synced generator.
+- evalScript: ${output.email = OUTAGE_EMAIL}
+- runFlow: ../subflows/setup-signed-in-user.yaml
+- runFlow: ../subflows/create-test-generator.yaml

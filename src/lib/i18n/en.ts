@@ -663,8 +663,8 @@ export const en = {
   },
 
   time: {
-    h: 'h',
-    m: 'm'
+    hours: '{{value, number}}h',
+    minutes: '{{value, number}}m'
   },
 
   formats: {

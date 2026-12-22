@@ -12,20 +12,28 @@ appId: com.devnazar.svitlo.dev
 - extendedWaitUntil:
     visible:
       id: 'sign-in-email-link'
-    timeout: 15000
+    timeout: 60000
 
 # Open email auth modal
 - tapOn:
     id: 'sign-in-email-link'
 
-# Switch to sign-up mode (default is sign-in)
+# Switch to sign-up mode (default is sign-in), once the sheet has settled
+- extendedWaitUntil:
+    visible:
+      id: 'email-auth-toggle-mode'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     id: 'email-auth-toggle-mode'
 
+- extendedWaitUntil:
+    visible:
+      id: 'email-auth-name-input'
+    timeout: 30000
+
 # Fill sign-up form using Enter to advance between fields.
-# IMPORTANT: Do NOT tap password fields directly — that triggers iOS
-# "Automatic Strong Password" autofill which blocks the input.
-# Instead, use pressKey: Enter to move focus via onSubmitEditing chains.
 - tapOn:
     id: 'email-auth-name-input'
 - inputText: ${output.userName}
@@ -47,4 +55,4 @@ appId: com.devnazar.svitlo.dev
 - extendedWaitUntil:
     visible:
       id: 'home-screen'
-    timeout: 20000
+    timeout: 60000

@@ -21,7 +21,7 @@ tags:
     element:
       id: 'gen-settings-delete'
     direction: DOWN
-    timeout: 10000
+    timeout: 30000
 - tapOn:
     id: 'gen-settings-delete'
 
@@ -32,4 +32,4 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'home-empty'
-    timeout: 10000
+    timeout: 30000

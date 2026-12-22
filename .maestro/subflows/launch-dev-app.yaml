@@ -16,32 +16,16 @@ appId: com.devnazar.svitlo.dev
       '-AppleLanguages': '(en)'
       '-AppleLocale': 'en_US'
 
-# Deep link to dev server, bypassing the launcher screen
-- openLink: svitlo://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081
+# Deep link to the dev server, bypassing the launcher and the dev menu overlays
+- openLink: svitlo://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
 
-# Dismiss "Open in App?" system dialog if it appears
-- runFlow:
-    when:
-      visible: 'Open'
-    commands:
-      - tapOn: 'Open'
+# Confirm the iOS "Open in App?" dialog. It follows the simulator language, so
+# run the suite on an English simulator.
+- tapOn:
+    text: '^Open$'
+    optional: true
 
-# clearState always wipes UserDefaults, so the onboarding overlay always appears.
-# Wait for the JS bundle to load and the overlay to show, then dismiss it.
 - extendedWaitUntil:
-    visible: 'Continue'
-    timeout: 45000
-- tapOn: 'Continue'
-
-# Dismiss the Expo dev menu that sometimes opens after onboarding.
-# Note: the iOS "Open in App?" system dialog above follows the
-# simulator locale (not our app's locale). For deterministic runs on
-# non-English simulators, either run with `maestro start-device
-# --device-locale en_US`, or accept that the `when visible: 'Open'`
-# guard is a no-op and the deep link still opens.
-- runFlow:
-    when:
-      visible: 'Reload'
-    commands:
-      - tapOn:
-          point: '50%,30%'
+    visible:
+      id: 'sign-in-email-link'
+    timeout: 60000

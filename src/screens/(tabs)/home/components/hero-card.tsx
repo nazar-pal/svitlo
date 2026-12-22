@@ -144,7 +144,7 @@ function TimerText({
 }) {
   return (
     <Text
-      className={`text-13 text-center leading-none font-bold tracking-tight ${colorClass}`}
+      className={`text-center text-[52px] leading-none font-bold tracking-tight ${colorClass}`}
       style={{ fontVariant: ['tabular-nums'] }}
       numberOfLines={1}
       adjustsFontSizeToFit

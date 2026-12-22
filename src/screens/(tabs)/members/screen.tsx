@@ -162,7 +162,7 @@ export default function MembersScreen() {
         testID="members-screen"
         className="bg-background flex-1"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-5 pb-10"
+        contentContainerClassName="px-5 pb-10 pt-4"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
       >

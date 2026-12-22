@@ -210,7 +210,7 @@ export default function CreateGeneratorScreen() {
           extraKeyboardSpace={42}
         >
           <View className="mx-auto w-full max-w-150 gap-7">
-            <Text className="text-muted text-3.75 leading-5.5">
+            <Text className="text-muted text-[15px] leading-5.5">
               {t('generator.addDesc')}
             </Text>
 
@@ -277,7 +277,7 @@ export default function CreateGeneratorScreen() {
         extraKeyboardSpace={42}
       >
         <View className="mx-auto w-full max-w-150 gap-7">
-          <Text className="text-muted text-3.75 leading-5.5">
+          <Text className="text-muted text-[15px] leading-5.5">
             {t('generator.configureDesc', { model: form.values.model })}
           </Text>
 
@@ -328,7 +328,7 @@ function ChooseBlock({
           ) : null}
         </Alert>
       ) : null}
-      <PressableFeedback onPress={onAI}>
+      <PressableFeedback testID="create-gen-ai-mode" onPress={onAI}>
         <Card>
           <Card.Body>
             <Card.Title>{t('generator.autoFillAI')}</Card.Title>

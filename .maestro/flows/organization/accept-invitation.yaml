@@ -1,0 +1,72 @@
+appId: com.devnazar.svitlo.dev
+
+tags:
+  - organization
+  - team
+
+---
+# Accept Invitation E2E Test
+# Verifies: an admin invites a colleague, who signs up, accepts, and lands in
+# the admin's organization.
+
+- evalScript: ${output.inviteeEmail = 'e2e-invitee-' + Date.now() + '@test.svitlo.app'}
+- runFlow: ../../subflows/setup-signed-in-user.yaml
+- evalScript: ${output.orgName = 'Team Workshop'}
+- runFlow: ../../subflows/create-test-organization.yaml
+
+- tapOn: 'Members'
+- extendedWaitUntil:
+    visible:
+      id: 'members-invite-button'
+    timeout: 30000
+- tapOn:
+    id: 'members-invite-button'
+- extendedWaitUntil:
+    visible:
+      id: 'invite-email-input'
+    timeout: 30000
+- tapOn:
+    id: 'invite-email-input'
+- inputText: ${output.inviteeEmail}
+- tapOn:
+    id: 'header-submit'
+- extendedWaitUntil:
+    visible:
+      id: 'members-pending-invitations-header'
+    timeout: 30000
+
+- runFlow: ../../subflows/sign-out.yaml
+
+- evalScript: ${output.email = output.inviteeEmail}
+- evalScript: ${output.userName = 'Invited Colleague'}
+- runFlow: ../../subflows/sign-up-fresh-user.yaml
+
+# The invitation is announced by a short toast and stays listed in the menu
+# (the toast covers the menu button for a few seconds).
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'drawer-toggle'
+      - extendedWaitUntil:
+          visible: '.*Team Workshop.*'
+          timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: '.*Team Workshop.*'
+- extendedWaitUntil:
+    visible:
+      id: 'invitation-accept'
+    timeout: 60000
+- takeScreenshot: invitation
+- tapOn:
+    id: 'invitation-accept'
+- extendedWaitUntil:
+    notVisible:
+      id: 'invitation-accept'
+    timeout: 30000
+
+- extendedWaitUntil:
+    visible:
+      id: 'drawer-org-Team Workshop'
+    timeout: 30000

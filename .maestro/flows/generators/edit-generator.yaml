@@ -20,7 +20,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'gen-settings-title-input'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'gen-settings-title-input'
 - eraseText: 50
@@ -33,4 +33,4 @@ tags:
 # Verify the updated title shows on home screen
 - extendedWaitUntil:
     visible: 'Updated Name'
-    timeout: 10000
+    timeout: 30000

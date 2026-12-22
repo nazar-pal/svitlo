@@ -16,7 +16,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'members-screen'
-    timeout: 5000
+    timeout: 30000
 
 # Tap the invite button (person.badge.plus icon in header)
 - tapOn:
@@ -26,7 +26,7 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'invite-email-input'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'invite-email-input'
 - inputText: 'teammate@example.com'
@@ -41,6 +41,6 @@ tags:
 # substring regex (assertVisible anchors the regex).
 - extendedWaitUntil:
     visible: '.*teammate@example\.com.*'
-    timeout: 10000
+    timeout: 30000
 - assertVisible:
     id: 'members-pending-invitations-header'

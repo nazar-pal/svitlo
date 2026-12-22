@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Alert } from 'react-native'
 
 import { confirmDestructive } from '@/lib/alerts'
@@ -12,7 +13,8 @@ export function useDeleteAccount() {
   const { t } = useTranslation()
   const { status, discardLocalAccount } = useAuthSession()
   const runtime = useSessionRuntime()
-  const { run, isPending } = useSingleFlight()
+  const { run } = useSingleFlight()
+  const [isDeleting, setIsDeleting] = useState(false)
 
   function confirmDeletion(): Promise<boolean> {
     return new Promise(resolve => {
@@ -35,11 +37,13 @@ export function useDeleteAccount() {
     }
     if (!(await confirmDeletion())) return
 
+    setIsDeleting(true)
     const outcome = await requestAccountDeletion()
     if (outcome === 'failed')
       Alert.alert(t('common.error'), t('account.deleteFailed'))
     if (outcome === 'deleted') await discardLocalAccount()
+    setIsDeleting(false)
   }
 
-  return { deleteAccount: () => void run(deleteAccount), isDeleting: isPending }
+  return { deleteAccount: () => void run(deleteAccount), isDeleting }
 }

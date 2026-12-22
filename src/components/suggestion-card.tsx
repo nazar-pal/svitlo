@@ -64,7 +64,7 @@ export function SuggestionCard({
       >
         <ControlField.Indicator variant="checkbox" />
         <Text
-          className="text-foreground text-3.75 flex-1 font-medium"
+          className="text-foreground flex-1 text-[15px] font-medium"
           numberOfLines={item.selected ? undefined : 1}
         >
           {item.taskName}

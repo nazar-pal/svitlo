@@ -244,11 +244,11 @@ export const uk = {
     noTemplates: 'Немає шаблонів обслуговування',
     neverPerformed: 'Ніколи не виконувалось',
     onceAtHours: 'Одноразово через {{hours}} год',
-    onceAtDays: 'Одноразово через {{days}} дн.',
-    onceAtBoth: 'Одноразово через {{hours}} год або {{days}} дн.',
+    onceAtDays: 'Одноразово через {{days}}\u00a0дн.',
+    onceAtBoth: 'Одноразово через {{hours}} год або {{days}}\u00a0дн.',
     everyHours: 'Кожні {{hours}} год',
-    everyDays: 'Кожні {{days}} дн.',
-    everyBoth: '{{hours}} год або {{days}} дн.',
+    everyDays: 'Кожні {{days}}\u00a0дн.',
+    everyBoth: '{{hours}} год або {{days}}\u00a0дн.',
     last: 'Останнє: {{date}}',
     schedule: 'Розклад',
     nextDue: 'Наступне обслуговування',
@@ -478,10 +478,10 @@ export const uk = {
 
   due: {
     overdueHours: 'прострочено на {{hours}}',
-    overdueDays: 'прострочено на {{days}} дн.',
+    overdueDays: 'прострочено на {{days}}\u00a0дн.',
     overdue: 'прострочено',
     inHours: 'через {{hours}}',
-    inDays: 'через {{days}} дн.'
+    inDays: 'через {{days}}\u00a0дн.'
   },
 
   screens: {
@@ -710,9 +710,10 @@ export const uk = {
     screenshotMembers: 'Застосунок Svitlo з управлінням учасниками команди'
   },
 
+  // A non-breaking space keeps the unit beside its number.
   time: {
-    h: 'год',
-    m: 'хв'
+    hours: '{{value, number}}\u00a0год',
+    minutes: '{{value, number}}\u00a0хв'
   },
 
   formats: {

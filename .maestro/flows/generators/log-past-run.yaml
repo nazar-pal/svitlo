@@ -1,0 +1,48 @@
+appId: com.devnazar.svitlo.dev
+
+tags:
+  - generators
+
+---
+# Log a Past Run E2E Test
+# Verifies: a finished run can be added by hand from the actions menu, even
+# while the generator is running, and is not rejected by the server.
+
+- runFlow: ../../subflows/setup-signed-in-user.yaml
+- runFlow: ../../subflows/create-test-generator.yaml
+
+- tapOn:
+    id: 'home-start-stop-button'
+- extendedWaitUntil:
+    visible: '.*Running.*'
+    timeout: 30000
+
+- tapOn:
+    id: 'home-actions-menu'
+- tapOn:
+    id: 'home-action-log-run'
+- extendedWaitUntil:
+    visible: 'Start Time'
+    timeout: 30000
+- tapOn:
+    id: 'header-submit'
+- extendedWaitUntil:
+    notVisible: 'Start Time'
+    timeout: 30000
+
+- tapOn: 'Activity'
+- extendedWaitUntil:
+    visible: '.*Run.*${output.genTitle}.*'
+    timeout: 30000
+
+# A rejected upload would remove the run again and show the sync warning.
+- tapOn:
+    id: 'drawer-toggle'
+- extendedWaitUntil:
+    visible:
+      id: 'drawer-content'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible:
+    id: 'sync-rejections'

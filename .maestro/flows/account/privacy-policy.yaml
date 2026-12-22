@@ -1,0 +1,36 @@
+appId: com.devnazar.svitlo.dev
+
+tags:
+  - account
+  - smoke
+
+---
+# Privacy Policy E2E Test
+# Verifies: the policy opens and closes both signed out and signed in. Opening
+# it used to crash the app.
+
+- runFlow: ../../subflows/launch-dev-app.yaml
+- tapOn:
+    id: 'sign-in-privacy-policy'
+- extendedWaitUntil:
+    visible: 'What We Collect'
+    timeout: 30000
+- takeScreenshot: privacy-policy
+- tapOn: 'Close'
+
+- runFlow: ../../subflows/sign-up-fresh-user.yaml
+- tapOn:
+    id: 'drawer-toggle'
+- extendedWaitUntil:
+    visible:
+      id: 'drawer-privacy-policy'
+    timeout: 30000
+- tapOn:
+    id: 'drawer-privacy-policy'
+- extendedWaitUntil:
+    visible: 'What We Collect'
+    timeout: 30000
+- tapOn: 'Close'
+- extendedWaitUntil:
+    notVisible: 'What We Collect'
+    timeout: 30000
