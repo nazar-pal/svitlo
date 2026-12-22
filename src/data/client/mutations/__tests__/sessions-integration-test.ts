@@ -6,6 +6,7 @@ import { setupMutationHarness } from './harness'
 import {
   IDS,
   seedBaseScenario,
+  seedAssignment,
   seedGenerator,
   seedActiveSession,
   seedStoppedSession
@@ -117,6 +118,42 @@ describe('deleteSession', () => {
       .where(eq(generatorSessions.id, IDS.session.stopped))
       .all()
     expect(row).toBeDefined()
+  })
+})
+
+describe('runs logged by someone else', () => {
+  beforeEach(() => {
+    seedAssignment(h.db)
+    seedStoppedSession(h.db) // logged by the admin
+  })
+
+  it('an assigned member can neither edit nor delete them', async () => {
+    const rejected = {
+      ok: false,
+      error: { code: 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY' }
+    }
+    expect(
+      await updateSession(IDS.memberUser, IDS.session.stopped, {
+        startedAt: '2026-01-15T08:00:00Z',
+        stoppedAt: '2026-01-15T09:00:00Z'
+      })
+    ).toEqual(rejected)
+    expect(await deleteSession(IDS.memberUser, IDS.session.stopped)).toEqual(
+      rejected
+    )
+
+    expect(h.db.select().from(generatorSessions).all()).toMatchObject([
+      { startedAt: '2026-01-15T10:00:00Z' }
+    ])
+  })
+
+  it('the member who logged a run can delete it', async () => {
+    h.db
+      .update(generatorSessions)
+      .set({ startedByUserId: IDS.memberUser })
+      .run()
+    const result = await deleteSession(IDS.memberUser, IDS.session.stopped)
+    expect(result.ok).toBe(true)
   })
 })
 

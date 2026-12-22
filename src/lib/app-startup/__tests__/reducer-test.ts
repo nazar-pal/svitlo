@@ -13,12 +13,12 @@ describe('projectPhase', () => {
     expect(projectPhase('cold-start')).toEqual({
       phase: 'cold-start',
       splashHidden: false,
-      error: null
+      failure: null
     })
     expect(projectPhase('initializing-db')).toEqual({
       phase: 'initializing-db',
       splashHidden: false,
-      error: null
+      failure: null
     })
   })
 
@@ -32,7 +32,7 @@ describe('projectPhase', () => {
       expect(projectPhase(phase)).toEqual({
         phase,
         splashHidden: true,
-        error: null
+        failure: null
       })
   })
 })
@@ -42,7 +42,7 @@ describe('reduce', () => {
     expect(initialState).toEqual({
       phase: 'cold-start',
       splashHidden: false,
-      error: null
+      failure: null
     })
   })
 
@@ -88,16 +88,16 @@ describe('reduce', () => {
   })
 
   describe('INIT_FAILED', () => {
-    it('moves initializing-db to db-failed carrying the error message', () => {
+    it('moves initializing-db to db-failed carrying the reason', () => {
       expect(
         reduce(at('initializing-db'), {
           type: 'INIT_FAILED',
-          message: 'disk full'
+          failure: 'open-failed'
         })
       ).toEqual({
         phase: 'db-failed',
         splashHidden: true,
-        error: { message: 'disk full' }
+        failure: 'open-failed'
       })
     })
 
@@ -105,7 +105,7 @@ describe('reduce', () => {
       for (const phase of ['first-sync', 'db-failed', 'ready'] as const) {
         const before = at(phase)
         expect(
-          reduce(before, { type: 'INIT_FAILED', message: 'late timeout' })
+          reduce(before, { type: 'INIT_FAILED', failure: 'timed-out' })
         ).toBe(before)
       }
     })

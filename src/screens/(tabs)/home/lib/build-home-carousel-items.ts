@@ -3,6 +3,7 @@ import type {
   GeneratorSession,
   GeneratorUserAssignment
 } from '@/data/client/db-schema/generators'
+import { canAccessGenerator } from '@/data/shared/authz/policy'
 import {
   computeGeneratorStatus,
   computeLifetimeHours
@@ -25,7 +26,9 @@ export interface BuildHomeCarouselItemsInput {
   >
   myActiveSession: GeneratorSession | null
   users: readonly { id: string; name: string }[]
+  userId: string
   admin: boolean
+  now: Date
 }
 
 export function buildHomeCarouselItems(
@@ -38,18 +41,25 @@ export function buildHomeCarouselItems(
     nextMaintenanceByGenerator,
     myActiveSession,
     users,
-    admin
+    userId,
+    admin,
+    now
   } = input
 
   return generators.map(g => {
-    const sessions = [...(sessionsByGenerator.get(g.id) ?? [])]
+    const sessions = sessionsByGenerator.get(g.id) ?? []
     const assignments = assignmentsByGenerator.get(g.id) ?? []
     return {
       generator: g,
-      statusInfo: computeGeneratorStatus(g, sessions),
+      statusInfo: computeGeneratorStatus(g, sessions, now),
       nextMaintenance: nextMaintenanceByGenerator.get(g.id) ?? null,
+      canOperate: canAccessGenerator(
+        userId,
+        admin ? userId : null,
+        assignments.some(a => a.userId === userId)
+      ),
       isMyActiveSession: myActiveSession?.generatorId === g.id,
-      lifetimeHours: computeLifetimeHours(sessions),
+      lifetimeHours: computeLifetimeHours(sessions, now),
       assignedUserNames: admin
         ? assignments.map(a => getUserName(users, a.userId))
         : []

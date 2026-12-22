@@ -14,8 +14,10 @@ export interface AuthSession {
   session: BetterAuthSession
   status: AuthStatus
   markExpired: () => void
+  /** Asks first when local changes would be lost. */
   signOut: () => Promise<void>
-  emergencySignOut: () => Promise<void>
+  /** Signs out and wipes local data without asking. */
+  discardLocalAccount: () => Promise<void>
 }
 
 export interface InternalState {
@@ -31,7 +33,7 @@ export type Action =
   | { type: 'IDENTITY_LOADED'; identity: LocalIdentity | null }
   | { type: 'SESSION_SNAPSHOT'; session: BetterAuthSession; isPending: boolean }
   | { type: 'REVALIDATED_VALID'; identity: LocalIdentity }
-  | { type: 'REVALIDATED_EXPIRED' }
+  | { type: 'REVALIDATED_EXPIRED'; identity?: LocalIdentity }
   | { type: 'REVALIDATED_NOOP' }
   | { type: 'MARK_EXPIRED' }
   | { type: 'CLEARED' }

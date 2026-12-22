@@ -8,18 +8,40 @@ import { t } from '@/lib/i18n'
 export function UpdateChecker() {
   const { toast } = useToast()
   const toastShownRef = useRef(false)
-  const {
-    isUpdateAvailable,
-    isUpdatePending,
-    isDownloading,
-    currentlyRunning,
-    downloadedUpdate
-  } = Updates.useUpdates()
+  const { isUpdatePending, currentlyRunning, downloadedUpdate } =
+    Updates.useUpdates()
 
   useEffect(() => {
-    if (!Updates.isEnabled || !isUpdateAvailable || isDownloading) return
-    Updates.fetchUpdateAsync().catch(console.warn)
-  }, [isUpdateAvailable, isDownloading])
+    if (__DEV__ || !Updates.isEnabled) return
+
+    let isChecking = false
+    let downloadedId: string | undefined
+
+    // Runs only on launch and on return to the foreground. Reacting to the
+    // state from useUpdates() instead would loop: the update stays "available"
+    // after a download succeeds or fails.
+    async function downloadNewUpdate() {
+      if (isChecking) return
+      isChecking = true
+      try {
+        const check = await Updates.checkForUpdateAsync()
+        if (!check.isAvailable && !check.isRollBackToEmbedded) return
+        if (check.manifest && check.manifest.id === downloadedId) return
+        await Updates.fetchUpdateAsync()
+        downloadedId = check.manifest?.id
+      } catch (error) {
+        console.warn('[updates] could not download an update', error)
+      } finally {
+        isChecking = false
+      }
+    }
+
+    void downloadNewUpdate()
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void downloadNewUpdate()
+    })
+    return () => subscription.remove()
+  }, [])
 
   useEffect(() => {
     if (!isUpdatePending || toastShownRef.current) return
@@ -45,15 +67,6 @@ export function UpdateChecker() {
       }
     })
   }, [isUpdatePending, downloadedUpdate, currentlyRunning, toast])
-
-  useEffect(() => {
-    if (__DEV__ || !Updates.isEnabled) return
-    Updates.checkForUpdateAsync().catch(console.warn)
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') Updates.checkForUpdateAsync().catch(console.warn)
-    })
-    return () => subscription.remove()
-  }, [])
 
   return null
 }

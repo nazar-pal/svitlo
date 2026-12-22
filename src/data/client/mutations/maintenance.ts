@@ -85,10 +85,6 @@ export function createMaintenanceMutations(ctx: MutationContext) {
       }
     }),
 
-    // Client gates on generator access only; the server handler layers an
-    // "admin or original recorder" rule on top as defence in depth. Local
-    // optimistic deletes by non-owners will reconcile with a sync-time
-    // rejection. See `handleMaintenanceRecords` for the server check.
     deleteMaintenanceRecord: defineMutation<[string, string]>(ctx, {
       check: (c, [userId, recordId]) =>
         c.checks.maintenance.deleteRecord({ userId, recordId }),
@@ -99,10 +95,6 @@ export function createMaintenanceMutations(ctx: MutationContext) {
       }
     }),
 
-    // Client gates on generator access only; the server handler layers an
-    // "admin or original recorder" rule on top as defence in depth. Local
-    // optimistic edits by non-owners will reconcile with a sync-time
-    // rejection. See `handleMaintenanceRecords` for the server check.
     updateMaintenanceRecord: defineMutation<
       [string, string, { performedAt: string; notes: string | null }]
     >(ctx, {

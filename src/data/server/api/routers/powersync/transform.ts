@@ -1,6 +1,8 @@
 import { getTableColumns, type InferInsertModel } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 
+import { isParseableDateString } from './handlers/types'
+
 interface ColumnMeta {
   tsKey: string
   dataType: string
@@ -18,12 +20,24 @@ function getColumnMap(table: PgTable): Map<string, ColumnMeta> {
   return map
 }
 
-function convertValue(dataType: string, value: unknown): unknown {
+/** The client sent a value its column cannot hold. Retrying cannot fix it. */
+export class InvalidWireValueError extends Error {}
+
+function convertValue(column: string, dataType: string, value: unknown) {
   if (value == null) return null
-  if (dataType === 'date') return new Date(value as string)
   if (dataType === 'boolean')
     return value === '1' || value === 1 || value === true
-  if (dataType === 'number') return Number(value)
+  if (dataType === 'date') {
+    if (!isParseableDateString(value))
+      throw new InvalidWireValueError(`Invalid ${column}`)
+    return new Date(value)
+  }
+  if (dataType === 'number') {
+    const number = Number(value)
+    if (!Number.isFinite(number))
+      throw new InvalidWireValueError(`Invalid ${column}`)
+    return number
+  }
   return value
 }
 
@@ -36,6 +50,8 @@ function convertValue(dataType: string, value: unknown): unknown {
  * camel mapping comes from `getTableColumns(table)` rather than a regex, and
  * keys that don't correspond to a column on this table are dropped (Zod
  * schemas upstream or Drizzle itself would strip them anyway).
+ *
+ * Throws `InvalidWireValueError` for an unparseable date or number.
  */
 export function transformSyncRow<T extends PgTable>(
   table: T,
@@ -47,7 +63,7 @@ export function transformSyncRow<T extends PgTable>(
     if (key === 'id') continue
     const meta = columnMap.get(key)
     if (!meta) continue
-    result[meta.tsKey] = convertValue(meta.dataType, value)
+    result[meta.tsKey] = convertValue(key, meta.dataType, value)
   }
   return result as Partial<InferInsertModel<T>>
 }

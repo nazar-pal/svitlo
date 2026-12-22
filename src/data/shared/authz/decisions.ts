@@ -9,12 +9,6 @@ import * as policy from './policy'
 // `authz.org` facts inline and run the pure predicates from `./policy`; this
 // decision exists for the standalone call site in the members server handler,
 // which has no domain decision of its own to hang the check on.
-//
-// Generator-scoped defence-in-depth (the sessions + maintenance-records
-// handlers' "only touch your own row" gate) does NOT go through a decision:
-// those handlers already hold a resolved `authz.generator` fact from their
-// domain decision, so they apply the pure predicate directly via
-// `isOwnerOrGeneratorAdmin` rather than paying for a second lookup.
 
 interface AuthzFailure {
   ok: false

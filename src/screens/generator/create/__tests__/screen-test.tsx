@@ -1,0 +1,325 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from '@testing-library/react-native'
+import type { ReactNode } from 'react'
+import { Alert, type AlertButton } from 'react-native'
+
+import type { AIPort, SuggestionPlan } from '@/data/client/ai/ai-port'
+import { createGeneratorWithMaintenance } from '@/data/client/mutations'
+
+import CreateGeneratorScreen from '../screen'
+
+const mockBack = jest.fn()
+const mockPort = {
+  checkConnectivity: async () => true,
+  hasConsent: () => true,
+  rememberConsent: () => {},
+  requestPlan: jest.fn<
+    ReturnType<AIPort['requestPlan']>,
+    Parameters<AIPort['requestPlan']>
+  >(),
+  alertPrompt: async () => true,
+  alertError: async () => {},
+  sleep: () => new Promise<void>(() => {})
+} satisfies AIPort
+
+jest.mock('@/data/client/ai/ai-port-default', () => ({
+  defaultAIPort: () => mockPort
+}))
+jest.mock('@/data/client/mutations', () => ({
+  createGeneratorWithMaintenance: jest.fn(async () => ({ ok: true }))
+}))
+jest.mock('@/lib/powersync', () => ({ useLocalUserId: () => 'user-1' }))
+jest.mock('@/lib/organization/use-selected-org', () => ({
+  useSelectedOrg: () => ({ selectedOrgId: 'org-1' })
+}))
+jest.mock('@/lib/hooks/forms/use-discard-guard', () => ({
+  useDiscardGuard: () => () => {}
+}))
+jest.mock('@/lib/haptics', () => ({
+  notifySuccess: () => {},
+  notifyWarning: () => {},
+  selection: () => {}
+}))
+jest.mock('expo-router', () => {
+  function Screen({
+    options
+  }: {
+    options: { headerLeft?: () => ReactNode; headerRight?: () => ReactNode }
+  }) {
+    return (
+      <>
+        {options.headerLeft?.()}
+        {options.headerRight?.()}
+      </>
+    )
+  }
+  return {
+    Stack: { Screen },
+    useRouter: () => ({ back: mockBack, push: () => {} })
+  }
+})
+jest.mock('@/components/navigation/header-submit-button', () => {
+  const { Pressable } = jest.requireActual('react-native')
+  return {
+    HeaderSubmitButton: ({
+      onPress,
+      isDisabled
+    }: {
+      onPress: () => void
+      isDisabled?: boolean
+    }) => (
+      <Pressable
+        testID="header-submit"
+        onPress={onPress}
+        disabled={isDisabled}
+      />
+    )
+  }
+})
+jest.mock('@expo/ui/swift-ui', () => {
+  const { Pressable, Text } = jest.requireActual('react-native')
+  return {
+    Host: ({ children }: { children: ReactNode }) => children,
+    Button: ({ label, onPress }: { label: string; onPress: () => void }) => (
+      <Pressable onPress={onPress}>
+        <Text>{label}</Text>
+      </Pressable>
+    )
+  }
+})
+jest.mock('@expo/ui/swift-ui/modifiers', () => ({ labelStyle: () => ({}) }))
+jest.mock('@/components/ai-loader', () => {
+  const { Text } = jest.requireActual('react-native')
+  return { AiLoader: ({ label }: { label: string }) => <Text>{label}</Text> }
+})
+jest.mock('@/components/uniwind', () => {
+  const { View } = jest.requireActual('react-native')
+  return { KeyboardAwareScrollView: View }
+})
+jest.mock('@/components/form/form-keyboard-toolbar', () => ({
+  FormKeyboardToolbar: () => null
+}))
+jest.mock('heroui-native', () => {
+  const { createContext, use } = jest.requireActual('react')
+  const { Pressable, Text, TextInput, View } =
+    jest.requireActual('react-native')
+  const Invalid = createContext(false)
+  const Box = ({ children }: { children?: ReactNode }) => (
+    <View>{children}</View>
+  )
+  const Label = ({ children }: { children?: ReactNode }) => (
+    <Text>{children}</Text>
+  )
+  const Press = ({
+    children,
+    onPress,
+    testID
+  }: {
+    children?: ReactNode
+    onPress?: () => void
+    testID?: string
+  }) => (
+    <Pressable onPress={onPress} testID={testID}>
+      {typeof children === 'string' ? <Text>{children}</Text> : children}
+    </Pressable>
+  )
+  return {
+    Alert: Object.assign(Box, {
+      Indicator: () => null,
+      Content: Box,
+      Description: Label
+    }),
+    Button: Press,
+    Card: Object.assign(Box, { Body: Box, Title: Label, Description: Label }),
+    ControlField: Object.assign(Box, { Indicator: () => null }),
+    Description: Label,
+    FieldError: ({ children }: { children?: ReactNode }) =>
+      use(Invalid) ? <Text>{children}</Text> : null,
+    Input: ({
+      value,
+      onChangeText,
+      testID
+    }: {
+      value: string
+      onChangeText: (text: string) => void
+      testID?: string
+    }) => (
+      <TextInput value={value} onChangeText={onChangeText} testID={testID} />
+    ),
+    Label,
+    PressableFeedback: Press,
+    Tabs: Object.assign(Box, {
+      List: Box,
+      Indicator: () => null,
+      Trigger: Box,
+      Label
+    }),
+    TextField: ({
+      children,
+      isInvalid = false
+    }: {
+      children?: ReactNode
+      isInvalid?: boolean
+    }) => <Invalid value={isInvalid}>{children}</Invalid>
+  }
+})
+
+const plan: SuggestionPlan = {
+  maxConsecutiveRunHours: 12.5,
+  requiredRestHours: 3,
+  tasks: [
+    {
+      taskName: 'Oil change',
+      description: 'Change oil',
+      triggerType: 'hours',
+      triggerHoursInterval: 100,
+      triggerCalendarDays: null,
+      isOneTime: false
+    }
+  ],
+  sources: [],
+  modelInfo: 'Found the manual',
+  isGeneric: false
+}
+
+const createMock = jest.mocked(createGeneratorWithMaintenance)
+const submitButton = () => screen.getByTestId('header-submit')
+
+function pressAlertButton(text: string) {
+  const buttons: AlertButton[] =
+    jest.mocked(Alert.alert).mock.lastCall?.[2] ?? []
+  const button = buttons.find(b => b.text === text)
+  if (!button) throw new Error(`no alert button "${text}"`)
+  return act(() => button.onPress?.())
+}
+
+async function openDetails() {
+  await render(<CreateGeneratorScreen />)
+  await fireEvent.changeText(
+    screen.getByTestId('create-gen-title-input'),
+    'Yard'
+  )
+  await fireEvent.changeText(
+    screen.getByTestId('create-gen-model-input'),
+    'Honda EU2200i'
+  )
+  await fireEvent.press(submitButton())
+}
+
+async function acceptPlan() {
+  mockPort.requestPlan.mockResolvedValue(plan)
+  await fireEvent.press(screen.getByText('Auto-fill with AI'))
+  await screen.findByDisplayValue('Oil change')
+}
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+})
+
+it('saves only once the limits and tasks are on screen', async () => {
+  let resolvePlan: (plan: SuggestionPlan) => void = () => {}
+  mockPort.requestPlan.mockReturnValue(
+    new Promise(resolve => (resolvePlan = resolve))
+  )
+  await openDetails()
+  expect(submitButton()).toBeDisabled()
+
+  await fireEvent.press(screen.getByText('Auto-fill with AI'))
+  await screen.findByText('Researching Honda EU2200i...')
+  expect(submitButton()).toBeDisabled()
+
+  await waitFor(() => expect(mockPort.requestPlan).toHaveBeenCalled())
+  await act(async () => resolvePlan(plan))
+  await screen.findByDisplayValue('Oil change')
+  await fireEvent.press(submitButton())
+
+  await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1))
+  const [userId, generator, tasks] = createMock.mock.calls[0]
+  expect(userId).toBe('user-1')
+  expect(generator).toMatchObject({
+    maxConsecutiveRunHours: 12.5,
+    requiredRestHours: 3
+  })
+  expect(tasks).toMatchObject([
+    { taskName: 'Oil change', triggerHoursInterval: 100 }
+  ])
+})
+
+it('accepts a decimal comma in the limits and in a task', async () => {
+  await openDetails()
+  await acceptPlan()
+
+  await fireEvent.changeText(screen.getByDisplayValue('12.5'), '7,5')
+  // Typed one key at a time, as on the decimal pad.
+  await fireEvent.changeText(screen.getByDisplayValue('100'), '2,')
+  await fireEvent.changeText(screen.getByDisplayValue('2,'), '2,5')
+  await fireEvent.press(submitButton())
+
+  await waitFor(() => expect(createMock).toHaveBeenCalled())
+  const [, generator, tasks] = createMock.mock.calls[0]
+  expect(generator.maxConsecutiveRunHours).toBe(7.5)
+  expect(tasks[0].triggerHoursInterval).toBe(2.5)
+})
+
+it('points at a task without a name instead of dropping it', async () => {
+  await openDetails()
+  await acceptPlan()
+
+  await fireEvent.changeText(screen.getByDisplayValue('Oil change'), ' ')
+  await fireEvent.press(submitButton())
+
+  expect(createMock).not.toHaveBeenCalled()
+  expect(screen.getByText('Must not be empty')).toBeTruthy()
+  expect(screen.getByText(/Some maintenance tasks are incomplete/)).toBeTruthy()
+})
+
+it('starting over drops the plan and its limits', async () => {
+  await openDetails()
+  await acceptPlan()
+
+  await fireEvent.press(screen.getByText('Start Over'))
+  await pressAlertButton('Start Over')
+
+  await fireEvent.press(screen.getByTestId('create-gen-manual-mode'))
+  expect(screen.queryByDisplayValue('Oil change')).toBeNull()
+  expect(screen.getByDisplayValue('8')).toBeTruthy()
+  expect(screen.getByDisplayValue('4')).toBeTruthy()
+})
+
+it('offers to start over when the model changes after a plan was made', async () => {
+  await openDetails()
+  await acceptPlan()
+
+  await fireEvent.press(screen.getByText('Back'))
+  await fireEvent.press(submitButton())
+  expect(Alert.alert).not.toHaveBeenCalled()
+
+  await fireEvent.press(screen.getByText('Back'))
+  await fireEvent.changeText(
+    screen.getByTestId('create-gen-model-input'),
+    'Honda EU7000is'
+  )
+  await fireEvent.press(submitButton())
+  await pressAlertButton('Start Over')
+
+  expect(screen.getByText('Auto-fill with AI')).toBeTruthy()
+})
+
+it('going back while researching cancels the request', async () => {
+  mockPort.requestPlan.mockReturnValue(new Promise(() => {}))
+  await openDetails()
+  await fireEvent.press(screen.getByText('Auto-fill with AI'))
+  await waitFor(() => expect(mockPort.requestPlan).toHaveBeenCalled())
+
+  await fireEvent.press(screen.getByText('Back'))
+  expect(mockPort.requestPlan.mock.calls[0][1].aborted).toBe(true)
+
+  await fireEvent.press(submitButton())
+  expect(screen.getByText('Auto-fill with AI')).toBeTruthy()
+})

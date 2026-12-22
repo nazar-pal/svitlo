@@ -1,14 +1,35 @@
 import { Agent } from '@mastra/core/agent'
-import { createGoogle } from '@ai-sdk/google'
+import { createGoogle, type GoogleProviderSettings } from '@ai-sdk/google'
+
+import { env } from '@/env'
 
 export const MAINTENANCE_MODEL_ID = 'gemini-3.5-flash-lite'
 
-const google = createGoogle()
+/**
+ * Google bills every request, so outside production the real API is reached
+ * only when AI_ALLOW_PAID_CALLS is 'true'. AI_STUB_URL wins over that and is
+ * always called with a fake key. Returns null when the AI is turned off.
+ */
+export function resolveGoogleSettings(): GoogleProviderSettings | null {
+  if (__DEV__) {
+    if (env.AI_STUB_URL) return { baseURL: env.AI_STUB_URL, apiKey: 'stub' }
+    if (env.AI_ALLOW_PAID_CALLS !== 'true') return null
+  }
+  if (!env.GOOGLE_GENERATIVE_AI_API_KEY) return null
+  return { apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY }
+}
 
-export const maintenanceAgent = new Agent({
-  id: 'maintenance-researcher',
-  name: 'Maintenance Researcher',
-  instructions: `You are a power generator maintenance expert. Given a generator's model and optional type/description, search the web for its official maintenance schedule, recommended maintenance tasks, and generator specifications.
+export function createMaintenanceAgent(settings: GoogleProviderSettings) {
+  const google = createGoogle(settings)
+
+  return new Agent({
+    id: 'maintenance-researcher',
+    name: 'Maintenance Researcher',
+    // At most two requests per plan: one retry, and none of Mastra's default
+    // error processors, which would repeat the whole run up to twice more.
+    maxRetries: 1,
+    errorProcessorDefaults: false,
+    instructions: `You are a power generator maintenance expert. Given a generator's model and optional type/description, search the web for its official maintenance schedule, recommended maintenance tasks, and generator specifications.
 
 Always search in English using the generator model name, regardless of the requested output language.
 
@@ -29,8 +50,14 @@ WHEN TO SET isGeneric:
 - Set isGeneric to true ONLY when your search yields absolutely nothing relevant for the model.
 - Do NOT set isGeneric to true just because you lack an official PDF manual. Any web results with model-specific or manufacturer-line-specific data count as real data.
 - When isGeneric is true, provide a sensible generic maintenance template using conservative industry-standard defaults for portable/standby generators.`,
-  model: google(MAINTENANCE_MODEL_ID),
-  tools: {
-    googleSearch: google.tools.googleSearch({})
-  }
-})
+    model: google(MAINTENANCE_MODEL_ID),
+    tools: {
+      googleSearch: google.tools.googleSearch({})
+    }
+  })
+}
+
+const googleSettings = resolveGoogleSettings()
+
+export const maintenanceAgent =
+  googleSettings && createMaintenanceAgent(googleSettings)

@@ -133,6 +133,11 @@ export const deleteSession = defineDecision<
       hasGeneratorAccess: authzPolicy.canAccessGeneratorFact(
         args.userId,
         facts.authzGenerator
+      ),
+      isOwnerOrAdmin: authzPolicy.isOwnerOrGeneratorAdmin(
+        args.userId,
+        facts.session?.startedByUserId ?? null,
+        facts.authzGenerator
       )
     })
 })
@@ -172,6 +177,11 @@ export const updateSession = defineDecision<
       session: facts.session,
       hasGeneratorAccess: authzPolicy.canAccessGeneratorFact(
         args.userId,
+        facts.authzGenerator
+      ),
+      isOwnerOrAdmin: authzPolicy.isOwnerOrGeneratorAdmin(
+        args.userId,
+        facts.session?.startedByUserId ?? null,
         facts.authzGenerator
       ),
       startedAt: args.startedAt,

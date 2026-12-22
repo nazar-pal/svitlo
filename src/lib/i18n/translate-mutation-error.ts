@@ -63,6 +63,8 @@ export function translateMutationError(error: MutationError): string {
       return t('errors.adminCannotLeave')
     case 'INVITATION_NOT_FOR_YOU':
       return t('errors.invitationNotForYou')
+    case 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY':
+      return t('errors.onlyOwnerOrAdminCanModify')
 
     // State / business rules
     case 'GENERATOR_ALREADY_ACTIVE':

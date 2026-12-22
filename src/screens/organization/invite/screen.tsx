@@ -1,14 +1,12 @@
-import { useRouter } from 'expo-router'
 import { Text } from 'react-native'
 
 import { useTranslation } from '@/lib/i18n'
 import { FormField } from '@/components/form/form-field'
 import { FormScreen } from '@/components/form/form-screen'
 import { createInvitation } from '@/data/client/mutations'
-import { isPolicyAllowed, policies, usePolicy } from '@/data/client/use-policy'
 import { insertInvitationSchema } from '@/data/shared/validation'
 import { useAuthedParams } from '@/lib/hooks/use-authed-params'
-import { useForm, validateWithZod } from '@/lib/hooks/forms'
+import { useSheetForm, validateWithZod } from '@/lib/hooks/forms'
 
 export default function InviteMemberScreen() {
   const ctx = useAuthedParams(['id'])
@@ -18,33 +16,23 @@ export default function InviteMemberScreen() {
 
 function InviteForm({ userId, orgId }: { userId: string; orgId: string }) {
   const { t } = useTranslation()
-  const router = useRouter()
 
-  const { submit, formError, isSubmitting, bind } = useForm({
+  const { submit, formError, isSubmitting, bind } = useSheetForm({
     initial: { inviteeEmail: '' },
     build: values =>
       validateWithZod(insertInvitationSchema, {
         organizationId: orgId,
         inviteeEmail: values.inviteeEmail.trim().toLowerCase()
       }),
-    mutate: input => createInvitation(userId, input),
-    onSuccess: () => router.back()
+    mutate: input => createInvitation(userId, input)
   })
 
   const emailBinding = bind.text('inviteeEmail')
-
-  const normalizedEmail = emailBinding.value.trim().toLowerCase()
-  const policy = usePolicy(policies.invitations.createInvitation, {
-    callerUserId: userId,
-    organizationId: orgId,
-    inviteeEmail: normalizedEmail
-  })
 
   return (
     <FormScreen
       onSubmit={submit}
       isSubmitting={isSubmitting}
-      submitDisabled={!isPolicyAllowed(policy)}
       submitIcon="paperplane.fill"
       formError={formError}
     >

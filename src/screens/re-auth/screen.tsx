@@ -16,7 +16,9 @@ import { KeyboardAwareScrollView } from '@/components/uniwind'
 import { fail, ok } from '@/data/shared/result'
 import { signInSchema } from '@/data/shared/validation'
 import { authClient } from '@/lib/auth/auth-client'
+import { callAuth } from '@/lib/auth/call-auth'
 import { useAuthSession } from '@/lib/auth/session'
+import { signOutFromServer } from '@/lib/auth/sign-out'
 import { useAppleSignIn } from '@/lib/auth/use-apple-sign-in'
 import { type BuildResult, useForm, validateWithZod } from '@/lib/hooks/forms'
 import { useTranslation } from '@/lib/i18n'
@@ -36,22 +38,18 @@ export default function ReAuthScreen() {
   const [showEmailForm, setShowEmailForm] = useState(false)
   const passwordRef = useRef<TextInputInstance>(null)
 
-  async function handleAccountMismatch(newUserId: string | undefined) {
-    if (newUserId && identity?.userId && newUserId !== identity.userId) {
-      Alert.alert(t('auth.differentAccount'), t('auth.differentAccountDesc'), [
-        { text: t('common.ok') }
-      ])
-      await authClient.signOut()
-      return true
-    }
-    return false
+  async function handleAccountMismatch(newUserId: string) {
+    if (!identity || newUserId === identity.userId) return false
+    Alert.alert(t('auth.differentAccount'), t('auth.differentAccountDesc'), [
+      { text: t('common.ok') }
+    ])
+    await signOutFromServer()
+    return true
   }
 
   const { isSigningIn, error, signIn } = useAppleSignIn({
-    async onSuccess(data) {
-      const newUserId = data && 'user' in data ? data.user?.id : undefined
-      if (await handleAccountMismatch(newUserId)) return
-      router.back()
+    async onSuccess(userId) {
+      if (!(await handleAccountMismatch(userId))) router.back()
     }
   })
 
@@ -72,15 +70,15 @@ export default function ReAuthScreen() {
       }
     },
     mutate: async input => {
-      const res = await authClient.signIn.email(input)
-      if (res.error)
+      const result = await callAuth(() => authClient.signIn.email(input))
+      if (!result.ok)
         return fail('AUTH_FAILED', {
-          message: res.error.message ?? t('auth.somethingWentWrong')
+          message: result.serverMessage ?? result.message
         })
       // Signing into a different account than the local data belongs to is
       // not a success — the mismatch must fail here, before `useForm` fires
       // the success haptic and `onSuccess` navigates away.
-      if (await handleAccountMismatch(res.data?.user?.id))
+      if (await handleAccountMismatch(result.data.user.id))
         return fail('AUTH_FAILED', { message: t('auth.differentAccountDesc') })
       return ok
     },
@@ -150,13 +148,13 @@ export default function ReAuthScreen() {
               {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
             </Button>
           </View>
-        ) : (
+        ) : __DEV__ ? (
           <Pressable onPress={() => setShowEmailForm(true)}>
             <Text className="text-muted text-center text-xs">
               {t('auth.signedInWithEmail')}
             </Text>
           </Pressable>
-        )}
+        ) : null}
 
         <Button variant="ghost" onPress={() => router.back()}>
           {t('auth.notNow')}

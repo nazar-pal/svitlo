@@ -1,5 +1,12 @@
+jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
+  reloadAppAsync: jest.fn(async () => {})
+}))
+
 jest.mock('@/lib/powersync/database', () => ({
   powersync: {
+    currentStatus: { hasSynced: false },
+    getAll: jest.fn(async () => [{ count: 0 }]),
     init: jest.fn(async () => {}),
     connect: jest.fn(),
     disconnect: jest.fn(),
@@ -57,7 +64,7 @@ describe('createDefaultPowerSyncRuntime', () => {
     expect(connectMock).toHaveBeenCalledTimes(1)
   })
 
-  it('disconnect() tears down state and clears the outbox', () => {
+  it('disconnect() keeps the rejections, which outlive an expired session', () => {
     const runtime = createDefaultPowerSyncRuntime({
       onAuthExpired: jest.fn(),
       outbox
@@ -75,7 +82,7 @@ describe('createDefaultPowerSyncRuntime', () => {
     runtime.disconnect()
 
     expect(disconnectMock).toHaveBeenCalledTimes(1)
-    expect(outbox.getRejections()).toEqual([])
+    expect(outbox.getRejections()).toHaveLength(1)
   })
 
   it('disconnect() is a no-op when not connected', () => {
@@ -118,5 +125,19 @@ describe('createDefaultPowerSyncRuntime', () => {
     runtime.connect()
 
     expect(createConnectorMock).toHaveBeenCalledWith({ onAuthExpired, outbox })
+  })
+
+  it('hasLocalData() reports synced data or changes waiting to upload', async () => {
+    const runtime = createDefaultPowerSyncRuntime({
+      onAuthExpired: jest.fn(),
+      outbox
+    })
+    await expect(runtime.hasLocalData()).resolves.toBe(false)
+
+    jest.mocked(powersync.getAll).mockResolvedValueOnce([{ count: 1 }])
+    await expect(runtime.hasLocalData()).resolves.toBe(true)
+
+    Object.assign(powersync.currentStatus, { hasSynced: true })
+    await expect(runtime.hasLocalData()).resolves.toBe(true)
   })
 })

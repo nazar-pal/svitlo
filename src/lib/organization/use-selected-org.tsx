@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { useUserOrgs } from './use-user-orgs'
@@ -17,7 +17,7 @@ const SelectedOrgContext = createContext<SelectedOrgContextValue>({
 const STORAGE_KEY = 'selected-org-id'
 
 export function SelectedOrgProvider({ children }: { children: ReactNode }) {
-  const { userOrgs } = useUserOrgs()
+  const { userOrgs, isOrgsLoading } = useUserOrgs()
   const [storedOrgId, setStoredOrgId] = useState<string | null>(
     () => storage.getString(STORAGE_KEY) ?? null
   )
@@ -25,14 +25,20 @@ export function SelectedOrgProvider({ children }: { children: ReactNode }) {
   const selectedOrgId =
     userOrgs.find(o => o.id === storedOrgId)?.id ?? userOrgs[0]?.id ?? null
 
-  function setSelectedOrgId(id: string | null) {
-    setStoredOrgId(id)
-    if (id) storage.set(STORAGE_KEY, id)
+  // Keep the first org a user lands on. Without a stored choice, the selection
+  // would move whenever another org starts sorting first.
+  if (storedOrgId === null && selectedOrgId !== null && !isOrgsLoading)
+    setStoredOrgId(selectedOrgId)
+
+  useEffect(() => {
+    if (storedOrgId) storage.set(STORAGE_KEY, storedOrgId)
     else storage.remove(STORAGE_KEY)
-  }
+  }, [storedOrgId])
 
   return (
-    <SelectedOrgContext.Provider value={{ selectedOrgId, setSelectedOrgId }}>
+    <SelectedOrgContext.Provider
+      value={{ selectedOrgId, setSelectedOrgId: setStoredOrgId }}
+    >
       {children}
     </SelectedOrgContext.Provider>
   )

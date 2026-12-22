@@ -10,13 +10,15 @@ interface ElapsedTimer {
 }
 
 /**
- * Returns a live-updating elapsed time string and fractional hours from a start
- * timestamp. Updates every second while startedAt is non-null.
+ * Elapsed time string and fractional hours since `startedAt`, updated every
+ * second while `active`. See `useTickingNow` for `sampleKey`.
  */
-export function useElapsedTimer(startedAt: string | null): ElapsedTimer {
-  const now = useTickingNow(startedAt)
-
-  if (!startedAt) return { elapsedTimeStr: '0:00:00', elapsedHours: 0 }
+export function useElapsedTimer(
+  startedAt: string,
+  active: boolean,
+  sampleKey: string
+): ElapsedTimer {
+  const now = useTickingNow(active, `${startedAt}:${sampleKey}`)
 
   const elapsed = Math.max(
     0,

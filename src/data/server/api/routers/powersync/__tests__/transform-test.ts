@@ -5,7 +5,7 @@ import {
   user
 } from '@/data/server/db-schema'
 
-import { transformSyncRow } from '../transform'
+import { InvalidWireValueError, transformSyncRow } from '../transform'
 
 describe('transformSyncRow', () => {
   it('converts snake_case keys to camelCase using the table metadata', () => {
@@ -184,5 +184,13 @@ describe('transformSyncRow', () => {
       isOneTime: false,
       createdAt: new Date('2024-06-15T10:00:00Z')
     })
+  })
+
+  it.each([
+    [generatorSessions, { started_at: 'garbage' }],
+    [generatorSessions, { started_at: 12345 }],
+    [maintenanceTemplates, { trigger_hours_interval: 'many' }]
+  ])('rejects a value its column cannot hold', (table, data) => {
+    expect(() => transformSyncRow(table, data)).toThrow(InvalidWireValueError)
   })
 })

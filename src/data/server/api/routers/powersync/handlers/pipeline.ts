@@ -125,17 +125,16 @@ interface TableHandlerDef<
  *   - `invitations`     — delete has two policy paths (admin cancel vs invitee
  *                         decline) where the second is tried only if the first
  *                         fails with a non-replay code.
- *   - `members`         — delete layers a self-leave fallback on top of the
- *                         admin-remove path plus a shared `transferAssignments`
- *                         side effect that needs the check's ok branch data.
- *   - `sessions`        — insert does an ownership-confirming second fetch
- *                         before consuming `GENERATOR_ALREADY_ACTIVE`; update
- *                         dispatches between stop-session and time-edit shapes.
+ *   - `members`         — insert is limited to accepting one's own invitation;
+ *                         delete layers a self-leave fallback on top of the
+ *                         admin-remove path plus an assignment transfer that
+ *                         needs the check's ok branch data.
+ *   - `sessions`        — insert distinguishes open and finished runs; update
+ *                         distinguishes stops from time edits and merges a
+ *                         partial edit with the stored row.
  *   - `maintenance-records` — update dispatches on `performed_at` presence
  *                         between the `updateRecord` and `deleteRecord` rule
- *                         gates, and translates one failure code ad-hoc;
- *                         both branches then layer a server-only
- *                         owner-or-admin check.
+ *                         gates.
  *   - `organizations`   — update runs the replay shield BEFORE parsing so a
  *                         malformed payload against an already-deleted org is
  *                         silently acked instead of surfacing a parse error.

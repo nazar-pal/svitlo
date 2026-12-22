@@ -1,48 +1,20 @@
 import { compareDesc, parseISO } from 'date-fns'
+import type { TFunction } from 'i18next'
 
 import type { GeneratorSession } from '@/data/client/db-schema'
 import type {
   MaintenanceRecord,
   MaintenanceTemplate
 } from '@/data/client/db-schema/maintenance'
-import { t } from '@/lib/i18n'
+import {
+  mergeRunIntervals,
+  type RunInterval,
+  totalRunHours
+} from '@/lib/generator/run-intervals'
 import { formatHours, hoursBetween } from '@/lib/utils/time'
 import { usesCalendar, usesHours } from './trigger-type'
 
 export type MaintenanceUrgency = 'overdue' | 'due_soon' | 'ok'
-
-export interface MaintenanceDueInfo {
-  templateId: string
-  generatorId: string
-  urgency: MaintenanceUrgency
-  lastPerformedAt: string | null
-}
-
-function daysBetween(start: string, end: string): number {
-  return hoursBetween(start, end) / 24
-}
-
-/**
- * Sum session hours that occurred after a given timestamp.
- * For open sessions, counts up to now.
- */
-function sessionHoursSince(
-  sessions: GeneratorSession[],
-  since: string | null
-): number {
-  let total = 0
-  for (const session of sessions) {
-    const end = session.stoppedAt ?? new Date().toISOString()
-    if (since && end < since) continue
-    const start = since && session.startedAt < since ? since : session.startedAt
-    total += hoursBetween(start, end)
-  }
-  return total
-}
-
-function totalSessionHours(sessions: GeneratorSession[]): number {
-  return sessionHoursSince(sessions, null)
-}
 
 // ── Shared remaining-time calculation ──────────────────────────────────────
 
@@ -54,24 +26,30 @@ interface RemainingTime {
 function computeRemaining(
   template: MaintenanceTemplate,
   lastPerformedAt: string | null,
-  sessions: GeneratorSession[],
-  now: string
+  runs: readonly RunInterval[],
+  now: Date
 ): RemainingTime {
   let hoursRemaining: number | null = null
   let daysRemaining: number | null = null
 
   if (usesHours(template.triggerType)) {
     const interval = template.triggerHoursInterval!
-    const hoursSince = lastPerformedAt
-      ? sessionHoursSince(sessions, lastPerformedAt)
-      : totalSessionHours(sessions)
-    hoursRemaining = interval - hoursSince
+    // Like the calendar half, a recurring task counts from its creation until
+    // the first record, so a new task on a used generator is not overdue at
+    // once. The price: runs logged later for dates before that do not count.
+    // "Once at 500h" means the generator's lifetime hours, so it has no start.
+    const since =
+      lastPerformedAt ?? (template.isOneTime ? null : template.createdAt)
+    hoursRemaining =
+      interval -
+      totalRunHours(runs, since ? parseISO(since).getTime() : undefined)
   }
 
   if (usesCalendar(template.triggerType)) {
     const intervalDays = template.triggerCalendarDays!
     const referenceDate = lastPerformedAt ?? template.createdAt
-    daysRemaining = intervalDays - daysBetween(referenceDate, now)
+    daysRemaining =
+      intervalDays - hoursBetween(referenceDate, now.toISOString()) / 24
   }
 
   return { hoursRemaining, daysRemaining }
@@ -101,7 +79,7 @@ function urgencyFromRemaining(
 }
 
 function lastRecordForTemplate(
-  records: MaintenanceRecord[],
+  records: readonly MaintenanceRecord[],
   templateId: string
 ): MaintenanceRecord | undefined {
   return records
@@ -113,38 +91,6 @@ function lastRecordForTemplate(
 
 // ── Public API ─────────────────────────────────────────────────────────────
 
-/**
- * Compute the due/overdue status for a maintenance template.
- */
-export function computeMaintenanceDue(
-  template: MaintenanceTemplate,
-  records: MaintenanceRecord[],
-  sessions: GeneratorSession[]
-): MaintenanceDueInfo {
-  const lastRecord = lastRecordForTemplate(records, template.id)
-  const lastPerformedAt = lastRecord?.performedAt ?? null
-
-  if (template.isOneTime && lastRecord)
-    return {
-      templateId: template.id,
-      generatorId: template.generatorId,
-      urgency: 'ok',
-      lastPerformedAt
-    }
-
-  const now = new Date().toISOString()
-
-  const remaining = computeRemaining(template, lastPerformedAt, sessions, now)
-  const urgency = urgencyFromRemaining(remaining, template)
-
-  return {
-    templateId: template.id,
-    generatorId: template.generatorId,
-    urgency,
-    lastPerformedAt
-  }
-}
-
 export interface NextMaintenanceCardInfo {
   templateId: string
   taskName: string
@@ -154,18 +100,24 @@ export interface NextMaintenanceCardInfo {
 }
 
 /**
- * Find the most urgent maintenance item for a generator.
- * Returns null if there are no templates.
+ * Find the most urgent maintenance item for a generator. Returns null if
+ * nothing can come due: no templates, or only completed one-time tasks.
  */
 export function computeNextMaintenance(
-  templates: MaintenanceTemplate[],
-  records: MaintenanceRecord[],
-  sessions: GeneratorSession[]
+  templates: readonly MaintenanceTemplate[],
+  records: readonly MaintenanceRecord[],
+  sessions: readonly GeneratorSession[],
+  now: Date
 ): NextMaintenanceCardInfo | null {
-  const items = computeAllMaintenanceItems(templates, records, sessions)
-  if (items.length === 0) return null
-  const { generatorId: _, ...best } = items[0]
-  return best
+  const next = computeAllMaintenanceItems(
+    templates,
+    records,
+    sessions,
+    now
+  ).find(item => item.hoursRemaining !== null || item.daysRemaining !== null)
+  if (!next) return null
+  const { generatorId: _, ...info } = next
+  return info
 }
 
 export interface MaintenanceItemInfo extends NextMaintenanceCardInfo {
@@ -178,13 +130,14 @@ export interface MaintenanceItemInfo extends NextMaintenanceCardInfo {
  * this returns every template's status.
  */
 export function computeAllMaintenanceItems(
-  templates: MaintenanceTemplate[],
-  records: MaintenanceRecord[],
-  sessions: GeneratorSession[]
+  templates: readonly MaintenanceTemplate[],
+  records: readonly MaintenanceRecord[],
+  sessions: readonly GeneratorSession[],
+  now: Date
 ): MaintenanceItemInfo[] {
   if (templates.length === 0) return []
 
-  const now = new Date().toISOString()
+  const runs = mergeRunIntervals(sessions, now)
 
   const items: (MaintenanceItemInfo & { sortValue: number })[] = templates.map(
     template => {
@@ -205,7 +158,7 @@ export function computeAllMaintenanceItems(
       const { hoursRemaining, daysRemaining } = computeRemaining(
         template,
         lastPerformedAt,
-        sessions,
+        runs,
         now
       )
 
@@ -243,7 +196,8 @@ export function computeAllMaintenanceItems(
 }
 
 export function formatMaintenanceLabel(
-  info: Pick<NextMaintenanceCardInfo, 'hoursRemaining' | 'daysRemaining'>
+  info: Pick<NextMaintenanceCardInfo, 'hoursRemaining' | 'daysRemaining'>,
+  t: TFunction
 ): string {
   const { hoursRemaining, daysRemaining } = info
   const isOverdue =
@@ -255,10 +209,10 @@ export function formatMaintenanceLabel(
     const overdueDays = daysRemaining !== null ? -daysRemaining : null
     if (overdueHours !== null && overdueDays !== null)
       return overdueHours >= overdueDays * 24
-        ? t('due.overdueHours', { hours: formatHours(overdueHours) })
+        ? t('due.overdueHours', { hours: formatHours(overdueHours, t) })
         : t('due.overdueDays', { days: String(Math.ceil(overdueDays)) })
     if (overdueHours !== null)
-      return t('due.overdueHours', { hours: formatHours(overdueHours) })
+      return t('due.overdueHours', { hours: formatHours(overdueHours, t) })
     if (overdueDays !== null)
       return t('due.overdueDays', { days: String(Math.ceil(overdueDays)) })
     return t('due.overdue')
@@ -266,13 +220,18 @@ export function formatMaintenanceLabel(
 
   if (hoursRemaining !== null && daysRemaining !== null)
     return hoursRemaining <= daysRemaining * 24
-      ? t('due.inHours', { hours: formatHours(hoursRemaining) })
-      : t('due.inDays', { days: String(Math.round(daysRemaining)) })
+      ? t('due.inHours', { hours: formatHours(hoursRemaining, t) })
+      : formatDaysRemaining(daysRemaining, t)
   if (hoursRemaining !== null)
-    return t('due.inHours', { hours: formatHours(hoursRemaining) })
-  if (daysRemaining !== null)
-    return t('due.inDays', { days: String(Math.round(daysRemaining)) })
+    return t('due.inHours', { hours: formatHours(hoursRemaining, t) })
+  if (daysRemaining !== null) return formatDaysRemaining(daysRemaining, t)
   return ''
+}
+
+function formatDaysRemaining(days: number, t: TFunction): string {
+  return days < 1
+    ? t('due.inHours', { hours: formatHours(days * 24, t) })
+    : t('due.inDays', { days: String(Math.round(days)) })
 }
 
 /**
@@ -283,7 +242,8 @@ export function formatScheduleLabel(
   template: Pick<
     MaintenanceTemplate,
     'isOneTime' | 'triggerType' | 'triggerHoursInterval' | 'triggerCalendarDays'
-  >
+  >,
+  t: TFunction
 ): string {
   const hours = String(template.triggerHoursInterval)
   const days = String(template.triggerCalendarDays)

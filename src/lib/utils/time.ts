@@ -1,39 +1,23 @@
-import {
-  differenceInMilliseconds,
-  differenceInMinutes,
-  intervalToDuration,
-  parseISO
-} from 'date-fns'
-
-import { t } from '@/lib/i18n'
+import { differenceInMilliseconds, parseISO } from 'date-fns'
+import type { TFunction } from 'i18next'
 
 export function hoursBetween(start: string, end: string): number {
   return differenceInMilliseconds(parseISO(end), parseISO(start)) / 3_600_000
 }
 
-export function formatRestRemaining(restEndsAt: Date): string {
-  const totalMinutes = Math.max(0, differenceInMinutes(restEndsAt, new Date()))
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  if (hours === 0) return `${minutes}${t('time.m')}`
-  if (minutes === 0) return `${hours}${t('time.h')}`
-  return `${hours}${t('time.h')} ${minutes}${t('time.m')}`
-}
-
+/** `h:mm:ss`. Hours keep counting past 24, they never roll over into days. */
 export function formatDuration(ms: number): string {
-  const {
-    hours = 0,
-    minutes = 0,
-    seconds = 0
-  } = intervalToDuration({
-    start: 0,
-    end: ms
-  })
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000))
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
   return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-export function formatHours(hours: number): string {
-  if (hours < 1) return `${Math.round(hours * 60)}${t('time.m')}`
-  if (hours < 10) return `${hours.toFixed(1)}${t('time.h')}`
+export function formatHours(hours: number, t: TFunction): string {
+  const minutes = Math.round(hours * 60)
+  if (minutes < 60) return `${minutes}${t('time.m')}`
+  const tenths = Math.round(hours * 10) / 10
+  if (tenths < 10) return `${tenths.toFixed(1)}${t('time.h')}`
   return `${Math.round(hours)}${t('time.h')}`
 }

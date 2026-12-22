@@ -1,5 +1,6 @@
 import { EmptyState } from '@/components/empty-state'
 import { HeaderSubmitButton } from '@/components/navigation/header-submit-button'
+import { NoOrganizationsState } from '@/components/navigation/no-organizations-state'
 import { SectionHeader } from '@/components/section-header'
 import { useTranslation } from '@/lib/i18n'
 import { isPolicyAllowed, policies, usePolicy } from '@/data/client/use-policy'
@@ -13,6 +14,7 @@ import {
 import { confirmDestructive, runMutation } from '@/lib/alerts'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
 import { useSelectedOrg } from '@/lib/organization/use-selected-org'
+import { useUserOrgs } from '@/lib/organization/use-user-orgs'
 import { getUserName } from '@/lib/utils/get-user-name'
 import { useLocalUserId } from '@/lib/powersync'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
@@ -34,6 +36,7 @@ import {
 
 export default function MembersScreen() {
   const { selectedOrgId } = useSelectedOrg()
+  const { isOrgsLoading } = useUserOrgs()
   const { t } = useTranslation()
   const foregroundColor = useThemeColor('foreground')
   const router = useRouter()
@@ -115,7 +118,18 @@ export default function MembersScreen() {
     getUserInfo
   })
 
-  if (!org) return null
+  if (!org)
+    return (
+      <>
+        <Stack.Screen
+          options={{
+            headerSearchBarOptions: undefined,
+            headerRight: undefined
+          }}
+        />
+        {selectedOrgId || isOrgsLoading ? null : <NoOrganizationsState />}
+      </>
+    )
 
   return (
     <>
@@ -315,9 +329,7 @@ function PendingInvitationRow({
       <ListGroup.ItemContent>
         <ListGroup.ItemTitle>{invitation.inviteeEmail}</ListGroup.ItemTitle>
         <ListGroup.ItemDescription>
-          {invitation.inviteeUserId
-            ? t('members.invitationWaitingToAccept')
-            : t('members.invitationWaitingToJoin')}
+          {t('members.invitationWaitingToAccept')}
         </ListGroup.ItemDescription>
       </ListGroup.ItemContent>
       {canCancel && (

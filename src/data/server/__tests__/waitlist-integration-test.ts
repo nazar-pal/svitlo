@@ -1,0 +1,83 @@
+import {
+  closeServerDatabase,
+  createTestServerDatabase,
+  resetServerDatabase
+} from '@/data/server/api/routers/powersync/__tests__/test-server-db'
+
+const mockDatabase: { current: object } = { current: {} }
+const mockCreateContact = jest.fn()
+
+jest.mock('@/env', () => ({ env: {} }))
+jest.mock('@/data/server', () => ({
+  db: new Proxy({}, { get: (_, key) => Reflect.get(mockDatabase.current, key) })
+}))
+jest.mock('resend', () => ({
+  Resend: class {
+    contacts = { create: mockCreateContact }
+  }
+}))
+
+import { POST } from '@/app/api/waitlist+api'
+import { env } from '@/env'
+
+// Starting the in-memory Postgres is slow on a busy machine.
+jest.setTimeout(30_000)
+
+beforeAll(async () => {
+  mockDatabase.current = (await createTestServerDatabase()).db
+})
+beforeEach(async () => {
+  await resetServerDatabase()
+  mockCreateContact.mockReset().mockResolvedValue({ error: null })
+  Object.assign(env, {
+    RESEND_API_KEY: 'key',
+    RESEND_WAITLIST_SEGMENT_ID: 'segment'
+  })
+})
+afterAll(closeServerDatabase)
+
+const join = (headers: Record<string, string> = {}, email = 'a@test.com') =>
+  POST(
+    new Request('https://svitlo.test/api/waitlist', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ email, locale: 'uk' })
+    })
+  )
+
+describe('POST /api/waitlist', () => {
+  it('adds a contact', async () => {
+    const response = await join()
+
+    expect(response.status).toBe(200)
+    expect(mockCreateContact).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: 'a@test.com',
+        segments: [{ id: 'segment' }]
+      })
+    )
+  })
+
+  it('cannot be flooded by changing X-Forwarded-For', async () => {
+    const statuses: number[] = []
+    for (let i = 0; i < 6; i++)
+      statuses.push(
+        (
+          await join({
+            'x-real-ip': '203.0.113.7',
+            'x-forwarded-for': `10.0.0.${i}`
+          })
+        ).status
+      )
+
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429])
+    expect((await join({ 'x-real-ip': '203.0.113.8' })).status).toBe(200)
+  })
+
+  it('answers 503 when Resend is not configured', async () => {
+    Object.assign(env, { RESEND_API_KEY: undefined })
+
+    expect((await join()).status).toBe(503)
+    expect(mockCreateContact).not.toHaveBeenCalled()
+  })
+})

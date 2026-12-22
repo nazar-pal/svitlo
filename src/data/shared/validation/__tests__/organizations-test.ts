@@ -31,6 +31,15 @@ describe('insertInvitationSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  it('normalizes the email so it matches the account it belongs to', () => {
+    expect(
+      insertInvitationSchema.parse({
+        organizationId: 'org-1',
+        inviteeEmail: ' User@Example.com '
+      }).inviteeEmail
+    ).toBe('user@example.com')
+  })
+
   it('rejects invalid email', () => {
     const result = insertInvitationSchema.safeParse({
       organizationId: 'org-1',

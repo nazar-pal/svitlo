@@ -1,9 +1,14 @@
-import { addHours, compareDesc, isFuture, parseISO } from 'date-fns'
+import { addHours, parseISO } from 'date-fns'
 
 import type { ParseKeys } from 'i18next'
 
 import type { Generator, GeneratorSession } from '@/data/client/db-schema'
-import { hoursBetween } from '@/lib/utils/time'
+
+import {
+  consecutiveRunHoursBefore,
+  mergeRunIntervals,
+  totalRunHours
+} from './run-intervals'
 
 export type GeneratorStatus = 'running' | 'resting' | 'available'
 
@@ -26,101 +31,80 @@ export interface GeneratorStatusInfo {
   consecutiveRunHours: number
 }
 
-/**
- * Compute the current state of a generator from its config and session history.
- * Sessions must be sorted by stoppedAt descending (most recent first).
- */
+/** Compute the state of a generator at `now` from its config and run history. */
 export function computeGeneratorStatus(
   generator: Pick<Generator, 'maxConsecutiveRunHours' | 'requiredRestHours'>,
-  sessions: GeneratorSession[]
+  sessions: readonly GeneratorSession[],
+  now: Date
 ): GeneratorStatusInfo {
-  // Check for an open session (running)
-  const openSession = sessions.find(s => !s.stoppedAt) ?? null
+  const { maxConsecutiveRunHours, requiredRestHours } = generator
+
+  const openSession = findOpenSession(sessions)
+  const finishedRuns = mergeRunIntervals(
+    sessions.filter(s => s.stoppedAt),
+    now
+  )
+
   if (openSession) {
-    // Walk closed sessions immediately preceding this open session to sum
-    // hours already accumulated in the same consecutive run block.
-    const closedBefore = sessions
-      .filter(s => s.stoppedAt)
-      .sort((a, b) =>
-        compareDesc(parseISO(a.stoppedAt!), parseISO(b.stoppedAt!))
-      )
-
-    let consecutiveRunHours = 0
-    let nextEdge: string = openSession.startedAt
-
-    for (const session of closedBefore) {
-      const gap = hoursBetween(session.stoppedAt!, nextEdge)
-      if (gap >= generator.requiredRestHours) break
-      consecutiveRunHours += hoursBetween(session.startedAt, session.stoppedAt!)
-      nextEdge = session.startedAt
-    }
+    const openedAt = parseISO(openSession.startedAt).getTime()
+    // A finished run may overlap the open one; its share after `openedAt` is
+    // already in the open session's elapsed time.
+    const runsBeforeOpen = finishedRuns
+      .filter(run => run.start < openedAt)
+      .map(run => ({ ...run, end: Math.min(run.end, openedAt) }))
 
     return {
       status: 'running',
       openSession,
       restEndsAt: null,
-      consecutiveRunHours
-    }
-  }
-
-  // Check if resting — walk backward through closed sessions
-  const closedSessions = sessions
-    .filter(s => s.stoppedAt)
-    .sort((a, b) => compareDesc(parseISO(a.stoppedAt!), parseISO(b.stoppedAt!)))
-
-  if (closedSessions.length === 0)
-    return {
-      status: 'available',
-      openSession: null,
-      restEndsAt: null,
-      consecutiveRunHours: 0
-    }
-
-  let consecutiveHours = 0
-  let previousStartedAt: string | null = null
-
-  for (const session of closedSessions) {
-    if (previousStartedAt) {
-      const gap = hoursBetween(session.stoppedAt!, previousStartedAt)
-      if (gap >= generator.requiredRestHours) break
-    }
-
-    consecutiveHours += hoursBetween(session.startedAt, session.stoppedAt!)
-    previousStartedAt = session.startedAt
-
-    if (consecutiveHours >= generator.maxConsecutiveRunHours) {
-      const restEndsAt = addHours(
-        parseISO(closedSessions[0].stoppedAt!),
-        generator.requiredRestHours
+      consecutiveRunHours: consecutiveRunHoursBefore(
+        runsBeforeOpen,
+        openedAt,
+        requiredRestHours
       )
-      if (isFuture(restEndsAt))
-        return {
-          status: 'resting',
-          openSession: null,
-          restEndsAt,
-          consecutiveRunHours: consecutiveHours
-        }
-      break
     }
   }
+
+  const lastRun = finishedRuns.at(-1)
+  const consecutiveRunHours = lastRun
+    ? consecutiveRunHoursBefore(finishedRuns, lastRun.end, requiredRestHours)
+    : 0
+  const restEndsAt =
+    lastRun && consecutiveRunHours >= maxConsecutiveRunHours
+      ? addHours(lastRun.end, requiredRestHours)
+      : null
+  const isResting = restEndsAt !== null && restEndsAt > now
 
   return {
-    status: 'available',
+    status: isResting ? 'resting' : 'available',
     openSession: null,
-    restEndsAt: null,
-    consecutiveRunHours: consecutiveHours
+    restEndsAt: isResting ? restEndsAt : null,
+    consecutiveRunHours
   }
 }
 
 /**
- * Compute total lifetime hours from all sessions.
- * Includes elapsed time for any currently open session.
+ * Two devices that were offline can each open a session on one generator. The
+ * earliest one tells how long it has really been running.
  */
-export function computeLifetimeHours(sessions: GeneratorSession[]): number {
-  let total = 0
-  for (const session of sessions) {
-    const end = session.stoppedAt ?? new Date().toISOString()
-    total += hoursBetween(session.startedAt, end)
-  }
-  return total
+function findOpenSession(
+  sessions: readonly GeneratorSession[]
+): GeneratorSession | null {
+  return sessions
+    .filter(s => !s.stoppedAt)
+    .reduce<GeneratorSession | null>(
+      (earliest, s) =>
+        earliest && parseISO(earliest.startedAt) <= parseISO(s.startedAt)
+          ? earliest
+          : s,
+      null
+    )
+}
+
+/** Total hours the generator has ever run, including an open session. */
+export function computeLifetimeHours(
+  sessions: readonly GeneratorSession[],
+  now: Date
+): number {
+  return totalRunHours(mergeRunIntervals(sessions, now))
 }

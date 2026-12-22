@@ -2,14 +2,26 @@ import * as Network from 'expo-network'
 import { Alert as RNAlert } from 'react-native'
 
 import { rpcClient } from '@/data/client/rpc-client'
+import { t } from '@/lib/i18n'
+import { storage } from '@/lib/storage'
 
 import type { AIPort } from './ai-port'
 
-export function defaultAIPort(): AIPort {
+export function defaultAIPort(userId: string): AIPort {
+  // Per user, so that one person's consent does not cover the next one to sign
+  // in on the same device.
+  const consentKey = `ai-consent-google-gemini:${userId}`
+
   return {
     async checkConnectivity() {
       const state = await Network.getNetworkStateAsync()
       return Boolean(state.isConnected && state.isInternetReachable)
+    },
+    hasConsent() {
+      return storage.contains(consentKey)
+    },
+    rememberConsent() {
+      storage.set(consentKey, true)
     },
     async requestPlan(req, signal) {
       return rpcClient.ai.suggestMaintenancePlan(req, { signal })
@@ -29,7 +41,7 @@ export function defaultAIPort(): AIPort {
     alertError(copy) {
       return new Promise<void>(resolve => {
         RNAlert.alert(copy.title, copy.message, [
-          { text: 'OK', onPress: () => resolve() }
+          { text: t('common.ok'), onPress: () => resolve() }
         ])
       })
     },

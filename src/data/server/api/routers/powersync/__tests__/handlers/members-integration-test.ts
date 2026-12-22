@@ -3,7 +3,8 @@ import { eq } from 'drizzle-orm'
 import {
   generatorUserAssignments,
   invitations,
-  organizationMembers
+  organizationMembers,
+  user
 } from '@/data/server/db-schema'
 
 import { handleOrganizationMembers } from '../../handlers/members'
@@ -13,7 +14,9 @@ import { setupServerHandlersFixture } from './fixture'
 const fixture = setupServerHandlersFixture()
 
 describe('handleOrganizationMembers', () => {
-  it('insert: admin adds member', async () => {
+  // SECURITY: joining takes the invitee's consent
+  it('insert: admin cannot add someone without their consent', async () => {
+    await seedInvitation(fixture.testDb.db, 'outsider@test.com')
     const newId = crypto.randomUUID()
     const result = await handleOrganizationMembers(
       fixture.makeCtx({
@@ -22,11 +25,91 @@ describe('handleOrganizationMembers', () => {
         data: { organization_id: IDS.org, user_id: IDS.outsider }
       })
     )
-    expect(result.ok).toBe(true)
+    expect(result.ok).toBe(false)
     const row = await fixture.testDb.db.query.organizationMembers.findFirst({
       where: eq(organizationMembers.id, newId)
     })
-    expect(row).toBeDefined()
+    expect(row).toBeUndefined()
+  })
+
+  function acceptAsOutsider(id: string = crypto.randomUUID()) {
+    return handleOrganizationMembers(
+      fixture.makeCtx({
+        op: 'insert',
+        id,
+        userId: IDS.outsider,
+        userEmail: 'outsider@test.com',
+        data: { organization_id: IDS.org, user_id: IDS.outsider }
+      })
+    )
+  }
+
+  const outsiderMemberships = () =>
+    fixture.testDb.db
+      .select()
+      .from(organizationMembers)
+      .where(eq(organizationMembers.userId, IDS.outsider))
+
+  it('insert: a lost-ack replay of an accept returns ok', async () => {
+    await seedInvitation(fixture.testDb.db, 'outsider@test.com')
+    const id = crypto.randomUUID()
+    expect(await acceptAsOutsider(id)).toEqual({ ok: true })
+    expect(await acceptAsOutsider(id)).toEqual({ ok: true })
+    expect(await outsiderMemberships()).toHaveLength(1)
+  })
+
+  it('insert: accepting is all or nothing', async () => {
+    await seedInvitation(fixture.testDb.db, 'outsider@test.com')
+    const { client } = fixture.testDb
+    await client.exec(`
+      CREATE FUNCTION fail_delete() RETURNS trigger AS
+        $$ BEGIN RAISE EXCEPTION 'connection lost'; END $$ LANGUAGE plpgsql;
+      CREATE TRIGGER fail_delete BEFORE DELETE ON invitations
+        FOR EACH ROW EXECUTE FUNCTION fail_delete();
+    `)
+    try {
+      await expect(acceptAsOutsider()).rejects.toThrow()
+    } finally {
+      await client.exec(`DROP FUNCTION fail_delete CASCADE`)
+    }
+    expect(await outsiderMemberships()).toHaveLength(0)
+    expect(await acceptAsOutsider()).toEqual({ ok: true })
+  })
+
+  it.each([
+    { dev: false, accepted: false },
+    { dev: true, accepted: true }
+  ])(
+    'insert: unverified email when __DEV__ is $dev → accepted: $accepted',
+    async ({ dev, accepted }) => {
+      Object.assign(globalThis, { __DEV__: dev })
+      await seedInvitation(fixture.testDb.db, 'outsider@test.com')
+      await fixture.testDb.db
+        .update(user)
+        .set({ emailVerified: false })
+        .where(eq(user.id, IDS.outsider))
+
+      expect((await acceptAsOutsider()).ok).toBe(accepted)
+      expect(await outsiderMemberships()).toHaveLength(accepted ? 1 : 0)
+    }
+  )
+
+  it('insert: an admin accepting a self-invitation gets no membership row', async () => {
+    await seedInvitation(fixture.testDb.db, 'admin@test.com')
+    const result = await handleOrganizationMembers(
+      fixture.makeCtx({
+        op: 'insert',
+        data: { organization_id: IDS.org, user_id: IDS.admin }
+      })
+    )
+    expect(result).toEqual({ ok: true })
+    const db = fixture.testDb.db
+    expect(await db.select().from(invitations)).toHaveLength(0)
+    const rows = await db
+      .select()
+      .from(organizationMembers)
+      .where(eq(organizationMembers.userId, IDS.admin))
+    expect(rows).toHaveLength(0)
   })
 
   it('insert: user accepts own invitation', async () => {
@@ -57,7 +140,7 @@ describe('handleOrganizationMembers', () => {
         data: { organization_id: IDS.org, user_id: IDS.outsider }
       })
     )
-    expect(result.ok).toBe(false)
+    expect(result).toEqual({ ok: false, error: 'INVITATION_NOT_FOUND' })
   })
 
   it('rejects non-admin non-self insert and creates no membership', async () => {
@@ -96,6 +179,50 @@ describe('handleOrganizationMembers', () => {
         where: eq(generatorUserAssignments.userId, IDS.admin)
       })
     expect(adminAssignment).toBeDefined()
+  })
+
+  it('delete: transfers nothing when removing the member fails midway', async () => {
+    await seedAssignment(fixture.testDb.db, IDS.member)
+    const { client, db } = fixture.testDb
+    await client.exec(`
+      CREATE FUNCTION fail_delete() RETURNS trigger AS
+        $$ BEGIN RAISE EXCEPTION 'connection lost'; END $$ LANGUAGE plpgsql;
+      CREATE TRIGGER fail_delete BEFORE DELETE ON organization_members
+        FOR EACH ROW EXECUTE FUNCTION fail_delete();
+    `)
+    const remove = () =>
+      handleOrganizationMembers(
+        fixture.makeCtx({ op: 'delete', id: IDS.membership })
+      )
+    try {
+      await expect(remove()).rejects.toThrow()
+    } finally {
+      await client.exec(`DROP FUNCTION fail_delete CASCADE`)
+    }
+    expect(await db.select().from(generatorUserAssignments)).toMatchObject([
+      { userId: IDS.member }
+    ])
+
+    expect(await remove()).toEqual({ ok: true })
+    expect(await db.select().from(generatorUserAssignments)).toMatchObject([
+      { userId: IDS.admin, generatorId: IDS.generator }
+    ])
+  })
+
+  it('delete: a membership row of the admin keeps their own assignments', async () => {
+    const db = fixture.testDb.db
+    await seedAssignment(db, IDS.admin)
+    const id = crypto.randomUUID()
+    await db
+      .insert(organizationMembers)
+      .values({ id, organizationId: IDS.org, userId: IDS.admin })
+
+    expect(
+      await handleOrganizationMembers(fixture.makeCtx({ op: 'delete', id }))
+    ).toEqual({ ok: true })
+    expect(await db.select().from(generatorUserAssignments)).toMatchObject([
+      { userId: IDS.admin }
+    ])
   })
 
   it('delete: admin removes member with no assignments', async () => {

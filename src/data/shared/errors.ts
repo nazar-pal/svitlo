@@ -31,6 +31,7 @@ export interface MutationErrorParamMap {
   NOT_AUTHORIZED_FOR_GENERATOR: undefined
   ADMIN_CANNOT_LEAVE: undefined
   INVITATION_NOT_FOR_YOU: undefined
+  ONLY_OWNER_OR_ADMIN_CAN_MODIFY: undefined
 
   // State / business rules
   GENERATOR_ALREADY_ACTIVE: undefined
@@ -130,6 +131,7 @@ export const PARAM_FREE_MUTATION_ERROR_CODES: Readonly<
   NOT_AUTHORIZED_FOR_GENERATOR: true,
   ADMIN_CANNOT_LEAVE: true,
   INVITATION_NOT_FOR_YOU: true,
+  ONLY_OWNER_OR_ADMIN_CAN_MODIFY: true,
 
   GENERATOR_ALREADY_ACTIVE: true,
   CANNOT_DELETE_ACTIVE_SESSION: true,

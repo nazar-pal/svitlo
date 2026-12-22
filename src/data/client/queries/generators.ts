@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm'
+import { asc, desc, eq } from 'drizzle-orm'
 
 import {
   generators,
@@ -21,6 +21,7 @@ export function getGeneratorsByOrg(organizationId: string) {
     .select()
     .from(generators)
     .where(eq(generators.organizationId, organizationId))
+    .orderBy(asc(generators.createdAt), asc(generators.id))
 }
 
 export function getAllGeneratorSessions() {

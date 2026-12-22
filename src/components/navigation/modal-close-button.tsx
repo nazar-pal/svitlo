@@ -14,7 +14,10 @@ export function ModalCloseButton() {
         label={t('common.close')}
         systemImage="xmark"
         role="cancel"
-        onPress={() => router.back()}
+        // A deep link can open the screen with nothing behind it.
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace('/')
+        }
         modifiers={[labelStyle('iconOnly'), font({ size: 20 })]}
       />
     </Host>

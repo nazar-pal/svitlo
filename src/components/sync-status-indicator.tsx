@@ -1,20 +1,16 @@
 import { useStatus } from '@powersync/react-native'
+import { useNetworkState } from 'expo-network'
 import { SymbolView } from 'expo-symbols'
 import { Spinner, useThemeColor } from 'heroui-native'
 import { Text, View } from 'react-native'
 
 import { useAuthSession } from '@/lib/auth/session'
 import { useTranslation } from '@/lib/i18n'
-import { useSyncRejections } from '@/lib/powersync/sync-outbox-context'
 
 import { type SyncStateKey, deriveSyncState } from './derive-sync-state'
+import { SyncRejections } from './sync-rejections'
 
 const stateDisplay = {
-  changesNotSynced: {
-    labelKey: 'sync.changesNotSynced' as const,
-    icon: 'exclamationmark.triangle.fill' as const,
-    color: 'text-warning' as const
-  },
   syncError: {
     labelKey: 'sync.syncError' as const,
     icon: 'exclamationmark.triangle.fill' as const,
@@ -54,25 +50,27 @@ function useSyncState() {
   const { t } = useTranslation()
   const status = useStatus()
   const { status: sessionStatus } = useAuthSession()
-  const rejections = useSyncRejections()
+  const network = useNetworkState()
 
   const { key, loading } = deriveSyncState({
+    isOnline:
+      network.isConnected !== false && network.isInternetReachable !== false,
     connected: status.connected,
     connecting: status.connecting,
     uploading: status.uploading,
     uploadError: status.uploadError ?? null,
     downloadError: status.downloadError ?? null,
-    sessionStatus,
-    rejectionsCount: rejections.length
+    sessionStatus
   })
 
   const display = stateDisplay[key]
-  const label =
-    key === 'changesNotSynced'
-      ? t(stateDisplay[key].labelKey, { count: rejections.length })
-      : t(stateDisplay[key].labelKey)
 
-  return { label, icon: display.icon, color: display.color, loading }
+  return {
+    label: t(display.labelKey),
+    icon: display.icon,
+    color: display.color,
+    loading
+  }
 }
 
 export function SyncStatusIndicator() {
@@ -91,13 +89,16 @@ export function SyncStatusIndicator() {
         : mutedColor
 
   return (
-    <View className="flex-row items-center gap-1.5">
-      {loading ? (
-        <Spinner size="sm" />
-      ) : icon ? (
-        <SymbolView name={icon} size={12} tintColor={iconTint} />
-      ) : null}
-      <Text className={`text-xs ${color}`}>{label}</Text>
+    <View className="items-center gap-1.5">
+      <View className="flex-row items-center gap-1.5">
+        {loading ? (
+          <Spinner size="sm" />
+        ) : icon ? (
+          <SymbolView name={icon} size={12} tintColor={iconTint} />
+        ) : null}
+        <Text className={`text-xs ${color}`}>{label}</Text>
+      </View>
+      <SyncRejections />
     </View>
   )
 }

@@ -16,10 +16,15 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { impactLight, impactMedium, notifySuccess } from '@/lib/haptics'
+import { useTranslation } from '@/lib/i18n'
 import { scheduleOnRN } from 'react-native-worklets'
 
-const ACTION_WIDTH = 78
-const FULL_SWIPE_RATIO = 0.6
+import {
+  ACTION_WIDTH,
+  FULL_SWIPE_RATIO,
+  resolveSwipeRelease
+} from './resolve-swipe-release'
+
 const BUTTON_SIZE = 54
 const BUTTON_RADIUS = 14
 
@@ -39,15 +44,22 @@ export interface SwipeableRowRef {
 
 interface SwipeableRowProps {
   children: React.ReactNode
+  /** Rows without it are not swipeable. */
   onDelete?: () => void
+  /** Same action as tapping the row's content, for VoiceOver. */
+  onPress?: () => void
+  accessibilityLabel?: string
   openRowRef?: React.MutableRefObject<SwipeableRowRef | null>
 }
 
 export function SwipeableRow({
   children,
   onDelete,
+  onPress,
+  accessibilityLabel,
   openRowRef
 }: SwipeableRowProps) {
+  const { t } = useTranslation()
   const dangerForeground = useThemeColor('danger-foreground')
   const translateX = useSharedValue(0)
   const rowWidth = useSharedValue(0)
@@ -142,11 +154,13 @@ export function SwipeableRow({
       }
     },
     onDeactivate: event => {
-      const absX = Math.abs(translateX.get())
-      const fullSwipeThreshold = rowWidth.get() * FULL_SWIPE_RATIO
+      const release = resolveSwipeRelease(
+        Math.abs(translateX.get()),
+        event.velocityX,
+        rowWidth.get()
+      )
 
-      const fastFlick = Math.abs(event.velocityX) > 1500 && absX > ACTION_WIDTH
-      if (absX >= fullSwipeThreshold || fastFlick) {
+      if (release === 'delete') {
         translateX.set(
           withSpring(
             -rowWidth.get(),
@@ -159,7 +173,7 @@ export function SwipeableRow({
         return
       }
 
-      if (absX >= ACTION_WIDTH / 2) {
+      if (release === 'open') {
         translateX.set(
           withSpring(-ACTION_WIDTH, {
             ...SNAP_SPRING,
@@ -221,13 +235,14 @@ export function SwipeableRow({
       <Animated.View
         className="absolute top-0 right-0 bottom-0 items-center justify-center"
         style={actionStyle}
+        accessibilityElementsHidden={!isOpen}
       >
         <AnimatedPressable
           onPress={() => {
             fireDeletePressHaptic()
             performDelete()
           }}
-          accessibilityLabel="Delete"
+          accessibilityLabel={t('common.delete')}
           accessibilityRole="button"
           className="bg-danger items-center justify-center"
           style={buttonStyle}
@@ -244,6 +259,16 @@ export function SwipeableRow({
           className="bg-background"
           style={contentStyle}
           pointerEvents={isOpen ? 'box-only' : 'auto'}
+          // VoiceOver users cannot swipe the row open, so the whole row is one
+          // element that carries delete as a custom action.
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityActions={[{ name: 'delete', label: t('common.delete') }]}
+          onAccessibilityAction={event => {
+            if (event.nativeEvent.actionName === 'delete') onDelete()
+          }}
+          onAccessibilityTap={onPress}
         >
           {children}
         </Animated.View>

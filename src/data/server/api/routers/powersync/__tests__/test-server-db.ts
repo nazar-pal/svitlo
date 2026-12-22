@@ -20,7 +20,22 @@ export async function createTestServerDatabase() {
   await createTables()
   await applyTriggers()
 
-  return { db: drizzleDb, client }
+  return { db: Object.assign(drizzleDb, { batch }), client }
+}
+
+// neon-http's `db.batch` (one transaction) does not exist on the PGlite
+// driver. PGlite has a single connection, so BEGIN covers the queries below.
+async function batch(queries: readonly PromiseLike<unknown>[]) {
+  const results: unknown[] = []
+  await client.exec('BEGIN')
+  try {
+    for (const query of queries) results.push(await query)
+    await client.exec('COMMIT')
+  } catch (error) {
+    await client.exec('ROLLBACK')
+    throw error
+  }
+  return results
 }
 
 export async function resetServerDatabase() {

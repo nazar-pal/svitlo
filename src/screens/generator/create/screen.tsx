@@ -3,75 +3,87 @@ import { labelStyle } from '@expo/ui/swift-ui/modifiers'
 import { Stack, useRouter } from 'expo-router'
 import { Alert, Button, Card, PressableFeedback } from 'heroui-native'
 import { useState } from 'react'
-import { Text, View } from 'react-native'
-import { KeyboardToolbar } from 'react-native-keyboard-controller'
+import { Alert as RNAlert, Text, View } from 'react-native'
 
 import { useTranslation } from '@/lib/i18n'
 import { AiLoader } from '@/components/ai-loader'
 import { AiSourcesList } from '@/components/ai-sources-list'
 import { FormError } from '@/components/form-error'
 import { FormField } from '@/components/form/form-field'
+import { FormKeyboardToolbar } from '@/components/form/form-keyboard-toolbar'
 import { HeaderSubmitButton } from '@/components/navigation/header-submit-button'
 import { SuggestionCard } from '@/components/suggestion-card'
 import type { EditableItem } from '@/components/suggestion-card'
 import { KeyboardAwareScrollView } from '@/components/uniwind'
 import { createGeneratorWithMaintenance } from '@/data/client/mutations'
 import { insertGeneratorSchema } from '@/data/shared/validation'
-import { useForm, validateWithZod } from '@/lib/hooks/forms'
+import { confirmDestructive } from '@/lib/alerts'
+import { useDiscardGuard, useForm, validateWithZod } from '@/lib/hooks/forms'
 import type { TextBinding } from '@/lib/hooks/forms/bind-field'
 import { useSelectedOrg } from '@/lib/organization/use-selected-org'
-import { useLocalUser } from '@/lib/powersync'
+import { useLocalUserId } from '@/lib/powersync'
+import { parseDecimal } from '@/lib/utils/parse-decimal'
 
-import { useAISuggestions } from './lib/use-ai-suggestions'
+import {
+  type AIFailure,
+  type AIPlanInfo,
+  useAISuggestions
+} from './lib/use-ai-suggestions'
 
 type Step = 'basics' | 'details'
+
+const DEFAULT_LIMITS = {
+  maxConsecutiveRunHours: '8',
+  requiredRestHours: '4',
+  runWarningThresholdPct: '80'
+}
 
 export default function CreateGeneratorScreen() {
   const { t, locale } = useTranslation()
   const router = useRouter()
-  const localUser = useLocalUser()
+  const userId = useLocalUserId()
   const { selectedOrgId } = useSelectedOrg()
   const [step, setStep] = useState<Step>('basics')
 
-  const ai = useAISuggestions({ locale })
+  const ai = useAISuggestions({ userId, locale })
 
-  const { form, submit, formError, bind } = useForm({
-    initial: {
-      title: '',
-      model: '',
-      description: '',
-      maxConsecutiveRunHours: '8',
-      requiredRestHours: '4',
-      runWarningThresholdPct: '80'
-    },
-    build: values => {
-      if (!localUser || !selectedOrgId) return null
-      const validated = validateWithZod(insertGeneratorSchema, {
-        organizationId: selectedOrgId,
-        title: values.title,
-        model: values.model,
-        description: values.description || undefined,
-        maxConsecutiveRunHours: Number(values.maxConsecutiveRunHours),
-        requiredRestHours: Number(values.requiredRestHours),
-        runWarningThresholdPct: Number(values.runWarningThresholdPct)
-      })
-      if (!validated.ok) return validated
-      return {
-        ok: true,
-        data: { userId: localUser.id, generatorInput: validated.data }
+  const { form, submit, formError, clearFormError, isSubmitting, bind } =
+    useForm({
+      initial: {
+        title: '',
+        model: '',
+        description: '',
+        ...DEFAULT_LIMITS
+      },
+      build: values => {
+        if (!userId || !selectedOrgId) return null
+        const tasks = ai.validateTasks()
+        const validated = validateWithZod(insertGeneratorSchema, {
+          organizationId: selectedOrgId,
+          title: values.title,
+          model: values.model,
+          description: values.description || undefined,
+          maxConsecutiveRunHours:
+            parseDecimal(values.maxConsecutiveRunHours) ?? NaN,
+          requiredRestHours: parseDecimal(values.requiredRestHours) ?? NaN,
+          runWarningThresholdPct:
+            parseDecimal(values.runWarningThresholdPct) ?? NaN
+        })
+        if (!validated.ok) return validated
+        if (!tasks) return { ok: false, formError: t('generator.checkTasks') }
+        return { ok: true, data: { generatorInput: validated.data, tasks } }
+      },
+      mutate: ({ generatorInput, tasks }) =>
+        createGeneratorWithMaintenance(userId, generatorInput, tasks),
+      onSuccess: () => {
+        liftDiscardGuard()
+        router.back()
       }
-    },
-    mutate: ({ userId, generatorInput }) =>
-      createGeneratorWithMaintenance(
-        userId,
-        generatorInput,
-        ai.getSelectedTasks()
-      ),
-    onSuccess: () => router.back()
-  })
+    })
+  const liftDiscardGuard = useDiscardGuard(form.isDirty)
 
   async function startAI() {
-    const { recommendations } = await ai.start({
+    const recommendations = await ai.start({
       model: form.values.model,
       description: form.values.description
     })
@@ -90,6 +102,42 @@ export default function CreateGeneratorScreen() {
       return
     }
     setStep('details')
+
+    if (ai.view.kind !== 'editing' || !ai.view.ai) return
+    const plannedModel = ai.view.ai.model
+    if (plannedModel.trim() === form.values.model.trim()) return
+    RNAlert.alert(
+      t('generator.modelChanged'),
+      t('generator.modelChangedDesc', { model: plannedModel }),
+      [
+        { text: t('generator.keepPlan'), style: 'cancel' },
+        {
+          text: t('generator.startOver'),
+          style: 'destructive',
+          onPress: startOver
+        }
+      ]
+    )
+  }
+
+  function handleBack() {
+    if (ai.view.kind === 'loading') ai.reset()
+    setStep('basics')
+  }
+
+  function startOver() {
+    ai.reset()
+    form.patch(DEFAULT_LIMITS)
+    form.setFieldErrors({})
+    clearFormError()
+  }
+
+  function confirmStartOver() {
+    confirmDestructive(
+      t('generator.startOver'),
+      t('generator.startOverConfirm'),
+      { confirmLabel: t('generator.startOver'), onConfirm: startOver }
+    )
   }
 
   const titleBinding = bind.text('title')
@@ -106,7 +154,7 @@ export default function CreateGeneratorScreen() {
         return (
           <ChooseBlock
             lastFailure={view.lastFailure}
-            onAI={startAI}
+            onAI={() => void startAI()}
             onManual={ai.startManual}
           />
         )
@@ -114,19 +162,21 @@ export default function CreateGeneratorScreen() {
         return (
           <AiLoader
             label={t('generator.researching', { model: form.values.model })}
-            onCancel={ai.cancel}
+            onCancel={ai.reset}
           />
         )
       case 'editing':
         return (
           <EditingBlock
             items={view.items}
+            itemErrors={ai.itemErrors}
             ai={view.ai}
             maxRunBinding={maxRunBinding}
             restBinding={restBinding}
             warnBinding={warnBinding}
             onAddItem={ai.addEmptyItem}
             onUpdateItem={ai.updateItem}
+            onStartOver={confirmStartOver}
             formError={formError}
           />
         )
@@ -190,7 +240,7 @@ export default function CreateGeneratorScreen() {
             </View>
           </View>
         </KeyboardAwareScrollView>
-        <KeyboardToolbar />
+        <FormKeyboardToolbar />
       </>
     )
 
@@ -205,12 +255,17 @@ export default function CreateGeneratorScreen() {
               <SwiftButton
                 label={t('generator.back')}
                 systemImage="chevron.left"
-                onPress={() => setStep('basics')}
+                onPress={handleBack}
                 modifiers={[labelStyle('iconOnly')]}
               />
             </Host>
           ),
-          headerRight: () => <HeaderSubmitButton onPress={submit} />
+          headerRight: () => (
+            <HeaderSubmitButton
+              onPress={submit}
+              isDisabled={ai.view.kind !== 'editing' || isSubmitting}
+            />
+          )
         }}
       />
       <KeyboardAwareScrollView
@@ -229,21 +284,30 @@ export default function CreateGeneratorScreen() {
           {renderBody()}
         </View>
       </KeyboardAwareScrollView>
-      <KeyboardToolbar />
+      <FormKeyboardToolbar />
     </>
   )
 }
+
+const FAILURE_HINTS = {
+  offline: 'generator.aiOfflineRetry',
+  timeout: 'generator.aiErrorRetry',
+  unavailable: 'generator.aiErrorRetry',
+  'signed-out': 'aiSuggestions.signedOut',
+  'limit-reached': 'aiSuggestions.limitReached'
+} as const satisfies Record<AIFailure, string>
 
 function ChooseBlock({
   lastFailure,
   onAI,
   onManual
 }: {
-  lastFailure: 'offline' | 'error' | null
+  lastFailure: AIFailure | null
   onAI: () => void
   onManual: () => void
 }) {
   const { t } = useTranslation()
+  const router = useRouter()
   return (
     <View className="gap-3">
       {lastFailure !== null ? (
@@ -251,13 +315,17 @@ function ChooseBlock({
           <Alert.Indicator />
           <Alert.Content>
             <Alert.Description>
-              {t(
-                lastFailure === 'offline'
-                  ? 'generator.aiOfflineRetry'
-                  : 'generator.aiErrorRetry'
-              )}
+              {t(FAILURE_HINTS[lastFailure])}
             </Alert.Description>
           </Alert.Content>
+          {lastFailure === 'signed-out' ? (
+            <Button
+              size="sm"
+              onPress={() => router.push('/(protected)/re-auth')}
+            >
+              {t('common.signIn')}
+            </Button>
+          ) : null}
         </Alert>
       ) : null}
       <PressableFeedback onPress={onAI}>
@@ -284,23 +352,27 @@ function ChooseBlock({
 
 interface EditingBlockProps {
   items: EditableItem[]
-  ai: { sources: string[]; modelInfo: string; isGeneric: boolean } | null
+  itemErrors: Record<string, string>[]
+  ai: AIPlanInfo | null
   maxRunBinding: TextBinding
   restBinding: TextBinding
   warnBinding: TextBinding
   onAddItem: () => void
   onUpdateItem: (index: number, update: Partial<EditableItem>) => void
+  onStartOver: () => void
   formError: string
 }
 
 function EditingBlock({
   items,
+  itemErrors,
   ai,
   maxRunBinding,
   restBinding,
   warnBinding,
   onAddItem,
   onUpdateItem,
+  onStartOver,
   formError
 }: EditingBlockProps) {
   const { t } = useTranslation()
@@ -358,6 +430,7 @@ function EditingBlock({
             <SuggestionCard
               key={index}
               item={item}
+              errors={itemErrors[index]}
               onToggle={() => onUpdateItem(index, { selected: !item.selected })}
               onUpdate={update => onUpdateItem(index, update)}
             />
@@ -367,6 +440,10 @@ function EditingBlock({
 
       <Button variant="secondary" onPress={onAddItem}>
         {t('generator.addMaintenanceTask')}
+      </Button>
+
+      <Button variant="ghost" onPress={onStartOver}>
+        {t('generator.startOver')}
       </Button>
 
       <AiSourcesList sources={ai?.sources ?? []} />

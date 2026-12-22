@@ -24,9 +24,10 @@ import {
   runMutation
 } from '@/lib/alerts'
 import { useAuthedEntity } from '@/lib/hooks/use-authed-entity'
-import { useForm, validateWithZod } from '@/lib/hooks/forms'
+import { useSheetForm, validateWithZod } from '@/lib/hooks/forms'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
 import { getUserName } from '@/lib/utils/get-user-name'
+import { parseDecimal } from '@/lib/utils/parse-decimal'
 
 import { useTranslation } from '@/lib/i18n'
 import { AssignedMembersSection } from '@/components/assigned-members-section'
@@ -55,28 +56,29 @@ function SettingsForm({ userId, generator }: SettingsFormProps) {
     getOrgMembers(generator.organizationId)
   )
 
-  const { submit, formError, isSubmitting, bind } = useForm({
-    initial: {
-      title: generator.title,
-      model: generator.model,
-      description: generator.description ?? '',
-      maxConsecutiveRunHours: String(generator.maxConsecutiveRunHours),
-      requiredRestHours: String(generator.requiredRestHours),
-      runWarningThresholdPct: String(generator.runWarningThresholdPct)
-    },
-    shortCircuit: state => !state.isDirty,
-    build: values =>
-      validateWithZod(updateGeneratorSchema, {
-        title: values.title,
-        model: values.model,
-        description: values.description || null,
-        maxConsecutiveRunHours: Number(values.maxConsecutiveRunHours),
-        requiredRestHours: Number(values.requiredRestHours),
-        runWarningThresholdPct: Number(values.runWarningThresholdPct)
-      }),
-    mutate: input => updateGenerator(userId, generatorId, input),
-    onSuccess: () => router.back()
-  })
+  const { submit, formError, isSubmitting, bind, liftDiscardGuard } =
+    useSheetForm({
+      initial: {
+        title: generator.title,
+        model: generator.model,
+        description: generator.description ?? '',
+        maxConsecutiveRunHours: String(generator.maxConsecutiveRunHours),
+        requiredRestHours: String(generator.requiredRestHours),
+        runWarningThresholdPct: String(generator.runWarningThresholdPct)
+      },
+      shortCircuit: state => !state.isDirty,
+      build: values =>
+        validateWithZod(updateGeneratorSchema, {
+          title: values.title,
+          model: values.model,
+          description: values.description || null,
+          maxConsecutiveRunHours:
+            parseDecimal(values.maxConsecutiveRunHours) ?? NaN,
+          requiredRestHours: parseDecimal(values.requiredRestHours) ?? NaN,
+          runWarningThresholdPct: Number(values.runWarningThresholdPct)
+        }),
+      mutate: input => updateGenerator(userId, generatorId, input)
+    })
 
   const assignedUserIds = new Set(assignments.map(a => a.userId))
   const unassignedMembers = orgMembers.filter(
@@ -86,9 +88,10 @@ function SettingsForm({ userId, generator }: SettingsFormProps) {
   const resolveUserName = (uid: string) => getUserName(users, uid)
 
   function handleDelete() {
-    confirmDeleteGenerator(userId, generatorId, generator.title, () =>
+    confirmDeleteGenerator(userId, generatorId, generator.title, () => {
+      liftDiscardGuard()
       router.dismissAll()
-    )
+    })
   }
 
   async function handleAssign(targetUserId: string) {

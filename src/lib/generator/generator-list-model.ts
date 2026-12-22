@@ -1,3 +1,5 @@
+import { compareAsc, parseISO } from 'date-fns'
+
 import type {
   Generator,
   GeneratorSession,
@@ -19,6 +21,7 @@ interface GeneratorListInput {
   allTemplates: readonly MaintenanceTemplate[]
   allRecords: readonly MaintenanceRecord[]
   allAssignments: readonly GeneratorUserAssignment[]
+  now: Date
 }
 
 interface GeneratorListModel {
@@ -30,6 +33,18 @@ interface GeneratorListModel {
     string,
     NextMaintenanceCardInfo | null
   >
+}
+
+/**
+ * The generators query has no order, and a synced edit moves a row to its end.
+ * Compared as dates because a local row and its synced copy can spell the same
+ * timestamp differently.
+ */
+function byCreation(a: Generator, b: Generator): number {
+  return (
+    compareAsc(parseISO(a.createdAt), parseISO(b.createdAt)) ||
+    a.id.localeCompare(b.id)
+  )
 }
 
 export function buildGeneratorListModel(
@@ -53,13 +68,14 @@ export function buildGeneratorListModel(
       computeNextMaintenance(
         templatesByGenerator.get(gen.id) ?? [],
         recordsByGenerator.get(gen.id) ?? [],
-        sessionsByGenerator.get(gen.id) ?? []
+        sessionsByGenerator.get(gen.id) ?? [],
+        input.now
       )
     )
   }
 
   return {
-    generators: input.generators,
+    generators: [...input.generators].sort(byCreation),
     allSessions: input.allSessions,
     sessionsByGenerator,
     assignmentsByGenerator,

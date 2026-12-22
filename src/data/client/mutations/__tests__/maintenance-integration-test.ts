@@ -366,6 +366,10 @@ describe('recordMaintenance', () => {
   })
 })
 
+function recordAs(performedByUserId: string) {
+  h.db.update(maintenanceRecords).set({ performedByUserId }).run()
+}
+
 // ── deleteMaintenanceRecord ─────────────────────────────────────────────────
 
 describe('deleteMaintenanceRecord', () => {
@@ -386,10 +390,21 @@ describe('deleteMaintenanceRecord', () => {
     expect(row).toBeUndefined()
   })
 
-  it('assigned member deletes a record', async () => {
+  it('the member who recorded it deletes a record', async () => {
     seedAssignment(h.db)
+    recordAs(IDS.memberUser)
     const result = await deleteMaintenanceRecord(IDS.memberUser, IDS.record)
     expect(result.ok).toBe(true)
+  })
+
+  it('an assigned member cannot delete a record of someone else', async () => {
+    seedAssignment(h.db)
+    const result = await deleteMaintenanceRecord(IDS.memberUser, IDS.record)
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY' }
+    })
+    expect(h.db.select().from(maintenanceRecords).all()).toHaveLength(1)
   })
 
   it('rejects outsider and leaves the record intact', async () => {
@@ -434,8 +449,21 @@ describe('updateMaintenanceRecord', () => {
     expect(record.notes).toBe('Changed oil and filter')
   })
 
-  it('assigned member updates a record', async () => {
+  it('an assigned member cannot update a record of someone else', async () => {
     seedAssignment(h.db)
+    const result = await updateMaintenanceRecord(IDS.memberUser, IDS.record, {
+      performedAt: '2026-01-10T08:00:00Z',
+      notes: null
+    })
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY' }
+    })
+  })
+
+  it('the member who recorded it updates a record', async () => {
+    seedAssignment(h.db)
+    recordAs(IDS.memberUser)
     const result = await updateMaintenanceRecord(IDS.memberUser, IDS.record, {
       performedAt: '2026-01-10T08:00:00Z',
       notes: null

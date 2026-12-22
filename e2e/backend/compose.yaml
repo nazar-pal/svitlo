@@ -1,0 +1,52 @@
+# Throwaway backend for local development and end-to-end tests. Data lives in
+# the containers only: `bun run e2e:backend:down` erases everything.
+name: svitlo-e2e
+
+services:
+  postgres:
+    image: postgres:17
+    command: ['postgres', '-c', 'wal_level=logical']
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: main
+    ports: ['127.0.0.1:54329:5432']
+    volumes:
+      - ./init-database.sh:/docker-entrypoint-initdb.d/init-database.sh:ro
+      - ../../src/data/server/migrations:/migrations:ro
+    healthcheck:
+      # TCP, because the temporary server used during init only opens a socket.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d main']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Speaks Neon's HTTP protocol, which the API routes use instead of TCP.
+  neon-proxy:
+    image: ghcr.io/timowilhelm/local-neon-http-proxy:main
+    environment:
+      PG_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/main
+    ports: ['127.0.0.1:4444:4444']
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  powersync:
+    image: journeyapps/powersync-service:1.31.1
+    command: ['start', '-r', 'unified']
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+    ports: ['127.0.0.1:8089:8080']
+    volumes:
+      - ./powersync-service.yaml:/config/service.yaml:ro
+      - ../../powersync/sync-config.yaml:/config/sync-config.yaml:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:8080/probes/liveness').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 3s
+      timeout: 5s
+      retries: 30

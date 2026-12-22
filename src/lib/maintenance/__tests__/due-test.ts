@@ -1,29 +1,22 @@
+import { getFixedT } from 'i18next'
+
 import type { GeneratorSession } from '@/data/client/db-schema'
 import type {
   MaintenanceRecord,
   MaintenanceTemplate
 } from '@/data/client/db-schema/maintenance'
+import { t } from '@/lib/i18n'
 
 import {
   computeAllMaintenanceItems,
-  computeMaintenanceDue,
   computeNextMaintenance,
   formatMaintenanceLabel,
   formatScheduleLabel
 } from '../due'
 
-// ── Fake timers ────────────────────────────────────────────────────────────
+// ── Clock ────────────────────────────────────────────────────────────
 
-const NOW = '2026-02-01T12:00:00.000Z'
-
-beforeEach(() => {
-  jest.useFakeTimers()
-  jest.setSystemTime(new Date(NOW))
-})
-
-afterEach(() => {
-  jest.useRealTimers()
-})
+const NOW = new Date('2026-02-01T12:00:00.000Z')
 
 // ── Factory helpers ────────────────────────────────────────────────────────
 
@@ -69,16 +62,24 @@ function record(templateId: string, performedAt: string): MaintenanceRecord {
   }
 }
 
-// ── computeMaintenanceDue ──────────────────────────────────────────────────
+// ── A single template ──────────────────────────────────────────────────
 
-describe('computeMaintenanceDue', () => {
+function dueFor(
+  tmpl: MaintenanceTemplate,
+  records: MaintenanceRecord[],
+  sessions: GeneratorSession[]
+) {
+  return computeAllMaintenanceItems([tmpl], records, sessions, NOW)[0]
+}
+
+describe('due status of one template', () => {
   describe('hours trigger', () => {
     it('returns ok when hours remaining is above 20% threshold', () => {
       // 100h interval, 50h used → 50h remaining (> 20h threshold)
       const sessions = [
         session('2026-01-01T00:00:00.000Z', '2026-01-03T02:00:00.000Z')
       ] // 50h
-      const result = computeMaintenanceDue(template(), [], sessions)
+      const result = dueFor(template(), [], sessions)
       expect(result.urgency).toBe('ok')
     })
 
@@ -87,7 +88,7 @@ describe('computeMaintenanceDue', () => {
       const sessions = [
         session('2026-01-01T00:00:00.000Z', '2026-01-05T14:00:00.000Z') // 110h
       ]
-      const result = computeMaintenanceDue(template(), [], sessions)
+      const result = dueFor(template(), [], sessions)
       expect(result.urgency).toBe('overdue')
     })
 
@@ -96,7 +97,7 @@ describe('computeMaintenanceDue', () => {
       const sessions = [
         session('2026-01-01T00:00:00.000Z', '2026-01-04T13:00:00.000Z') // 85h
       ]
-      const result = computeMaintenanceDue(template(), [], sessions)
+      const result = dueFor(template(), [], sessions)
       expect(result.urgency).toBe('due_soon')
     })
   })
@@ -116,12 +117,12 @@ describe('computeMaintenanceDue', () => {
         ...calendarTmpl,
         createdAt: '2026-01-20T00:00:00.000Z' // 12 days ago
       })
-      const result = computeMaintenanceDue(recentTmpl, [], [])
+      const result = dueFor(recentTmpl, [], [])
       expect(result.urgency).toBe('ok')
     })
 
     it('returns overdue when calendar days exceeded', () => {
-      const result = computeMaintenanceDue(calendarTmpl, [], [])
+      const result = dueFor(calendarTmpl, [], [])
       // created 2026-01-01, now 2026-02-01 → 31 days > 30 day interval
       expect(result.urgency).toBe('overdue')
     })
@@ -133,7 +134,7 @@ describe('computeMaintenanceDue', () => {
         ...calendarTmpl,
         createdAt: '2026-01-08T12:00:00.000Z' // exactly 24 days before NOW
       })
-      const result = computeMaintenanceDue(tmpl, [], [])
+      const result = dueFor(tmpl, [], [])
       expect(result.urgency).toBe('due_soon')
     })
   })
@@ -150,7 +151,7 @@ describe('computeMaintenanceDue', () => {
       const sessions = [
         session('2026-01-01T00:00:00.000Z', '2026-01-09T18:00:00.000Z') // 210h
       ]
-      const result = computeMaintenanceDue(whicheverTmpl, [], sessions)
+      const result = dueFor(whicheverTmpl, [], sessions)
       expect(result.urgency).toBe('overdue')
     })
 
@@ -161,7 +162,7 @@ describe('computeMaintenanceDue', () => {
         triggerHoursInterval: 1000,
         triggerCalendarDays: 15 // 15 days, but 31 days elapsed → overdue
       })
-      const result = computeMaintenanceDue(tmpl, [], [])
+      const result = dueFor(tmpl, [], [])
       expect(result.urgency).toBe('overdue')
     })
   })
@@ -174,7 +175,7 @@ describe('computeMaintenanceDue', () => {
       const sessions = [
         session('2026-01-01T00:00:00.000Z', '2026-01-20T00:00:00.000Z')
       ]
-      const result = computeMaintenanceDue(tmpl, records, sessions)
+      const result = dueFor(tmpl, records, sessions)
       expect(result.urgency).toBe('ok')
     })
 
@@ -187,8 +188,35 @@ describe('computeMaintenanceDue', () => {
       const sessions = [
         session('2026-01-01T00:00:00.000Z', '2026-01-03T02:00:00.000Z')
       ]
-      const result = computeMaintenanceDue(tmpl, [], sessions)
+      const result = dueFor(tmpl, [], sessions)
       expect(result.urgency).toBe('overdue')
+    })
+  })
+
+  describe('hours run before the task was created', () => {
+    // 500h, all before the template's createdAt
+    const sessions = [
+      session('2025-11-01T00:00:00.000Z', '2025-11-21T20:00:00.000Z')
+    ]
+
+    it.each(['hours', 'whichever_first'] as const)(
+      'do not count for a recurring %s task without records',
+      triggerType => {
+        const tmpl = template({ triggerType, triggerCalendarDays: 90 })
+        const result = dueFor(tmpl, [], sessions)
+        expect(result.hoursRemaining).toBe(100)
+        expect(result.urgency).toBe('ok')
+      }
+    )
+
+    it('count when a record sets an earlier start', () => {
+      const records = [record('tmpl-1', '2025-11-21T10:00:00.000Z')]
+      expect(dueFor(template(), records, sessions).hoursRemaining).toBe(90)
+    })
+
+    it('count for a one-time task, which means lifetime hours', () => {
+      const tmpl = template({ isOneTime: 1, triggerHoursInterval: 600 })
+      expect(dueFor(tmpl, [], sessions).hoursRemaining).toBe(100)
     })
   })
 
@@ -196,7 +224,7 @@ describe('computeMaintenanceDue', () => {
     // Open session started 50h before NOW
     const sessions = [session('2026-01-30T10:00:00.000Z')]
     // 100h interval, ~50h elapsed → ok
-    const result = computeMaintenanceDue(template(), [], sessions)
+    const result = dueFor(template(), [], sessions)
     expect(result.urgency).toBe('ok')
   })
 
@@ -210,7 +238,7 @@ describe('computeMaintenanceDue', () => {
       session('2026-01-20T00:00:00.000Z', '2026-02-01T08:00:00.000Z')
     ]
     // Hours from 2026-01-25 to 2026-02-01T08:00 = ~176h. 100h interval → overdue
-    const result = computeMaintenanceDue(template(), records, sessions)
+    const result = dueFor(template(), records, sessions)
     expect(result.urgency).toBe('overdue')
   })
 
@@ -221,12 +249,29 @@ describe('computeMaintenanceDue', () => {
       session('2026-01-25T00:00:00.000Z', '2026-01-26T00:00:00.000Z') // 24h after record
     ]
     // Only 24h counted, 100h interval → 76h remaining → ok
-    const result = computeMaintenanceDue(
+    const result = dueFor(
       template({ triggerHoursInterval: 100 }),
       records,
       sessions
     )
     expect(result.urgency).toBe('ok')
+  })
+
+  it('counts hours covered by overlapping sessions once', () => {
+    const run = session('2026-01-01T00:00:00.000Z', '2026-01-03T12:00:00.000Z')
+    const result = dueFor(template(), [], [run, { ...run, id: 'duplicate' }])
+    // 60h run, logged twice: 40h left, not overdue by 20h
+    expect(result.hoursRemaining).toBe(40)
+    expect(result.urgency).toBe('ok')
+  })
+
+  it('counts overlapping sessions once after the last record', () => {
+    const records = [record('tmpl-1', '2026-01-20T00:00:00.000Z')]
+    const sessions = [
+      session('2026-01-19T00:00:00.000Z', '2026-01-21T00:00:00.000Z'),
+      session('2026-01-20T12:00:00.000Z', '2026-01-21T12:00:00.000Z')
+    ]
+    expect(dueFor(template(), records, sessions).hoursRemaining).toBe(64)
   })
 
   it('partially counts sessions that span the since boundary', () => {
@@ -235,9 +280,9 @@ describe('computeMaintenanceDue', () => {
       session('2026-01-18T00:00:00.000Z', '2026-01-21T00:00:00.000Z') // spans since, 24h after clamping
     ]
     // Only 24h counted (Jan 20→Jan 21), 100h interval → ok
-    const result = computeMaintenanceDue(template(), records, sessions)
+    const result = dueFor(template(), records, sessions)
     expect(result.urgency).toBe('ok')
-    expect(result.lastPerformedAt).toBe('2026-01-20T00:00:00.000Z')
+    expect(result.hoursRemaining).toBe(76)
   })
 })
 
@@ -245,7 +290,7 @@ describe('computeMaintenanceDue', () => {
 
 describe('computeAllMaintenanceItems', () => {
   it('returns empty array for empty templates', () => {
-    expect(computeAllMaintenanceItems([], [], [])).toEqual([])
+    expect(computeAllMaintenanceItems([], [], [], NOW)).toEqual([])
   })
 
   it('sorts overdue before due_soon before ok', () => {
@@ -257,7 +302,7 @@ describe('computeAllMaintenanceItems', () => {
     const sessions = [
       session('2026-01-01T00:00:00.000Z', '2026-01-03T02:00:00.000Z') // 50h
     ]
-    const items = computeAllMaintenanceItems(templates, [], sessions)
+    const items = computeAllMaintenanceItems(templates, [], sessions, NOW)
     expect(items.map(i => i.templateId)).toEqual(['overdue', 'due-soon', 'ok'])
   })
 
@@ -269,7 +314,7 @@ describe('computeAllMaintenanceItems', () => {
     const sessions = [
       session('2026-01-01T00:00:00.000Z', '2026-01-03T02:00:00.000Z') // 50h
     ]
-    const items = computeAllMaintenanceItems(templates, [], sessions)
+    const items = computeAllMaintenanceItems(templates, [], sessions, NOW)
     expect(items.map(i => i.templateId)).toEqual(['more-urgent', 'less-urgent'])
   })
 
@@ -279,7 +324,7 @@ describe('computeAllMaintenanceItems', () => {
       template({ id: 'recurring-ok', triggerHoursInterval: 1000 })
     ]
     const records = [record('one-time-done', '2026-01-15T00:00:00.000Z')]
-    const items = computeAllMaintenanceItems(templates, records, [])
+    const items = computeAllMaintenanceItems(templates, records, [], NOW)
     // recurring-ok has finite sortValue, one-time-done has Infinity → recurring first
     expect(items.map(i => i.templateId)).toEqual([
       'recurring-ok',
@@ -307,7 +352,7 @@ describe('computeAllMaintenanceItems', () => {
     const sessions = [
       session('2026-01-01T00:00:00.000Z', '2026-01-03T02:00:00.000Z') // 50h
     ]
-    const items = computeAllMaintenanceItems(templates, [], sessions)
+    const items = computeAllMaintenanceItems(templates, [], sessions, NOW)
     // hours-closer: min(10, 59*24) = 10
     // days-closer: min(950, 2*24) = 48
     expect(items.map(i => i.templateId)).toEqual([
@@ -321,7 +366,7 @@ describe('computeAllMaintenanceItems', () => {
 
 describe('computeNextMaintenance', () => {
   it('returns null for empty templates', () => {
-    expect(computeNextMaintenance([], [], [])).toBeNull()
+    expect(computeNextMaintenance([], [], [], NOW)).toBeNull()
   })
 
   it('returns the most urgent item', () => {
@@ -332,13 +377,23 @@ describe('computeNextMaintenance', () => {
     const sessions = [
       session('2026-01-01T00:00:00.000Z', '2026-01-03T02:00:00.000Z') // 50h
     ]
-    const result = computeNextMaintenance(templates, [], sessions)
+    const result = computeNextMaintenance(templates, [], sessions, NOW)
     expect(result?.templateId).toBe('overdue')
     expect(result?.urgency).toBe('overdue')
   })
 
+  it('skips completed one-time tasks, which can never come due again', () => {
+    const done = template({ id: 'done', isOneTime: 1 })
+    const records = [record('done', '2026-01-15T00:00:00.000Z')]
+    expect(computeNextMaintenance([done], records, [], NOW)).toBeNull()
+
+    const recurring = template({ id: 'recurring' })
+    const next = computeNextMaintenance([done, recurring], records, [], NOW)
+    expect(next?.templateId).toBe('recurring')
+  })
+
   it('excludes generatorId from the returned shape', () => {
-    const result = computeNextMaintenance([template()], [], [])
+    const result = computeNextMaintenance([template()], [], [], NOW)
     expect(result).not.toHaveProperty('generatorId')
     expect(result).toHaveProperty('templateId')
     expect(result).toHaveProperty('taskName')
@@ -349,100 +404,145 @@ describe('computeNextMaintenance', () => {
 // ── formatMaintenanceLabel ─────────────────────────────────────────────────
 
 describe('formatMaintenanceLabel', () => {
+  it('uses the language of the given t', () => {
+    const info = { hoursRemaining: 10, daysRemaining: null }
+    expect(formatMaintenanceLabel(info, getFixedT('uk'))).toBe('через 10год')
+  })
+
   describe('overdue', () => {
     it('formats hours only', () => {
-      const label = formatMaintenanceLabel({
-        hoursRemaining: -5,
-        daysRemaining: null
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: -5,
+          daysRemaining: null
+        },
+        t
+      )
       expect(label).toBe('5.0h overdue')
     })
 
     it('formats days only', () => {
-      const label = formatMaintenanceLabel({
-        hoursRemaining: null,
-        daysRemaining: -3.2
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: null,
+          daysRemaining: -3.2
+        },
+        t
+      )
       // Math.ceil(3.2) = 4
       expect(label).toBe('4d overdue')
     })
 
     it('formats both when hours dominate', () => {
       // overdueHours=48 >= overdueDays*24=2*24=48 → hours
-      const label = formatMaintenanceLabel({
-        hoursRemaining: -48,
-        daysRemaining: -2
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: -48,
+          daysRemaining: -2
+        },
+        t
+      )
       expect(label).toBe('48h overdue')
     })
 
     it('formats both when days dominate', () => {
       // overdueHours=10 < overdueDays*24=3*24=72 → days
-      const label = formatMaintenanceLabel({
-        hoursRemaining: -10,
-        daysRemaining: -3
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: -10,
+          daysRemaining: -3
+        },
+        t
+      )
       // Math.ceil(3) = 3
       expect(label).toBe('3d overdue')
     })
 
     it('formats sub-hour overdue as minutes', () => {
-      const label = formatMaintenanceLabel({
-        hoursRemaining: -0.5,
-        daysRemaining: null
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: -0.5,
+          daysRemaining: null
+        },
+        t
+      )
       expect(label).toBe('30m overdue')
     })
   })
 
   describe('not overdue', () => {
     it('formats hours only', () => {
-      const label = formatMaintenanceLabel({
-        hoursRemaining: 5,
-        daysRemaining: null
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: 5,
+          daysRemaining: null
+        },
+        t
+      )
       expect(label).toBe('in 5.0h')
     })
 
     it('formats days only', () => {
-      const label = formatMaintenanceLabel({
-        hoursRemaining: null,
-        daysRemaining: 3.4
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: null,
+          daysRemaining: 3.4
+        },
+        t
+      )
       // Math.round(3.4) = 3
       expect(label).toBe('in 3d')
     })
 
+    it.each([null, 100])(
+      'shows hours on the last day (hoursRemaining: %s)',
+      hoursRemaining => {
+        const daysRemaining = 10 / 24
+        expect(
+          formatMaintenanceLabel({ hoursRemaining, daysRemaining }, t)
+        ).toBe('in 10h')
+      }
+    )
+
     it('formats both when hours closer', () => {
       // hoursRemaining=10 <= daysRemaining*24=2*24=48 → hours
-      const label = formatMaintenanceLabel({
-        hoursRemaining: 10,
-        daysRemaining: 2
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: 10,
+          daysRemaining: 2
+        },
+        t
+      )
       expect(label).toBe('in 10h')
     })
 
     it('formats both when days closer', () => {
       // hoursRemaining=100 > daysRemaining*24=2*24=48 → days
-      const label = formatMaintenanceLabel({
-        hoursRemaining: 100,
-        daysRemaining: 2
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: 100,
+          daysRemaining: 2
+        },
+        t
+      )
       expect(label).toBe('in 2d')
     })
 
     it('formats sub-hour as minutes', () => {
-      const label = formatMaintenanceLabel({
-        hoursRemaining: 0.5,
-        daysRemaining: null
-      })
+      const label = formatMaintenanceLabel(
+        {
+          hoursRemaining: 0.5,
+          daysRemaining: null
+        },
+        t
+      )
       expect(label).toBe('in 30m')
     })
   })
 
   it('returns empty string when both are null', () => {
     expect(
-      formatMaintenanceLabel({ hoursRemaining: null, daysRemaining: null })
+      formatMaintenanceLabel({ hoursRemaining: null, daysRemaining: null }, t)
     ).toBe('')
   })
 })
@@ -454,7 +554,8 @@ describe('formatScheduleLabel', () => {
     it('formats an hours trigger', () => {
       expect(
         formatScheduleLabel(
-          template({ triggerType: 'hours', triggerHoursInterval: 100 })
+          template({ triggerType: 'hours', triggerHoursInterval: 100 }),
+          t
         )
       ).toBe('Every 100h')
     })
@@ -466,7 +567,8 @@ describe('formatScheduleLabel', () => {
             triggerType: 'calendar',
             triggerHoursInterval: null,
             triggerCalendarDays: 30
-          })
+          }),
+          t
         )
       ).toBe('Every 30 days')
     })
@@ -478,7 +580,8 @@ describe('formatScheduleLabel', () => {
             triggerType: 'whichever_first',
             triggerHoursInterval: 100,
             triggerCalendarDays: 30
-          })
+          }),
+          t
         )
       ).toBe('100h or 30 days')
     })
@@ -492,7 +595,8 @@ describe('formatScheduleLabel', () => {
             isOneTime: 1,
             triggerType: 'hours',
             triggerHoursInterval: 100
-          })
+          }),
+          t
         )
       ).toBe('Once at 100h')
     })
@@ -505,7 +609,8 @@ describe('formatScheduleLabel', () => {
             triggerType: 'calendar',
             triggerHoursInterval: null,
             triggerCalendarDays: 30
-          })
+          }),
+          t
         )
       ).toBe('Once at 30 days')
     })
@@ -518,7 +623,8 @@ describe('formatScheduleLabel', () => {
             triggerType: 'whichever_first',
             triggerHoursInterval: 100,
             triggerCalendarDays: 30
-          })
+          }),
+          t
         )
       ).toBe('Once at 100h or 30 days')
     })

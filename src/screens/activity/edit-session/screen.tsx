@@ -1,5 +1,5 @@
 import { DatePicker, Host } from '@expo/ui/swift-ui'
-import { useRouter } from 'expo-router'
+import { max } from 'date-fns'
 import { Card } from 'heroui-native'
 
 import { useTranslation } from '@/lib/i18n'
@@ -8,11 +8,9 @@ import { FormScreen } from '@/components/form/form-screen'
 import { updateSession } from '@/data/client/mutations'
 import type { GeneratorSession } from '@/data/client/db-schema'
 import { getGenerator, getGeneratorSession } from '@/data/client/queries'
-import { isPolicyAllowed, policies, usePolicy } from '@/data/client/use-policy'
 import { useAuthedEntity } from '@/lib/hooks/use-authed-entity'
-import { useForm } from '@/lib/hooks/forms'
+import { useSheetForm } from '@/lib/hooks/forms'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
-import { useResampledNow } from '@/lib/hooks/use-resampled-now'
 
 export default function EditSessionScreen() {
   const loaded = useAuthedEntity(['sessionId'], params =>
@@ -29,18 +27,18 @@ interface EditFormProps {
 
 function EditForm({ userId, session }: EditFormProps) {
   const { t } = useTranslation()
-  const router = useRouter()
 
   const { data: generatorData } = useDrizzleQuery(
     getGenerator(session.generatorId)
   )
   const generator = generatorData[0]
 
-  const { form, submit, formError, isSubmitting, bind } = useForm({
+  const { form, submit, formError, isSubmitting, bind } = useSheetForm({
     initial: {
       startedAt: new Date(session.startedAt),
       stoppedAt: session.stoppedAt ? new Date(session.stoppedAt) : new Date()
     },
+    shortCircuit: state => !state.isDirty,
     build: values => {
       if (values.stoppedAt.getTime() <= values.startedAt.getTime())
         return { ok: false, formError: t('validation.endBeforeStart') }
@@ -52,19 +50,7 @@ function EditForm({ userId, session }: EditFormProps) {
         }
       }
     },
-    mutate: input => updateSession(userId, session.id, input),
-    onSuccess: () => router.back()
-  })
-
-  const startedAtISO = form.values.startedAt.toISOString()
-  const stoppedAtISO = form.values.stoppedAt.toISOString()
-  const now = useResampledNow(stoppedAtISO)
-  const policy = usePolicy(policies.sessions.updateSession, {
-    userId,
-    sessionId: session.id,
-    startedAt: startedAtISO,
-    stoppedAt: stoppedAtISO,
-    now
+    mutate: input => updateSession(userId, session.id, input)
   })
 
   return (
@@ -72,7 +58,6 @@ function EditForm({ userId, session }: EditFormProps) {
       variant="scroll"
       onSubmit={submit}
       isSubmitting={isSubmitting}
-      submitDisabled={!isPolicyAllowed(policy)}
       formError={formError}
     >
       <Card>
@@ -108,7 +93,12 @@ function EditForm({ userId, session }: EditFormProps) {
               selection={b.value}
               onDateChange={b.onChange}
               displayedComponents={['date', 'hourAndMinute']}
-              range={{ start: form.values.startedAt, end: new Date() }}
+              range={{
+                start: form.values.startedAt,
+                // SwiftUI crashes on a range that ends before it starts, which
+                // happens when the run was started on a phone with a fast clock.
+                end: max([form.values.startedAt, new Date()])
+              }}
             />
           </Host>
         )}

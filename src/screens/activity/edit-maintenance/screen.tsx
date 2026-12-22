@@ -1,5 +1,4 @@
 import { DatePicker, Host } from '@expo/ui/swift-ui'
-import { useRouter } from 'expo-router'
 import { Card, TextArea } from 'heroui-native'
 
 import { useTranslation } from '@/lib/i18n'
@@ -13,7 +12,7 @@ import {
   getMaintenanceTemplate
 } from '@/data/client/queries'
 import { useAuthedEntity } from '@/lib/hooks/use-authed-entity'
-import { useForm } from '@/lib/hooks/forms'
+import { useSheetForm } from '@/lib/hooks/forms'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
 
 export default function EditMaintenanceScreen() {
@@ -31,7 +30,6 @@ interface EditFormProps {
 
 function EditForm({ userId, record }: EditFormProps) {
   const { t } = useTranslation()
-  const router = useRouter()
 
   const { data: generatorData } = useDrizzleQuery(
     getGenerator(record.generatorId)
@@ -43,11 +41,12 @@ function EditForm({ userId, record }: EditFormProps) {
   )
   const template = templateData[0]
 
-  const { submit, formError, isSubmitting, bind } = useForm({
+  const { submit, formError, isSubmitting, bind } = useSheetForm({
     initial: {
       performedAt: new Date(record.performedAt),
       notes: record.notes ?? ''
     },
+    shortCircuit: state => !state.isDirty,
     build: values => ({
       ok: true,
       data: {
@@ -55,8 +54,7 @@ function EditForm({ userId, record }: EditFormProps) {
         notes: values.notes || null
       }
     }),
-    mutate: input => updateMaintenanceRecord(userId, record.id, input),
-    onSuccess: () => router.back()
+    mutate: input => updateMaintenanceRecord(userId, record.id, input)
   })
 
   return (

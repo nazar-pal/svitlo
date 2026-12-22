@@ -4,7 +4,7 @@ import { getGeneratorsByOrg, getUserAssignments } from '@/data/client/queries'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
 import { useSelectedOrg } from '@/lib/organization/use-selected-org'
 import { useUserOrgs } from '@/lib/organization/use-user-orgs'
-import { useLocalUserId } from '@/lib/powersync'
+import { differential, useLocalUserId } from '@/lib/powersync'
 
 export function useGeneratorScope() {
   const [generatorScope, setGeneratorScope] = useState<string | null>(null)
@@ -16,16 +16,18 @@ export function useGeneratorScope() {
     setPrevOrgId(selectedOrgId)
     setGeneratorScope(null)
   }
-  const { userOrgs, isAdmin } = useUserOrgs()
+  const { userOrgs, isAdmin, isOrgsLoading } = useUserOrgs()
   const userId = useLocalUserId()
   const admin = isAdmin(selectedOrgId)
 
   const { data: generators } = useDrizzleQuery(
-    selectedOrgId ? getGeneratorsByOrg(selectedOrgId) : undefined
+    selectedOrgId ? getGeneratorsByOrg(selectedOrgId) : undefined,
+    differential()
   )
 
   const { data: myAssignments } = useDrizzleQuery(
-    userId ? getUserAssignments(userId) : undefined
+    userId ? getUserAssignments(userId) : undefined,
+    differential()
   )
 
   const orgGeneratorIds = new Set(generators.map(g => g.id))
@@ -39,7 +41,18 @@ export function useGeneratorScope() {
     ? generators
     : generators.filter(g => myGeneratorIds.has(g.id))
 
-  const effectiveScope = generatorScope ?? (admin ? 'org' : 'my')
+  // A filtered generator can be deleted or unassigned while it is selected.
+  // The filter menu is hidden with one generator left, so fall back here.
+  const isScopeAvailable =
+    generatorScope === 'my' ||
+    (generatorScope === 'org' && admin) ||
+    availableGenerators.some(g => g.id === generatorScope)
+  const effectiveScope =
+    generatorScope !== null && isScopeAvailable
+      ? generatorScope
+      : admin
+        ? 'org'
+        : 'my'
 
   const visibleGeneratorIds =
     effectiveScope === 'org'
@@ -52,6 +65,7 @@ export function useGeneratorScope() {
 
   return {
     userOrgs,
+    isOrgsLoading,
     admin,
     userId,
     availableGenerators,

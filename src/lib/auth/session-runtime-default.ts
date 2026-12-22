@@ -13,6 +13,7 @@ export const defaultSessionRuntime: SessionRuntime = {
     const result = await authClient.getSession()
     return { data: result.data ?? null, error: result.error ?? null }
   },
+  hasStoredSession: async () => Boolean(await authClient.getCookie()),
   isOnline: async () => {
     const net = await Network.getNetworkStateAsync()
     return Boolean(net.isConnected) && net.isInternetReachable !== false

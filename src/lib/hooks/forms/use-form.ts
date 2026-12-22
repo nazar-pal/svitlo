@@ -19,7 +19,10 @@ export type BuildResult<T> =
   | { ok: true; data: T }
   | { ok: false; fieldErrors?: Record<string, string>; formError?: string }
 
-interface UseFormOptions<TValues extends Record<string, unknown>, TInput> {
+export interface UseFormOptions<
+  TValues extends Record<string, unknown>,
+  TInput
+> {
   /** Seed values. May be re-seeded when its identity changes (entity loaded async). */
   initial: TValues
   /**

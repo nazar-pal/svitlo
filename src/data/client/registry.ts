@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 
 import {
   generators,
@@ -8,7 +8,8 @@ import {
   maintenanceRecords,
   maintenanceTemplates,
   organizationMembers,
-  organizations
+  organizations,
+  user
 } from '@/data/client/db-schema'
 import type {
   GeneratorAuthzFact,
@@ -21,6 +22,7 @@ import type {
   GeneratorUserInput,
   InvitationRef,
   OrganizationRef,
+  OrgEmailInput,
   OrgMemberInput,
   MemberRef,
   TemplateRef
@@ -206,6 +208,36 @@ const orgMembershipHasForUserAndOrgEntry: Entry<
   project: rows => rows.length > 0
 }
 
+const orgMembershipHasForEmailAndOrgEntry: Entry<
+  OrgEmailInput,
+  { id: string },
+  boolean
+> = {
+  build: (db, { organizationId, inviteeEmail }) =>
+    db
+      .select({ id: user.id })
+      .from(user)
+      .innerJoin(organizations, eq(organizations.id, organizationId))
+      .leftJoin(
+        organizationMembers,
+        and(
+          eq(organizationMembers.organizationId, organizations.id),
+          eq(organizationMembers.userId, user.id)
+        )
+      )
+      .where(
+        and(
+          eq(sql`LOWER(${user.email})`, inviteeEmail.trim().toLowerCase()),
+          or(
+            eq(organizations.adminUserId, user.id),
+            isNotNull(organizationMembers.id)
+          )
+        )
+      )
+      .limit(1),
+  project: rows => rows.length > 0
+}
+
 const orgMembershipByIdEntry: Entry<string, MemberRef, MemberRef | null> = {
   build: (db, id) =>
     db
@@ -320,6 +352,7 @@ const clientFactRegistry = {
   'authz.org': authzOrgEntry,
   'organization.byId': organizationByIdEntry,
   'orgMembership.hasForUserAndOrg': orgMembershipHasForUserAndOrgEntry,
+  'orgMembership.hasForEmailAndOrg': orgMembershipHasForEmailAndOrgEntry,
   'orgMembership.byUserAndOrg': orgMembershipByUserAndOrgEntry,
   'orgMembership.byId': orgMembershipByIdEntry,
   'assignment.hasForUserAndGenerator': assignmentHasForUserAndGeneratorEntry,

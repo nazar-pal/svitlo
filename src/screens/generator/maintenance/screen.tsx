@@ -21,11 +21,13 @@ import {
   formatMaintenanceLabel,
   formatScheduleLabel
 } from '@/lib/maintenance/due'
+import { useNow } from '@/lib/utils/use-now'
 
 export default function MaintenanceScreen() {
   const { t } = useTranslation()
   const router = useRouter()
   const ctx = useAuthedParams(['id'])
+  const { now } = useNow()
   const [mutedColor, dangerColor, warningColor, successColor] = useThemeColor([
     'muted',
     'danger',
@@ -62,7 +64,7 @@ export default function MaintenanceScreen() {
   const isAdmin = org?.adminUserId === userId
 
   const itemInfoMap = new Map(
-    computeAllMaintenanceItems(templates, records, sessions).map(item => [
+    computeAllMaintenanceItems(templates, records, sessions, now).map(item => [
       item.templateId,
       item
     ])
@@ -145,7 +147,7 @@ export default function MaintenanceScreen() {
                       {template.taskName}
                     </ListGroup.ItemTitle>
                     <ListGroup.ItemDescription>
-                      {formatScheduleLabel(template)}
+                      {formatScheduleLabel(template, t)}
                       {lastRecord
                         ? ' · ' +
                           t('maintenanceTemplate.last', {
@@ -164,7 +166,7 @@ export default function MaintenanceScreen() {
                       <Text
                         className={`text-xs ${itemInfo.urgency === 'overdue' ? 'text-danger' : 'text-warning'}`}
                       >
-                        {formatMaintenanceLabel(itemInfo)}
+                        {formatMaintenanceLabel(itemInfo, t)}
                       </Text>
                     ) : null}
                   </ListGroup.ItemContent>

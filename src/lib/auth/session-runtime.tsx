@@ -17,6 +17,8 @@ export interface SessionFetchResult {
 export interface SessionRuntime {
   useSession(): SessionSnapshot
   getSession(): Promise<SessionFetchResult>
+  /** Whether this device holds a session cookie that has not expired. */
+  hasStoredSession(): Promise<boolean>
   isOnline(): Promise<boolean>
   onConnectivityChange(listener: (online: boolean) => void): () => void
   onForeground(listener: () => void): () => void

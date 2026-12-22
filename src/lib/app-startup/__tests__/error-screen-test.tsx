@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native'
+import { fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
 
 jest.mock('heroui-native', () => {
@@ -25,58 +25,48 @@ jest.mock('@/lib/auth/session', () => ({
 }))
 
 import { useAuthSession } from '@/lib/auth/session'
+import { setLocaleChoice } from '@/lib/i18n'
 
 import { StartupErrorScreen } from '../error-screen'
 
 const useAuthSessionMock = useAuthSession as jest.Mock
 
-let emergencySignOut: jest.Mock
+let signOut: jest.Mock
 
 beforeEach(() => {
   jest.clearAllMocks()
-  emergencySignOut = jest.fn(async () => {})
+  signOut = jest.fn(async () => {})
   useAuthSessionMock.mockReturnValue({
-    phase: 'anonymous',
-    identity: null,
-    session: null,
-    status: 'unknown',
-    markExpired: jest.fn(),
-    signOut: jest.fn(),
-    emergencySignOut
+    signOut
   })
 })
 
 describe('StartupErrorScreen', () => {
-  it('renders the provided message', async () => {
-    const { getByText } = await render(
-      <StartupErrorScreen message="Disk is corrupted" onRetry={() => {}} />
-    )
-    expect(getByText('Disk is corrupted')).toBeTruthy()
-    expect(getByText('Something went wrong')).toBeTruthy()
-  })
+  afterEach(() => setLocaleChoice('auto'))
 
-  it('falls back to a generic message when message is undefined', async () => {
+  it('is translated', async () => {
+    setLocaleChoice('uk')
     const { getByText } = await render(
-      <StartupErrorScreen message={undefined} onRetry={() => {}} />
+      <StartupErrorScreen onRetry={() => {}} />
     )
-    expect(getByText('Unable to open your local database.')).toBeTruthy()
+
+    expect(getByText('Щось пішло не так')).toBeTruthy()
+    expect(getByText('Спробувати ще раз')).toBeTruthy()
   })
 
   it('Try Again calls onRetry', async () => {
     const onRetry = jest.fn()
-    const { getByText } = await render(
-      <StartupErrorScreen message="boom" onRetry={onRetry} />
-    )
+    const { getByText } = await render(<StartupErrorScreen onRetry={onRetry} />)
     await fireEvent.press(getByText('Try Again'))
     expect(onRetry).toHaveBeenCalledTimes(1)
   })
 
-  it('Emergency Sign Out calls emergencySignOut()', async () => {
+  it('Sign Out goes through the sign-out that warns about unsynced changes', async () => {
     const { getByText } = await render(
-      <StartupErrorScreen message="boom" onRetry={() => {}} />
+      <StartupErrorScreen onRetry={() => {}} />
     )
-    await fireEvent.press(getByText('Emergency Sign Out'))
+    await fireEvent.press(getByText('Sign Out'))
 
-    await waitFor(() => expect(emergencySignOut).toHaveBeenCalledTimes(1))
+    expect(signOut).toHaveBeenCalledTimes(1)
   })
 })

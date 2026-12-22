@@ -1,12 +1,26 @@
 import { act, renderHook } from '@testing-library/react-native'
 import React from 'react'
 
+import { useAuthSession } from '@/lib/auth/session'
+
 import { createSyncOutbox } from '../sync-outbox'
 import {
   SyncOutboxProvider,
   useSyncOutbox,
   useSyncRejections
 } from '../sync-outbox-context'
+
+jest.mock('@/lib/auth/session', () => ({ useAuthSession: jest.fn() }))
+const useAuthSessionMock = useAuthSession as jest.Mock
+
+beforeEach(() => useAuthSessionMock.mockReturnValue({ phase: 'authenticated' }))
+
+const rejection = {
+  table: 'generators',
+  op: 'insert' as const,
+  id: 'g1',
+  reason: 'FK violation'
+}
 
 function wrap(outbox: ReturnType<typeof createSyncOutbox>) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
@@ -94,5 +108,36 @@ describe('useSyncRejections', () => {
     await act(() => outbox.clear())
     expect(result.current).not.toBe(populated)
     expect(result.current).toEqual([])
+  })
+})
+
+describe('SyncOutboxProvider', () => {
+  it('keeps rejections while signed in, even with an expired session', async () => {
+    const outbox = createSyncOutbox()
+    outbox.recordRejection(rejection)
+    useAuthSessionMock.mockReturnValue({
+      phase: 'authenticated',
+      status: 'expired'
+    })
+
+    const { result } = await renderHook(() => useSyncRejections(), {
+      wrapper: wrap(outbox)
+    })
+    expect(result.current).toHaveLength(1)
+  })
+
+  it('clears rejections on sign-out so the next account does not see them', async () => {
+    const outbox = createSyncOutbox()
+    outbox.recordRejection(rejection)
+    const { result, rerender } = await renderHook(() => useSyncRejections(), {
+      wrapper: wrap(outbox)
+    })
+    expect(result.current).toHaveLength(1)
+
+    useAuthSessionMock.mockReturnValue({ phase: 'anonymous' })
+    await rerender({})
+
+    expect(result.current).toEqual([])
+    expect(createSyncOutbox().getRejections()).toEqual([])
   })
 })

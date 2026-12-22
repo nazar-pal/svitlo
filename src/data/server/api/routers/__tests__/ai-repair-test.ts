@@ -1,17 +1,18 @@
 jest.mock('../../orpc', () => ({
   protectedProcedure: {
-    input: () => ({ output: () => ({ handler: () => ({}) }) })
+    errors: () => ({
+      input: () => ({ output: () => ({ handler: () => ({}) }) })
+    })
   }
 }))
 
 jest.mock('@/data/server/ai/maintenance-agent', () => ({}))
+jest.mock('@/data/server/rate-limit', () => ({}))
 
-import {
-  repairTasks,
-  genericFallback,
-  DEFAULT_CALENDAR_DAYS,
-  ASSUMED_DAILY_HOURS
-} from '../ai'
+import { unavailablePlan } from '@/data/server/ai/generic-plan'
+import { insertMaintenanceTemplateSchema } from '@/data/shared/validation'
+
+import { repairTasks, DEFAULT_CALENDAR_DAYS, ASSUMED_DAILY_HOURS } from '../ai'
 
 function task(
   triggerType: 'hours' | 'calendar' | 'whichever_first',
@@ -114,30 +115,67 @@ describe('repairTasks', () => {
   })
 })
 
-describe('genericFallback', () => {
-  it('returns isGeneric: true', () => {
-    const result = genericFallback('Honda EU2200i')
-    expect(result.isGeneric).toBe(true)
+describe('repairTasks — values the app cannot save', () => {
+  it.each([
+    ['a zero in the unused field', task('hours', 100, 0)],
+    ['a zero in the used field', task('hours', 0, null)],
+    ['negative values', task('whichever_first', -5, -5)],
+    ['a day value that rounds to zero', task('calendar', null, 0.2)],
+    ['huge values', task('whichever_first', 1e12, 1e12)],
+    ['a huge interval with no days', task('whichever_first', 1e12, null)]
+  ])('makes %s valid', (_, input) => {
+    const [repaired] = repairTasks([input])
+    const result = insertMaintenanceTemplateSchema.safeParse({
+      generatorId: 'g',
+      ...repaired,
+      triggerHoursInterval: repaired.triggerHoursInterval ?? undefined,
+      triggerCalendarDays: repaired.triggerCalendarDays ?? undefined
+    })
+    expect(result.error).toBeUndefined()
   })
 
-  it('returns empty sources', () => {
-    const result = genericFallback('Honda EU2200i')
-    expect(result.sources).toEqual([])
+  it('clears the field the trigger type does not use', () => {
+    const [byHours, byDays] = repairTasks([
+      task('hours', 100, 30),
+      task('calendar', 100, 30)
+    ])
+    expect(byHours.triggerCalendarDays).toBeNull()
+    expect(byDays.triggerHoursInterval).toBeNull()
   })
 
-  it('returns 4 default tasks', () => {
-    const result = genericFallback('Honda EU2200i')
-    expect(result.tasks).toHaveLength(4)
+  it('falls back to the days it was given when hours are missing', () => {
+    const [repaired] = repairTasks([task('hours', null, 30)])
+    expect(repaired).toMatchObject({
+      triggerType: 'calendar',
+      triggerCalendarDays: 30
+    })
   })
 
-  it('returns empty modelInfo', () => {
-    const result = genericFallback('Honda EU2200i')
-    expect(result.modelInfo).toBe('')
+  it('drops tasks without a name', () => {
+    expect(
+      repairTasks([{ ...task('hours', 100, null), taskName: ' ' }])
+    ).toEqual([])
+  })
+})
+
+describe('unavailablePlan', () => {
+  it('is marked as generic and unavailable, with no claims about the model', () => {
+    expect(unavailablePlan('en')).toMatchObject({
+      isGeneric: true,
+      unavailable: true,
+      sources: [],
+      modelInfo: ''
+    })
   })
 
-  it('returns valid maxConsecutiveRunHours and requiredRestHours', () => {
-    const result = genericFallback('Honda EU2200i')
-    expect(result.maxConsecutiveRunHours).toBeGreaterThan(0)
-    expect(result.requiredRestHours).toBeGreaterThan(0)
+  it('has the same schedule in every language', () => {
+    const schedule = (locale: 'en' | 'uk') =>
+      unavailablePlan(locale).tasks.map(t => [
+        t.triggerType,
+        t.triggerHoursInterval,
+        t.triggerCalendarDays
+      ])
+    expect(schedule('uk')).toEqual(schedule('en'))
+    expect(schedule('en')).toHaveLength(4)
   })
 })

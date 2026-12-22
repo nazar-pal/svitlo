@@ -13,11 +13,3 @@ export function usesHours(type: TriggerType): boolean {
 export function usesCalendar(type: TriggerType): boolean {
   return type === 'calendar' || type === 'whichever_first'
 }
-
-export function parseOptionalNumber(
-  value: string,
-  parse: (s: string) => number
-): number | undefined {
-  const n = parse(value)
-  return Number.isFinite(n) ? n : undefined
-}

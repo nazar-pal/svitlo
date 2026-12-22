@@ -1,4 +1,5 @@
 import type { PowerSyncBackendConnector } from '@powersync/react-native'
+import { reloadAppAsync } from 'expo'
 
 import { createPowerSyncConnector } from '@/lib/powersync/connector'
 import { powersync } from '@/lib/powersync/database'
@@ -8,6 +9,9 @@ export interface PowerSyncRuntime {
   init(): Promise<void>
   connect(): void
   disconnect(): void
+  /** Whether the open database holds synced data or changes to upload. */
+  hasLocalData(): Promise<boolean>
+  restartApp(): void
 }
 
 interface DefaultRuntimeOptions {
@@ -27,9 +31,6 @@ export function createDefaultPowerSyncRuntime(
   function disconnectIfConnected() {
     if (!connected) return
     powersync.disconnect()
-    opts.outbox.clear()
-    // The connector's credential cache is closure-scoped — discarding
-    // the instance here is sufficient; no manual invalidation needed.
     connector = null
     connected = false
   }
@@ -70,6 +71,16 @@ export function createDefaultPowerSyncRuntime(
     },
     disconnect() {
       disconnectIfConnected()
+    },
+    async hasLocalData() {
+      if (powersync.currentStatus.hasSynced) return true
+      const [{ count }] = await powersync.getAll<{ count: number }>(
+        'SELECT COUNT(*) as count FROM ps_crud'
+      )
+      return count > 0
+    },
+    restartApp() {
+      void reloadAppAsync('Retry opening the local database')
     }
   }
 }

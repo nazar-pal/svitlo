@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 
 import { generatorUserAssignments } from '@/data/client/db-schema/generators'
 import { organizationMembers } from '@/data/client/db-schema/organizations'
@@ -124,23 +124,45 @@ describe('leaveOrganization', () => {
     expect(row).toBeUndefined()
   })
 
-  it('reassigns member generator assignments to admin on leave', async () => {
+  // The server refuses a member's assignment writes, and transfers the
+  // assignments itself when it applies the membership delete. So the leave may
+  // queue nothing before that delete and must not insert for the admin.
+  it('queues the membership delete first, then only own assignment deletes', async () => {
     seedAssignment(h.db)
-    const result = await leaveOrganization(IDS.memberUser, IDS.org)
-    expect(result.ok).toBe(true)
-
-    // Admin now assigned
-    const [adminAssignment] = h.db
-      .select()
-      .from(generatorUserAssignments)
-      .where(
-        and(
-          eq(generatorUserAssignments.userId, IDS.adminUser),
-          eq(generatorUserAssignments.generatorId, IDS.generator)
+    h.db.run(sql`CREATE TEMP TABLE write_log (entry TEXT)`)
+    for (const table of ['organization_members', 'generator_user_assignments'])
+      for (const op of ['INSERT', 'DELETE'])
+        h.db.run(
+          sql.raw(
+            `CREATE TEMP TRIGGER log_${table}_${op} AFTER ${op} ON main.${table}
+             BEGIN INSERT INTO write_log VALUES ('${op} ${table}'); END`
+          )
         )
-      )
-      .all()
-    expect(adminAssignment).toBeDefined()
+
+    const result = await leaveOrganization(IDS.memberUser, IDS.org)
+
+    expect(result.ok).toBe(true)
+    expect(h.db.all(sql`SELECT entry FROM write_log`)).toEqual([
+      { entry: 'DELETE organization_members' },
+      { entry: 'DELETE generator_user_assignments' }
+    ])
+    expect(h.db.select().from(generatorUserAssignments).all()).toEqual([])
+  })
+
+  it('keeps assignments in other organizations', async () => {
+    h.db
+      .insert(generatorUserAssignments)
+      .values({
+        id: 'elsewhere',
+        generatorId: 'generator-of-another-org',
+        userId: IDS.memberUser,
+        assignedAt: '2026-01-15T12:00:00Z'
+      })
+      .run()
+
+    await leaveOrganization(IDS.memberUser, IDS.org)
+
+    expect(h.db.select().from(generatorUserAssignments).all()).toHaveLength(1)
   })
 
   it('fails when admin tries to leave', async () => {

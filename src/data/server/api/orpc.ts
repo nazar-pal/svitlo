@@ -9,11 +9,8 @@ interface Context {
   headers: Headers
 }
 
-const base = os.$context<Context>()
-
-export const publicProcedure = base
-
-export const protectedProcedure = base
+export const protectedProcedure = os
+  .$context<Context>()
   .errors({
     UNAUTHORIZED: { message: 'Authentication required' }
   })

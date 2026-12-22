@@ -21,9 +21,18 @@ import {
 let mockDb: ReturnType<typeof drizzle>
 let mockSqlite: Database.Database
 
-jest.mock('@powersync/react-native', () =>
-  require('@/lib/hooks/__tests__/mock-use-query').createUseQueryMock()
-)
+// Records the options of every query and still runs it for real.
+const mockQueryOptions: unknown[] = []
+jest.mock('@powersync/react-native', () => {
+  const { useQuery } =
+    require('@/lib/hooks/__tests__/mock-use-query').createUseQueryMock()
+  return {
+    useQuery: (query: unknown, _params: unknown, options: unknown) => {
+      mockQueryOptions.push(options)
+      return useQuery(query)
+    }
+  }
+})
 
 jest.mock('@/lib/powersync/database', () => ({
   get db() {
@@ -40,6 +49,7 @@ jest.mock('@/lib/organization/use-user-orgs', () => ({
 }))
 
 jest.mock('@/lib/powersync', () => ({
+  differential: jest.requireActual('@/lib/powersync/differential').differential,
   useLocalUserId: jest.fn()
 }))
 
@@ -219,5 +229,32 @@ describe('useGeneratorScope', () => {
       expect(result.current.visibleGeneratorIds.has(IDS.generator)).toBe(true)
       expect(result.current.visibleGeneratorIds.has('gen-2')).toBe(false)
     })
+  })
+
+  it('falls back to the default scope when the filtered generator is gone', async () => {
+    seedBaseScenario(mockDb)
+    seedGenerator(mockDb)
+    setupMocks()
+
+    const { result } = await renderHook(() => useGeneratorScope())
+    await waitFor(() => {
+      expect(result.current.availableGenerators).toHaveLength(1)
+    })
+
+    await act(() => result.current.setGeneratorScope('deleted-generator'))
+
+    expect(result.current.effectiveScope).toBe('org')
+    expect(result.current.visibleGeneratorIds.has(IDS.generator)).toBe(true)
+  })
+
+  it('keeps unchanged rows stable across writes', async () => {
+    setupMocks()
+    mockQueryOptions.length = 0
+
+    await renderHook(() => useGeneratorScope())
+
+    expect(mockQueryOptions).not.toHaveLength(0)
+    for (const options of mockQueryOptions)
+      expect(options).toHaveProperty('rowComparator')
   })
 })

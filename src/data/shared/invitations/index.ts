@@ -23,9 +23,11 @@ export type AcceptInvitationResult =
 export const createInvitationPolicy = (facts: {
   isOrgAdmin: boolean
   alreadyInvited: boolean
+  alreadyMember: boolean
 }): PolicyResult => {
   if (!facts.isOrgAdmin) return fail('ONLY_ADMIN_CAN_INVITE')
   if (facts.alreadyInvited) return fail('INVITATION_ALREADY_SENT')
+  if (facts.alreadyMember) return fail('ALREADY_MEMBER')
   return ok
 }
 

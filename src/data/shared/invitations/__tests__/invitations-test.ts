@@ -20,20 +20,44 @@ function makeInvitation(overrides: Partial<InvitationRef> = {}): InvitationRef {
 describe('createInvitationPolicy', () => {
   it('rejects when the caller is not the org admin', () => {
     expect(
-      createInvitationPolicy({ isOrgAdmin: false, alreadyInvited: false })
+      createInvitationPolicy({
+        isOrgAdmin: false,
+        alreadyInvited: false,
+        alreadyMember: false
+      })
     ).toEqual({ ok: false, code: 'ONLY_ADMIN_CAN_INVITE' })
   })
 
   it('rejects when a duplicate invitation already exists', () => {
     expect(
-      createInvitationPolicy({ isOrgAdmin: true, alreadyInvited: true })
+      createInvitationPolicy({
+        isOrgAdmin: true,
+        alreadyInvited: true,
+        alreadyMember: false
+      })
     ).toEqual({ ok: false, code: 'INVITATION_ALREADY_SENT' })
   })
 
   it('accepts the happy path', () => {
     expect(
-      createInvitationPolicy({ isOrgAdmin: true, alreadyInvited: false })
+      createInvitationPolicy({
+        isOrgAdmin: true,
+        alreadyInvited: false,
+        alreadyMember: false
+      })
     ).toEqual({ ok: true })
+  })
+})
+
+describe('createInvitationPolicy for a member', () => {
+  it('rejects someone who is already in the organization', () => {
+    expect(
+      createInvitationPolicy({
+        isOrgAdmin: true,
+        alreadyInvited: false,
+        alreadyMember: true
+      })
+    ).toEqual({ ok: false, code: 'ALREADY_MEMBER' })
   })
 })
 

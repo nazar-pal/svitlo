@@ -42,12 +42,12 @@ export default function SignInScreen() {
               href="/privacy-policy"
               className="text-foreground font-semibold"
             >
-              {t('auth.privacyPolicy')}
+              {t('auth.privacyPolicyLink')}
             </Link>
             .
           </Text>
 
-          {/* TODO: enable in production once email verification is implemented */}
+          {/* The server accepts passwords only in development. */}
           {__DEV__ && (
             <Pressable
               testID="sign-in-email-link"

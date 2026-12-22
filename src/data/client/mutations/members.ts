@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 
 import {
   generators,
@@ -116,15 +116,27 @@ export function createMemberMutations(ctx: MutationContext) {
       check: (c, [userId, organizationId]) =>
         c.checks.members.leaveOrganization({ userId, organizationId }),
       tx: true,
-      apply: async ({ ctx: c, db, checkOk }) => {
-        await transferAssignmentsAndRemoveMember(
-          createClientMemberWritePort(db, c),
-          {
-            member: checkOk.member,
-            adminUserId: checkOk.adminUserId,
-            now: c.now()
-          }
-        )
+      // A member may not touch assignments, so the server hands them to the
+      // admin when it applies the membership delete. That delete has to be
+      // uploaded first: afterwards the assignment deletes find no row and pass.
+      apply: async ({ db, args: [userId, organizationId], checkOk }) => {
+        await db
+          .delete(organizationMembers)
+          .where(eq(organizationMembers.id, checkOk.member.id))
+        await db
+          .delete(generatorUserAssignments)
+          .where(
+            and(
+              eq(generatorUserAssignments.userId, userId),
+              inArray(
+                generatorUserAssignments.generatorId,
+                db
+                  .select({ id: generators.id })
+                  .from(generators)
+                  .where(eq(generators.organizationId, organizationId))
+              )
+            )
+          )
       }
     })
   }

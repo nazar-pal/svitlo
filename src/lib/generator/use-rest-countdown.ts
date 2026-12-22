@@ -4,33 +4,29 @@ import { formatDuration } from '@/lib/utils/time'
 
 import { useTickingNow } from './use-ticking-now'
 
-export interface RestCountdown {
-  remainingMs: number
+interface RestCountdown {
   remainingFormatted: string
   progress: number
 }
 
 /**
- * Returns a live countdown for generator rest period.
- * `progress` is the fraction of rest completed (0 -> 1).
+ * Countdown for the generator rest period, updated every second while `active`.
+ * `progress` is the fraction of rest completed (0 -> 1). See `useTickingNow`
+ * for `sampleKey`.
  */
 export function useRestCountdown(
-  restEndsAt: Date | null,
-  requiredRestHours: number
+  restEndsAt: Date,
+  requiredRestHours: number,
+  active: boolean,
+  sampleKey: string
 ): RestCountdown {
-  const now = useTickingNow(restEndsAt?.toISOString() ?? null)
-
-  if (!restEndsAt)
-    return { remainingMs: 0, remainingFormatted: '0:00:00', progress: 1 }
+  const now = useTickingNow(active, `${restEndsAt.toISOString()}:${sampleKey}`)
 
   const remainingMs = Math.max(0, differenceInMilliseconds(restEndsAt, now))
   const totalMs = requiredRestHours * 3_600_000
-  const elapsedMs = totalMs - remainingMs
-  const progress = totalMs > 0 ? Math.min(elapsedMs / totalMs, 1) : 1
 
   return {
-    remainingMs,
     remainingFormatted: formatDuration(remainingMs),
-    progress
+    progress: Math.min((totalMs - remainingMs) / totalMs, 1)
   }
 }

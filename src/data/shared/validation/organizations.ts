@@ -10,7 +10,11 @@ export type InsertOrganizationInput = z.input<typeof insertOrganizationSchema>
 
 export const insertInvitationSchema = z.object({
   organizationId: z.string(),
-  inviteeEmail: z.string().email({ error: 'MUST_BE_VALID_EMAIL' })
+  inviteeEmail: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email({ error: 'MUST_BE_VALID_EMAIL' })
 })
 
 export type InsertInvitationInput = z.input<typeof insertInvitationSchema>

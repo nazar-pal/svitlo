@@ -13,8 +13,14 @@ replication:
 client_auth:
   jwks:
     keys:
+      # `kid` must equal KEY_ID in src/data/server/api/routers/powersync/index.ts.
+      # Compare both with the live instance before deploying this file: a key it
+      # does not know stops sync for every user.
       - kty: oct
         alg: HS256
-        kid: powersync-key
+        kid: svitlo-dev-1
         k:
-          secret: !env POWERSYNC_PRIVATE_KEY
+          # The server signs with the raw bytes of POWERSYNC_PRIVATE_KEY, but a
+          # JWK holds them base64url-encoded, so this is a separate variable:
+          #   printf %s "$POWERSYNC_PRIVATE_KEY" | base64 | tr '+/' '-_' | tr -d '=\n'
+          secret: !env POWERSYNC_JWK_K

@@ -23,7 +23,11 @@ export function ReAuthBanner() {
   const insets = useSafeAreaInsets()
   const pendingCount = usePendingChangesCount()
 
-  if (sessionStatus !== 'expired' || dismissed) return null
+  // Dismissing covers one expiry, not later ones.
+  if (dismissed && sessionStatus !== 'expired') setDismissed(false)
+
+  if (sessionStatus !== 'expired') return null
+  if (dismissed && pendingCount === 0) return null
 
   const message =
     pendingCount > 0

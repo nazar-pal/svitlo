@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router'
 import { Card } from 'heroui-native'
 import { Text } from 'react-native'
 
@@ -8,7 +7,7 @@ import { FormScreen } from '@/components/form/form-screen'
 import { recordMaintenance } from '@/data/client/mutations'
 import { getGenerator, getMaintenanceTemplate } from '@/data/client/queries'
 import { useAuthedParams } from '@/lib/hooks/use-authed-params'
-import { useForm } from '@/lib/hooks/forms'
+import { useSheetForm } from '@/lib/hooks/forms'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
 
 export default function RecordMaintenanceScreen() {
@@ -31,7 +30,6 @@ interface RecordFormProps {
 
 function RecordForm({ userId, generatorId, templateId }: RecordFormProps) {
   const { t } = useTranslation()
-  const router = useRouter()
 
   const { data: templateData } = useDrizzleQuery(
     getMaintenanceTemplate(templateId)
@@ -41,7 +39,7 @@ function RecordForm({ userId, generatorId, templateId }: RecordFormProps) {
   const { data: generatorData } = useDrizzleQuery(getGenerator(generatorId))
   const generator = generatorData[0]
 
-  const { submit, formError, isSubmitting, bind } = useForm({
+  const { submit, formError, isSubmitting, bind } = useSheetForm({
     initial: { notes: '' },
     build: values => ({
       ok: true,
@@ -51,8 +49,7 @@ function RecordForm({ userId, generatorId, templateId }: RecordFormProps) {
         notes: values.notes || undefined
       }
     }),
-    mutate: input => recordMaintenance(userId, input),
-    onSuccess: () => router.back()
+    mutate: input => recordMaintenance(userId, input)
   })
 
   const notesBinding = bind.text('notes')

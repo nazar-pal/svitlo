@@ -9,6 +9,7 @@ import { KeyboardAwareScrollView } from '@/components/uniwind'
 import { signInSchema, signUpSchema } from '@/data/shared/validation'
 import { fail, ok } from '@/data/shared/result'
 import { authClient } from '@/lib/auth/auth-client'
+import { callAuth } from '@/lib/auth/call-auth'
 import { type BuildResult, useForm, validateWithZod } from '@/lib/hooks/forms'
 import { useTranslation } from '@/lib/i18n'
 
@@ -66,22 +67,22 @@ export default function EmailAuthScreen() {
         }
       },
       mutate: async input => {
-        const res =
+        const result = await callAuth<unknown>(() =>
           input.kind === 'sign-up'
-            ? await authClient.signUp.email({
+            ? authClient.signUp.email({
                 name: input.name,
                 email: input.email,
                 password: input.password
               })
-            : await authClient.signIn.email({
+            : authClient.signIn.email({
                 email: input.email,
                 password: input.password
               })
-        if (res.error)
-          return fail('AUTH_FAILED', {
-            message: res.error.message ?? t('auth.somethingWentWrong')
-          })
-        return ok
+        )
+        if (result.ok) return ok
+        return fail('AUTH_FAILED', {
+          message: result.serverMessage ?? result.message
+        })
       },
       onSuccess: () => router.back()
     })

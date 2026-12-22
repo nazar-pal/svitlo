@@ -34,6 +34,8 @@ export function mapZodIssueToError(issue: z.core.$ZodIssue): MutationError {
 
   if (issue.code === 'invalid_type') {
     if (issue.expected === 'int') return { code: 'MUST_BE_POSITIVE_INT' }
+    // Forms pass NaN for text that is not a number.
+    if (issue.expected === 'number') return { code: 'MUST_BE_POSITIVE' }
   }
 
   if (issue.code === 'invalid_format' && issue.format === 'email')

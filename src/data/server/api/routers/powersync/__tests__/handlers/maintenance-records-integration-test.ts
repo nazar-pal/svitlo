@@ -54,6 +54,28 @@ describe('handleMaintenanceRecords', () => {
     expect(rows).toHaveLength(0)
   })
 
+  it('insert: moves a time in the future back to now', async () => {
+    const id = crypto.randomUUID()
+    const now = new Date('2026-01-15T18:00:00Z')
+    const result = await handleMaintenanceRecords(
+      fixture.makeCtx({
+        op: 'insert',
+        id,
+        now: () => now,
+        data: {
+          template_id: IDS.template,
+          generator_id: IDS.generator,
+          performed_at: '2099-01-01T00:00:00Z'
+        }
+      })
+    )
+    expect(result.ok).toBe(true)
+    const row = await fixture.testDb.db.query.maintenanceRecords.findFirst({
+      where: eq(maintenanceRecords.id, id)
+    })
+    expect(row!.performedAt).toEqual(now)
+  })
+
   it('update: record found, has access', async () => {
     await seedRecord(fixture.testDb.db)
     const result = await handleMaintenanceRecords(

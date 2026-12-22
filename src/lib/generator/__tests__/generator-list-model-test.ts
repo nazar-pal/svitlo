@@ -10,18 +10,9 @@ import type {
 
 import { buildGeneratorListModel } from '../generator-list-model'
 
-// ── Fake timers ────────────────────────────────────────────────────────────
+// ── Clock ────────────────────────────────────────────────────────────
 
 const NOW = '2026-02-01T12:00:00.000Z'
-
-beforeEach(() => {
-  jest.useFakeTimers()
-  jest.setSystemTime(new Date(NOW))
-})
-
-afterEach(() => {
-  jest.useRealTimers()
-})
 
 // ── Factory helpers ────────────────────────────────────────────────────────
 
@@ -113,7 +104,8 @@ describe('buildGeneratorListModel', () => {
       allSessions: [],
       allTemplates: [],
       allRecords: [],
-      allAssignments: []
+      allAssignments: [],
+      now: new Date(NOW)
     })
 
     expect(model.generators).toEqual([])
@@ -132,11 +124,30 @@ describe('buildGeneratorListModel', () => {
       allSessions,
       allTemplates: [],
       allRecords: [],
-      allAssignments: []
+      allAssignments: [],
+      now: new Date(NOW)
     })
 
-    expect(model.generators).toBe(generators)
+    expect(model.generators).toEqual(generators)
     expect(model.allSessions).toBe(allSessions)
+  })
+
+  it('orders generators by creation, whatever order the rows arrive in', () => {
+    const model = buildGeneratorListModel({
+      generators: [
+        gen('g3', { createdAt: '2026-01-03T00:00:00.000Z' }),
+        // Same instant as g1, spelled the way a synced row spells it.
+        gen('g2', { createdAt: '2026-01-01 00:00:00Z' }),
+        gen('g1', { createdAt: '2026-01-01T00:00:00.000Z' })
+      ],
+      allSessions: [],
+      allTemplates: [],
+      allRecords: [],
+      allAssignments: [],
+      now: new Date(NOW)
+    })
+
+    expect(model.generators.map(g => g.id)).toEqual(['g1', 'g2', 'g3'])
   })
 
   it('groups sessions by generator id', () => {
@@ -149,7 +160,8 @@ describe('buildGeneratorListModel', () => {
       ],
       allTemplates: [],
       allRecords: [],
-      allAssignments: []
+      allAssignments: [],
+      now: new Date(NOW)
     })
 
     expect(model.sessionsByGenerator.get('g1')).toHaveLength(2)
@@ -167,7 +179,8 @@ describe('buildGeneratorListModel', () => {
         assignment('a1', 'g1', 'user-a'),
         assignment('a2', 'g1', 'user-b'),
         assignment('a3', 'g2', 'user-c')
-      ]
+      ],
+      now: new Date(NOW)
     })
 
     expect(model.assignmentsByGenerator.get('g1')).toHaveLength(2)
@@ -180,7 +193,8 @@ describe('buildGeneratorListModel', () => {
       allSessions: [],
       allTemplates: [template('t1', 'g1')],
       allRecords: [],
-      allAssignments: []
+      allAssignments: [],
+      now: new Date(NOW)
     })
 
     const next = model.nextMaintenanceByGenerator.get('g1')
@@ -195,7 +209,8 @@ describe('buildGeneratorListModel', () => {
       allSessions: [],
       allTemplates: [],
       allRecords: [],
-      allAssignments: []
+      allAssignments: [],
+      now: new Date(NOW)
     })
 
     expect(model.nextMaintenanceByGenerator.get('g1')).toBeNull()
@@ -207,7 +222,8 @@ describe('buildGeneratorListModel', () => {
       allSessions: [],
       allTemplates: [template('t1', 'g1')],
       allRecords: [],
-      allAssignments: []
+      allAssignments: [],
+      now: new Date(NOW)
     })
 
     expect(model.nextMaintenanceByGenerator.has('g1')).toBe(true)
@@ -224,7 +240,8 @@ describe('buildGeneratorListModel', () => {
       allSessions: [],
       allTemplates: [template('t1', 'g1'), template('t2', 'g-other')],
       allRecords: [],
-      allAssignments: []
+      allAssignments: [],
+      now: new Date(NOW)
     })
 
     expect(model.nextMaintenanceByGenerator.has('g-other')).toBe(false)
@@ -239,7 +256,8 @@ describe('buildGeneratorListModel', () => {
       allSessions: [],
       allTemplates: [template('t1', 'g1')],
       allRecords: [record('r1', 't1', 'g1', NOW)],
-      allAssignments: []
+      allAssignments: [],
+      now: new Date(NOW)
     })
 
     const next = model.nextMaintenanceByGenerator.get('g1')
@@ -261,7 +279,8 @@ describe('buildGeneratorListModel', () => {
         template('t2', 'g2', { triggerHoursInterval: 500 })
       ],
       allRecords: [],
-      allAssignments: []
+      allAssignments: [],
+      now: new Date(NOW)
     })
 
     const g1 = model.nextMaintenanceByGenerator.get('g1')

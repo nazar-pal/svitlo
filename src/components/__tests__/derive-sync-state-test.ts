@@ -2,26 +2,19 @@ import { type SyncStateInput, deriveSyncState } from '../derive-sync-state'
 
 function makeInput(overrides?: Partial<SyncStateInput>): SyncStateInput {
   return {
+    isOnline: true,
     connected: true,
     connecting: false,
     uploading: false,
     uploadError: null,
     downloadError: null,
     sessionStatus: 'valid',
-    rejectionsCount: 0,
     ...overrides
   }
 }
 
 describe('deriveSyncState', () => {
   describe('individual states', () => {
-    it('returns changesNotSynced when rejectionsCount > 0', () => {
-      expect(deriveSyncState(makeInput({ rejectionsCount: 3 }))).toEqual({
-        key: 'changesNotSynced',
-        loading: false
-      })
-    })
-
     it('returns syncError on uploadError', () => {
       expect(
         deriveSyncState(makeInput({ uploadError: new Error('fail') }))
@@ -78,12 +71,42 @@ describe('deriveSyncState', () => {
   })
 
   describe('priority trumping (concurrent states)', () => {
-    it('rejections win over upload error', () => {
+    // The SDK keeps `connecting` and the last error for as long as it retries.
+    it('offline wins over the download error a lost network leaves behind', () => {
       expect(
         deriveSyncState(
-          makeInput({ rejectionsCount: 1, uploadError: new Error('x') })
+          makeInput({
+            isOnline: false,
+            connected: false,
+            connecting: true,
+            downloadError: new Error('Network request failed')
+          })
+        )
+      ).toEqual({ key: 'offline', loading: false })
+    })
+
+    it('sessionExpired wins over the error left by the rejected token', () => {
+      expect(
+        deriveSyncState(
+          makeInput({
+            connected: false,
+            sessionStatus: 'expired',
+            downloadError: new Error('401')
+          })
         ).key
-      ).toBe('changesNotSynced')
+      ).toBe('sessionExpired')
+    })
+
+    it('still reports an error while online and failing to connect', () => {
+      expect(
+        deriveSyncState(
+          makeInput({
+            connected: false,
+            connecting: true,
+            downloadError: new Error('500')
+          })
+        ).key
+      ).toBe('syncError')
     })
 
     it('upload error wins over uploading', () => {
@@ -94,23 +117,12 @@ describe('deriveSyncState', () => {
       ).toBe('syncError')
     })
 
-    it('uploading wins over sessionExpired', () => {
-      expect(
-        deriveSyncState(
-          makeInput({
-            uploading: true,
-            sessionStatus: 'expired',
-            connected: false
-          })
-        ).key
-      ).toBe('syncingChanges')
-    })
-
     it('sessionExpired wins over offline', () => {
       expect(
         deriveSyncState(
           makeInput({
             sessionStatus: 'expired',
+            isOnline: false,
             connected: false,
             connecting: false
           })

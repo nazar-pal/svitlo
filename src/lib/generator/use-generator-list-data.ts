@@ -12,7 +12,7 @@ import { useSelectedOrg } from '@/lib/organization/use-selected-org'
 
 import { buildGeneratorListModel } from './generator-list-model'
 
-export function useGeneratorListData() {
+export function useGeneratorListData(now: Date) {
   const { selectedOrgId } = useSelectedOrg()
 
   const { data: generators } = useDrizzleQuery(
@@ -42,7 +42,8 @@ export function useGeneratorListData() {
     allSessions,
     allTemplates,
     allRecords,
-    allAssignments
+    allAssignments,
+    now
   })
 
   return { ...model, users }

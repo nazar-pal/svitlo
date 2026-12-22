@@ -20,7 +20,7 @@ import { db as drizzleDb } from '../powersync/database'
  * your Drizzle row type. It mirrors `useQuery`'s overloads, so you get the same return
  * types you expect depending on the options you pass. The first parameter can be either
  * a Drizzle query object, a factory function `(db) => drizzleQuery`, or `undefined` to
- * defer execution (runs a no-op `SELECT 0 WHERE 0`).
+ * defer execution (nothing runs and `data` is empty).
  *
  * ----------------------------------------------------------------------------
  * Before (without this hook)
@@ -81,14 +81,21 @@ import { db as drizzleDb } from '../powersync/database'
  * Conditional/deferred execution
  * ----------------------------------------------------------------------------
  *
- * Pass `undefined` when you don't have parameters yet; this avoids compiling and
- * running a real query and instead executes a no-op `SELECT 0 WHERE 0`.
+ * Pass `undefined` when you don't have parameters yet; no query runs, `data` is empty
+ * and `isLoading` is false.
  *
  * ```ts
  * const result = useDrizzleQuery(undefined)
  * // or
  * const result = useDrizzleQuery(condition ? query : undefined)
  * ```
+ *
+ * ----------------------------------------------------------------------------
+ * Fetching state
+ * ----------------------------------------------------------------------------
+ *
+ * `isFetching` stays false unless you pass `reportFetching: true`. Reporting it renders
+ * every subscriber one extra time per write, even when a differential result is unchanged.
  *
  * ----------------------------------------------------------------------------
  * Differential vs non-differential usage
@@ -136,6 +143,16 @@ export interface DrizzleCompilable<RowType> {
 
 type DbInstance = typeof drizzleDb
 
+// Never executed, because `useQuery` is inactive while a query is deferred.
+const DEFERRED_QUERY = 'SELECT 0 WHERE 0'
+
+const DEFERRED_RESULT: QueryResult<never> = {
+  data: [],
+  isLoading: false,
+  isFetching: false,
+  error: undefined
+}
+
 export function useDrizzleQuery<RowType>(
   query: DrizzleCompilable<RowType> | undefined,
   options?: AdditionalOptions
@@ -168,9 +185,17 @@ export function useDrizzleQuery<RowType>(
       ? queryOrFactory(drizzleDb)
       : queryOrFactory
 
-  const compiledQuery = resolvedQuery
-    ? toCompilableQuery(resolvedQuery)
-    : 'SELECT 0 WHERE 0'
+  const result = useQuery<RowType>(
+    resolvedQuery ? toCompilableQuery(resolvedQuery) : DEFERRED_QUERY,
+    [],
+    {
+      reportFetching: false,
+      ...options,
+      active: resolvedQuery !== undefined && options?.active !== false
+    }
+  )
 
-  return useQuery<RowType>(compiledQuery, [], options)
+  // An inactive `useQuery` keeps the rows it loaded last. Here they belong to
+  // parameters that are gone, such as a signed-out user or a deselected org.
+  return resolvedQuery ? result : DEFERRED_RESULT
 }

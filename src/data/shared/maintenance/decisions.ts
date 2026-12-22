@@ -245,6 +245,11 @@ export const deleteRecord = defineDecision<
       hasGeneratorAccess: authzPolicy.canAccessGeneratorFact(
         args.userId,
         facts.authzGenerator
+      ),
+      isOwnerOrAdmin: authzPolicy.isOwnerOrGeneratorAdmin(
+        args.userId,
+        facts.record?.performedByUserId ?? null,
+        facts.authzGenerator
       )
     })
 })
@@ -281,6 +286,11 @@ export const updateRecord = defineDecision<
       recordExists: facts.record !== null,
       hasGeneratorAccess: authzPolicy.canAccessGeneratorFact(
         args.userId,
+        facts.authzGenerator
+      ),
+      isOwnerOrAdmin: authzPolicy.isOwnerOrGeneratorAdmin(
+        args.userId,
+        facts.record?.performedByUserId ?? null,
         facts.authzGenerator
       ),
       performedAt: args.performedAt,

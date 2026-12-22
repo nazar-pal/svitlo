@@ -24,9 +24,6 @@ export interface TemplateRef {
 
 export interface RecordRef {
   generatorId: string
-  // performedByUserId is consumed by the server-only defence-in-depth
-  // "only the owner can delete their record" rule layered on top of the
-  // shared check (see `handleMaintenanceRecords`).
   performedByUserId: string
 }
 
@@ -106,20 +103,24 @@ export const recordMaintenancePolicy = (facts: {
 export const deleteMaintenanceRecordPolicy = (facts: {
   recordExists: boolean
   hasGeneratorAccess: boolean
+  isOwnerOrAdmin: boolean
 }): PolicyResult => {
   if (!facts.recordExists) return fail('RECORD_NOT_FOUND')
   if (!facts.hasGeneratorAccess) return fail('NOT_AUTHORIZED_FOR_GENERATOR')
+  if (!facts.isOwnerOrAdmin) return fail('ONLY_OWNER_OR_ADMIN_CAN_MODIFY')
   return ok
 }
 
 export const updateMaintenanceRecordPolicy = (facts: {
   recordExists: boolean
   hasGeneratorAccess: boolean
+  isOwnerOrAdmin: boolean
   performedAt: string
   now: Date
 }): PolicyResult => {
   if (!facts.recordExists) return fail('RECORD_NOT_FOUND')
   if (!facts.hasGeneratorAccess) return fail('NOT_AUTHORIZED_FOR_GENERATOR')
+  if (!facts.isOwnerOrAdmin) return fail('ONLY_OWNER_OR_ADMIN_CAN_MODIFY')
   if (new Date(facts.performedAt) > facts.now)
     return fail('PERFORMED_TIME_IN_FUTURE')
   return ok

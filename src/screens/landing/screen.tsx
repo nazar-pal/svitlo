@@ -4,17 +4,20 @@ import { type FormEvent, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { z } from 'zod'
 
+import { WebPageHead } from '@/components/web-page-head'
 import { useTranslation } from '@/lib/i18n'
+
+import { APP_STORE_URL, TESTFLIGHT_URL } from './download-links'
 
 const CURRENT_YEAR = String(new Date().getFullYear())
 
-const iconSrc: string = require('../../../assets/images/icon.png')
-const appHomeLightSrc: string = require('../../../assets/images/app-home-light.png')
-const appHomeDarkSrc: string = require('../../../assets/images/app-home-dark.png')
-const appHomeRunningLightSrc: string = require('../../../assets/images/app-home-running-light.png')
-const appHomeRunningDarkSrc: string = require('../../../assets/images/app-home-running-dark.png')
-const appMembersLightSrc: string = require('../../../assets/images/app-members-light.png')
-const appMembersDarkSrc: string = require('../../../assets/images/app-members-dark.png')
+const iconSrc: string = require('../../../assets/images/landing/icon.webp')
+const appHomeLightSrc: string = require('../../../assets/images/landing/app-home-light.webp')
+const appHomeDarkSrc: string = require('../../../assets/images/landing/app-home-dark.webp')
+const appHomeRunningLightSrc: string = require('../../../assets/images/landing/app-home-running-light.webp')
+const appHomeRunningDarkSrc: string = require('../../../assets/images/landing/app-home-running-dark.webp')
+const appMembersLightSrc: string = require('../../../assets/images/landing/app-members-light.webp')
+const appMembersDarkSrc: string = require('../../../assets/images/landing/app-members-dark.webp')
 
 const FEATURES = [
   {
@@ -109,8 +112,6 @@ const fadeInUp = (delay = 0) => ({
 })
 
 const emailSchema = z.email()
-
-const TESTFLIGHT_URL = 'https://testflight.apple.com/join/tGuCtZVp'
 
 type FormState = 'idle' | 'submitting' | 'success' | 'error'
 let waitlistSubmitted = false
@@ -228,21 +229,27 @@ function WaitlistForm({ variant }: { variant: 'hero' | 'cta' }) {
 
 function PlatformActions({ variant }: { variant: 'hero' | 'cta' }) {
   const { t } = useTranslation()
+  const label = APP_STORE_URL
+    ? t('landing.appStoreCta')
+    : t('landing.testflightCta')
+
   return (
     <div className="landing-platform-actions">
-      <div className="landing-testflight">
+      <div className="landing-download">
         <a
-          href={TESTFLIGHT_URL}
+          href={APP_STORE_URL ?? TESTFLIGHT_URL}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`${t('landing.testflightCta')} (${t('landing.opensInNewTab')})`}
-          className="landing-testflight-btn"
+          aria-label={`${label} (${t('landing.opensInNewTab')})`}
+          className="landing-download-btn"
         >
           <AppleIcon />
-          <span>{t('landing.testflightCta')}</span>
+          <span>{label}</span>
           <ExternalLinkIcon />
         </a>
-        <p className="landing-testflight-note">{t('landing.testflightNote')}</p>
+        {APP_STORE_URL ? null : (
+          <p className="landing-download-note">{t('landing.testflightNote')}</p>
+        )}
       </div>
 
       <div className="landing-or-divider" role="separator">
@@ -370,6 +377,12 @@ export default function LandingScreen() {
 
   return (
     <div style={{ height: '100dvh', overflowY: 'auto' }}>
+      <WebPageHead
+        path="/"
+        title={t('landing.metaTitle')}
+        description={t('landing.metaDescription')}
+      />
+
       {/* ── Hero ── */}
       <section
         className="landing-hero-bg"

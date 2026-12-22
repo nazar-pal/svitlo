@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router'
 import { Tabs } from 'heroui-native'
 import { Text, View } from 'react-native'
 
@@ -11,15 +10,15 @@ import { getMaintenanceTemplate } from '@/data/client/queries'
 import { updateMaintenanceTemplateSchema } from '@/data/shared/validation'
 import { selection } from '@/lib/haptics'
 import { useAuthedEntity } from '@/lib/hooks/use-authed-entity'
-import { useForm, validateWithZod } from '@/lib/hooks/forms'
+import { useSheetForm, validateWithZod } from '@/lib/hooks/forms'
 import {
   TRIGGER_TYPES,
   isTriggerType,
-  parseOptionalNumber,
   usesCalendar,
   usesHours
 } from '@/lib/maintenance/trigger-type'
 import { useTriggerLabels } from '@/lib/maintenance/use-trigger-labels'
+import { parseDecimal } from '@/lib/utils/parse-decimal'
 
 export default function EditMaintenanceTemplateScreen() {
   const loaded = useAuthedEntity(['id', 'templateId'], params =>
@@ -36,10 +35,9 @@ interface EditFormProps {
 
 function EditForm({ userId, template }: EditFormProps) {
   const { t } = useTranslation()
-  const router = useRouter()
   const triggerLabels = useTriggerLabels()
 
-  const { form, submit, formError, isSubmitting, bind } = useForm({
+  const { form, submit, formError, isSubmitting, bind } = useSheetForm({
     initial: {
       taskName: template.taskName,
       description: template.description ?? '',
@@ -51,23 +49,20 @@ function EditForm({ userId, template }: EditFormProps) {
         ? String(template.triggerCalendarDays)
         : ''
     },
+    shortCircuit: state => !state.isDirty,
     build: values =>
       validateWithZod(updateMaintenanceTemplateSchema, {
         taskName: values.taskName,
         description: values.description || null,
         triggerType: values.triggerType,
         triggerHoursInterval: usesHours(values.triggerType)
-          ? (parseOptionalNumber(values.triggerHoursInterval, parseFloat) ??
-            null)
+          ? (parseDecimal(values.triggerHoursInterval) ?? NaN)
           : null,
         triggerCalendarDays: usesCalendar(values.triggerType)
-          ? (parseOptionalNumber(values.triggerCalendarDays, s =>
-              parseInt(s, 10)
-            ) ?? null)
+          ? (parseDecimal(values.triggerCalendarDays) ?? NaN)
           : null
       }),
-    mutate: input => updateMaintenanceTemplate(userId, template.id, input),
-    onSuccess: () => router.back()
+    mutate: input => updateMaintenanceTemplate(userId, template.id, input)
   })
 
   const triggerType = form.values.triggerType

@@ -51,6 +51,8 @@ function makeAssignment(
   }
 }
 
+const NOW = new Date('2026-02-01T00:00:00Z')
+
 const USERS = [
   { id: 'user-1', name: 'Alice' },
   { id: 'user-2', name: 'Bob' }
@@ -65,7 +67,9 @@ describe('buildHomeCarouselItems', () => {
       nextMaintenanceByGenerator: new Map(),
       myActiveSession: null,
       users: USERS,
-      admin: true
+      admin: true,
+      userId: 'user-1',
+      now: NOW
     })
     expect(result).toEqual([])
   })
@@ -87,7 +91,9 @@ describe('buildHomeCarouselItems', () => {
       nextMaintenanceByGenerator: new Map(),
       myActiveSession: null,
       users: USERS,
-      admin: true
+      admin: true,
+      userId: 'user-1',
+      now: NOW
     })
     expect(result[0].assignedUserNames).toEqual(['Bob', 'Alice'])
   })
@@ -109,7 +115,9 @@ describe('buildHomeCarouselItems', () => {
       nextMaintenanceByGenerator: new Map(),
       myActiveSession: null,
       users: USERS,
-      admin: false
+      admin: false,
+      userId: 'user-1',
+      now: NOW
     })
     expect(result[0].assignedUserNames).toEqual([])
   })
@@ -125,7 +133,9 @@ describe('buildHomeCarouselItems', () => {
       nextMaintenanceByGenerator: new Map(),
       myActiveSession: null,
       users: USERS,
-      admin: true
+      admin: true,
+      userId: 'user-1',
+      now: NOW
     })
     expect(result[0].assignedUserNames).toEqual(['common.unknown'])
   })
@@ -145,7 +155,9 @@ describe('buildHomeCarouselItems', () => {
         stoppedByUserId: null
       }),
       users: USERS,
-      admin: false
+      admin: false,
+      userId: 'user-1',
+      now: NOW
     })
     expect(result[0].isMyActiveSession).toBe(false)
     expect(result[1].isMyActiveSession).toBe(true)
@@ -161,7 +173,9 @@ describe('buildHomeCarouselItems', () => {
       nextMaintenanceByGenerator: new Map(),
       myActiveSession: null,
       users: USERS,
-      admin: false
+      admin: false,
+      userId: 'user-1',
+      now: NOW
     })
     expect(result.every(i => i.isMyActiveSession === false)).toBe(true)
   })
@@ -182,7 +196,9 @@ describe('buildHomeCarouselItems', () => {
       nextMaintenanceByGenerator: new Map([[g.id, info]]),
       myActiveSession: null,
       users: USERS,
-      admin: false
+      admin: false,
+      userId: 'user-1',
+      now: NOW
     })
     expect(result[0].nextMaintenance).toBe(info)
   })
@@ -196,7 +212,9 @@ describe('buildHomeCarouselItems', () => {
       nextMaintenanceByGenerator: new Map(),
       myActiveSession: null,
       users: USERS,
-      admin: false
+      admin: false,
+      userId: 'user-1',
+      now: NOW
     })
     expect(result[0].nextMaintenance).toBeNull()
   })
@@ -210,11 +228,40 @@ describe('buildHomeCarouselItems', () => {
       nextMaintenanceByGenerator: new Map(),
       myActiveSession: null,
       users: USERS,
-      admin: false
+      admin: false,
+      userId: 'user-1',
+      now: NOW
     })
     expect(result[0].lifetimeHours).toBe(0)
     expect(result[0].statusInfo.status).toBe('available')
     expect(result[0].statusInfo.openSession).toBeNull()
     expect(result[0].statusInfo.consecutiveRunHours).toBe(0)
+  })
+
+  it.each([
+    { who: 'admin', admin: true, assignee: 'user-2', expected: true },
+    {
+      who: 'assigned member',
+      admin: false,
+      assignee: 'user-1',
+      expected: true
+    },
+    { who: 'other member', admin: false, assignee: 'user-2', expected: false }
+  ])('canOperate is $expected for $who', ({ admin, assignee, expected }) => {
+    const g = makeGenerator()
+    const [item] = buildHomeCarouselItems({
+      generators: [g],
+      sessionsByGenerator: new Map(),
+      assignmentsByGenerator: new Map([
+        [g.id, [makeAssignment({ userId: assignee })]]
+      ]),
+      nextMaintenanceByGenerator: new Map(),
+      myActiveSession: null,
+      users: USERS,
+      userId: 'user-1',
+      admin,
+      now: NOW
+    })
+    expect(item.canOperate).toBe(expected)
   })
 })

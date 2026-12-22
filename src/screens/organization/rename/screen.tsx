@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router'
 import { Text } from 'react-native'
 
 import { useTranslation } from '@/lib/i18n'
@@ -8,7 +7,7 @@ import { renameOrganization } from '@/data/client/mutations'
 import { getOrganization } from '@/data/client/queries'
 import { updateOrganizationSchema } from '@/data/shared/validation'
 import { useAuthedParams } from '@/lib/hooks/use-authed-params'
-import { useForm, validateWithZod } from '@/lib/hooks/forms'
+import { useSheetForm, validateWithZod } from '@/lib/hooks/forms'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
 
 export default function RenameOrganizationScreen() {
@@ -19,16 +18,14 @@ export default function RenameOrganizationScreen() {
 
 function RenameForm({ userId, orgId }: { userId: string; orgId: string }) {
   const { t } = useTranslation()
-  const router = useRouter()
   const { data: orgs } = useDrizzleQuery(getOrganization(orgId))
   const currentName = orgs[0]?.name ?? ''
 
-  const { submit, formError, isSubmitting, bind } = useForm({
+  const { submit, formError, isSubmitting, bind } = useSheetForm({
     initial: { name: currentName },
     shortCircuit: state => !state.isDirty,
     build: values => validateWithZod(updateOrganizationSchema, values),
-    mutate: input => renameOrganization(userId, orgId, input),
-    onSuccess: () => router.back()
+    mutate: input => renameOrganization(userId, orgId, input)
   })
 
   const nameBinding = bind.text('name')

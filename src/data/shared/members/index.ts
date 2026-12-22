@@ -46,8 +46,8 @@ export const leaveOrganizationPolicy = (facts: {
 }
 
 // Spec §4.5: assignments must transfer to admin before membership deletion.
-// Used by both the client mutation and the server handler — the write port
-// is side-specific but the run loop is shared.
+// The server does the same work in one atomic batch (see
+// `handleOrganizationMembers`); this loop drives the client's write port.
 
 export interface MemberWritePort {
   listAssignmentsForMemberInOrg(

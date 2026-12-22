@@ -6,8 +6,7 @@
  * outcomes: calls into the transport fake, entries recorded by the
  * injected outbox, `tx.complete()` calls, and thrown errors. Nothing
  * here reaches into private module state or tests internal helpers
- * directly — the classifier, credential cache, and CRUD mapping are all
- * verified via the behaviours they produce at the boundary.
+ * directly.
  *
  * The `jest.mock()` calls below are module-loader shims, not test
  * doubles. `@powersync/react-native`, `@orpc/client`, and the chain
@@ -35,6 +34,7 @@ jest.mock('@orpc/client', () => {
 jest.mock('@/data/client/rpc-client', () => ({ rpcClient: {} }))
 
 import { ORPCError } from '@orpc/client'
+import Database from 'better-sqlite3'
 import {
   UpdateType,
   type CommonPowerSyncDatabase,
@@ -80,21 +80,12 @@ function fakeTransport(
   }
 }
 
-function fakeClock(initial: number) {
-  let current = initial
-  return {
-    now: () => current,
-    advance: (ms: number) => {
-      current += ms
-    }
-  }
-}
-
 interface FakeCrudOp {
   op: CrudEntry['op']
   table: string
   id: string
   opData?: Record<string, unknown>
+  previousValues?: Record<string, unknown>
 }
 
 function fakeCrudTransaction(ops: FakeCrudOp[]) {
@@ -110,6 +101,58 @@ function fakeDatabase(
   return {
     getNextCrudTransaction: jest.fn().mockResolvedValue(tx)
   } as unknown as CommonPowerSyncDatabase
+}
+
+// A queue backed by SQLite with the `ps_crud` layout PowerSync writes, so the
+// connector's own SQL runs for real. `tables` seeds rows for name lookups.
+function sqliteQueueDatabase(
+  transactions: FakeCrudOp[][],
+  tables: Record<string, Record<string, string>[]> = {}
+) {
+  const sqlite = new Database(':memory:')
+  sqlite.exec('CREATE TABLE ps_crud (id INTEGER PRIMARY KEY, data TEXT)')
+  for (const [table, rows] of Object.entries(tables))
+    for (const row of rows) {
+      const columns = Object.keys(row)
+      sqlite.exec(
+        `CREATE TABLE IF NOT EXISTS "${table}" (${columns.join(', ')})`
+      )
+      sqlite
+        .prepare(
+          `INSERT INTO "${table}" VALUES (${columns.map(() => '?').join(', ')})`
+        )
+        .run(...Object.values(row))
+    }
+
+  const queue = transactions.map(ops =>
+    ops.map(op => {
+      const { lastInsertRowid } = sqlite
+        .prepare('INSERT INTO ps_crud (data) VALUES (?)')
+        .run(
+          JSON.stringify({
+            op: op.op,
+            id: op.id,
+            type: op.table,
+            data: op.opData,
+            old: op.previousValues
+          })
+        )
+      return { ...op, clientId: Number(lastInsertRowid) }
+    })
+  )
+
+  const db = {
+    getNextCrudTransaction: async () => {
+      const crud = queue[0]
+      if (!crud) return null
+      return { crud, complete: async () => void queue.shift() }
+    },
+    getAll: async (sql: string, params: unknown[]) =>
+      sqlite.prepare(sql).all(...params),
+    getOptional: async (sql: string, params: unknown[]) =>
+      sqlite.prepare(sql).get(...params) ?? null
+  } as unknown as CommonPowerSyncDatabase
+  return { db, pending: () => queue.length }
 }
 
 // Simulates a real sync queue across multiple uploadData() calls.
@@ -168,75 +211,25 @@ describe('createPowerSyncConnector — fetchCredentials', () => {
     expect(transport.calls.token).toBe(1)
   })
 
-  it('returns cached credentials on subsequent calls', async () => {
-    const transport = fakeTransport()
-    const connector = createPowerSyncConnector({ transport, outbox })
-
-    await connector.fetchCredentials()
-    await connector.fetchCredentials()
-    await connector.fetchCredentials()
-
-    expect(transport.calls.token).toBe(1)
-  })
-
-  it('refetches when within 30s of expiry', async () => {
-    const clock = fakeClock(1_000_000)
+  it('asks the server every time, because the SDK caches the token itself', async () => {
     let counter = 0
     const transport = fakeTransport({
       token: async () => ({
-        endpoint: 'https://ps.test.local',
-        token: `tok_${++counter}`,
-        expiresAt: new Date(clock.now() + 60_000)
+        ...defaultCredentials(),
+        token: `tok_${++counter}`
       })
     })
-    const connector = createPowerSyncConnector({
-      transport,
-      outbox,
-      now: clock.now
-    })
+    const connector = createPowerSyncConnector({ transport, outbox })
 
-    const first = await connector.fetchCredentials()
-    expect(first?.token).toBe('tok_1')
-
-    // Advance 40s — cache expires in 20s, which is inside the 30s buffer.
-    clock.advance(40_000)
-    const second = await connector.fetchCredentials()
-    expect(second?.token).toBe('tok_2')
-    expect(transport.calls.token).toBe(2)
+    expect((await connector.fetchCredentials())?.token).toBe('tok_1')
+    expect((await connector.fetchCredentials())?.token).toBe('tok_2')
   })
 
-  it('uses cache while still outside the 30s expiry buffer', async () => {
-    const clock = fakeClock(1_000_000)
-    const transport = fakeTransport({
-      token: async () => ({
-        endpoint: 'https://ps.test.local',
-        token: 'tok_stable',
-        expiresAt: new Date(clock.now() + 60_000)
-      })
-    })
-    const connector = createPowerSyncConnector({
-      transport,
-      outbox,
-      now: clock.now
-    })
-
-    await connector.fetchCredentials()
-    clock.advance(29_000) // expires in 31s — still outside 30s buffer
-    await connector.fetchCredentials()
-
-    expect(transport.calls.token).toBe(1)
-  })
-
-  it('clears cache and calls onAuthExpired on auth error', async () => {
+  it('calls onAuthExpired on an auth error', async () => {
     const onAuthExpired = jest.fn()
-    let failNext = true
     const transport = fakeTransport({
       token: async () => {
-        if (failNext) {
-          failNext = false
-          throw new ORPCError('UNAUTHORIZED', { message: 'Unauthorized' })
-        }
-        return defaultCredentials()
+        throw new ORPCError('UNAUTHORIZED', { message: 'Unauthorized' })
       }
     })
     const connector = createPowerSyncConnector({
@@ -247,11 +240,6 @@ describe('createPowerSyncConnector — fetchCredentials', () => {
 
     await expect(connector.fetchCredentials()).rejects.toThrow('Unauthorized')
     expect(onAuthExpired).toHaveBeenCalledTimes(1)
-
-    // Cache was cleared — a second call must re-hit the transport.
-    const creds = await connector.fetchCredentials()
-    expect(creds?.token).toBe('tok_test')
-    expect(transport.calls.token).toBe(2)
   })
 
   it('throws non-auth errors without firing onAuthExpired', async () => {
@@ -345,7 +333,7 @@ describe('createPowerSyncConnector — uploadData', () => {
     })
     const connector = createPowerSyncConnector({ transport, outbox })
     const tx = fakeCrudTransaction([
-      { op: UpdateType.PATCH, table: 'session', id: 's1', opData: {} }
+      { op: UpdateType.PATCH, table: 'session', id: 's1', opData: { a: 1 } }
     ])
 
     await connector.uploadData(fakeDatabase(tx))
@@ -407,7 +395,7 @@ describe('createPowerSyncConnector — uploadData', () => {
     expect(outbox.getRejections()).toEqual([])
   })
 
-  it('fires onAuthExpired, clears cache, and re-throws on ORPCError UNAUTHORIZED', async () => {
+  it('fires onAuthExpired and re-throws on ORPCError UNAUTHORIZED', async () => {
     const onAuthExpired = jest.fn()
     const transport = fakeTransport({
       applyWrite: async () => {
@@ -423,19 +411,11 @@ describe('createPowerSyncConnector — uploadData', () => {
       { op: UpdateType.PUT, table: 'session', id: 's1', opData: {} }
     ])
 
-    // Prime the cache so we can prove it was cleared.
-    await connector.fetchCredentials()
-    expect(transport.calls.token).toBe(1)
-
     await expect(connector.uploadData(fakeDatabase(tx))).rejects.toThrow(
       'Unauthorized'
     )
     expect(onAuthExpired).toHaveBeenCalledTimes(1)
     expect(tx.complete).not.toHaveBeenCalled()
-
-    // Cache was cleared during the failed upload — next fetch must re-hit transport.
-    await connector.fetchCredentials()
-    expect(transport.calls.token).toBe(2)
   })
 
   it('fires onAuthExpired on a plain Error whose message contains 401', async () => {
@@ -462,57 +442,37 @@ describe('createPowerSyncConnector — uploadData', () => {
     expect(tx.complete).not.toHaveBeenCalled()
   })
 
-  it('completes and sinks rejection on auth_forbidden via SQLSTATE 28', async () => {
-    const error = Object.assign(new Error('invalid authorization'), {
-      code: '28000'
-    })
+  it('keeps the whole transaction queued on a 403, which our own API never sends', async () => {
+    // A firewall or proxy block is temporary. Dropping on it lost every op of
+    // the transaction while recording only one.
+    let blocked = true
     const transport = fakeTransport({
       applyWrite: async () => {
-        throw error
+        if (blocked) throw new ORPCError('FORBIDDEN', { message: 'Forbidden' })
+        return { ok: true }
       }
     })
     const connector = createPowerSyncConnector({ transport, outbox })
-    const tx = fakeCrudTransaction([
-      { op: UpdateType.PUT, table: 'generator', id: 'g1', opData: {} }
+    const { db, pending } = fakeQueuedDatabase([
+      [
+        { op: UpdateType.PUT, table: 'generators', id: 'g1', opData: {} },
+        {
+          op: UpdateType.PUT,
+          table: 'maintenance_templates',
+          id: 't1',
+          opData: {}
+        }
+      ]
     ])
 
-    await connector.uploadData(fakeDatabase(tx))
+    await expect(connector.uploadData(db)).rejects.toThrow('Forbidden')
+    expect(pending()).toBe(1)
+    expect(outbox.getRejections()).toEqual([])
 
-    expect(tx.complete).toHaveBeenCalledTimes(1)
-    expect(outbox.getRejections()).toEqual([
-      {
-        table: 'generator',
-        op: 'insert',
-        id: 'g1',
-        reason: 'invalid authorization',
-        timestamp: 1_700_000_000_000
-      }
-    ])
-  })
-
-  it('completes and sinks rejection on auth_forbidden via 403 message', async () => {
-    const transport = fakeTransport({
-      applyWrite: async () => {
-        throw new Error('403 Forbidden')
-      }
-    })
-    const connector = createPowerSyncConnector({ transport, outbox })
-    const tx = fakeCrudTransaction([
-      { op: UpdateType.PUT, table: 'generator', id: 'g1', opData: {} }
-    ])
-
-    await connector.uploadData(fakeDatabase(tx))
-
-    expect(tx.complete).toHaveBeenCalledTimes(1)
-    expect(outbox.getRejections()).toEqual([
-      {
-        table: 'generator',
-        op: 'insert',
-        id: 'g1',
-        reason: '403 Forbidden',
-        timestamp: 1_700_000_000_000
-      }
-    ])
+    blocked = false
+    await connector.uploadData(db)
+    expect(pending()).toBe(0)
+    expect(transport.calls.writes.map(w => w.id)).toEqual(['g1', 'g1', 't1'])
   })
 
   it('processes a mixed batch: issues every write, completes once, sinks only rejections', async () => {
@@ -591,7 +551,9 @@ describe('createPowerSyncConnector — uploadData', () => {
     const connector = createPowerSyncConnector({ transport, outbox })
     const { db, pending, snapshot } = fakeQueuedDatabase([
       [{ op: UpdateType.PUT, table: 'generator', id: 'g1', opData: {} }],
-      [{ op: UpdateType.PATCH, table: 'generator', id: 'g2', opData: {} }],
+      [
+        { op: UpdateType.PATCH, table: 'generator', id: 'g2', opData: { a: 1 } }
+      ],
       [{ op: UpdateType.DELETE, table: 'generator', id: 'g3' }]
     ])
 
@@ -635,12 +597,269 @@ describe('createPowerSyncConnector — uploadData', () => {
 
     expect(tx.complete).not.toHaveBeenCalled()
     expect(outbox.getRejections()).toEqual([])
-    // Logger is called so operators can see the classification in logs.
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       '[sync] upload failed',
       expect.objectContaining({
-        classification: { kind: 'unknown', action: 'retry' }
+        lastOp: { table: 'generator', op: 'insert', id: 'g1' }
       })
     )
+  })
+
+  it('records nothing when a transaction fails after one of its ops was rejected', async () => {
+    let offline = true
+    const transport = fakeTransport({
+      applyWrite: async write => {
+        if (write.id === 'g1') return { ok: false, error: 'SOME_CODE' }
+        if (offline) throw new Error('network timeout')
+        return { ok: true }
+      }
+    })
+    const connector = createPowerSyncConnector({ transport, outbox })
+    const { db } = fakeQueuedDatabase([
+      [
+        { op: UpdateType.PUT, table: 'generators', id: 'g1', opData: {} },
+        { op: UpdateType.PUT, table: 'generators', id: 'g2', opData: {} }
+      ]
+    ])
+
+    await expect(connector.uploadData(db)).rejects.toThrow('network timeout')
+    expect(outbox.getRejections()).toEqual([])
+
+    offline = false
+    await connector.uploadData(db)
+    expect(outbox.getRejections()).toHaveLength(1)
+  })
+
+  it('skips updates that change nothing', async () => {
+    const transport = fakeTransport()
+    const connector = createPowerSyncConnector({ transport, outbox })
+    const tx = fakeCrudTransaction([
+      { op: UpdateType.PATCH, table: 'generators', id: 'g1', opData: {} }
+    ])
+
+    await connector.uploadData(fakeDatabase(tx))
+
+    expect(transport.calls.writes).toEqual([])
+    expect(tx.complete).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createPowerSyncConnector — cascaded deletes', () => {
+  const del = (
+    table: string,
+    id: string,
+    previousValues?: Record<string, unknown>
+  ): FakeCrudOp => ({ op: UpdateType.DELETE, table, id, previousValues })
+
+  async function uploadedIds(ops: FakeCrudOp[]) {
+    const transport = fakeTransport()
+    const connector = createPowerSyncConnector({ transport, outbox })
+    await connector.uploadData(fakeDatabase(fakeCrudTransaction(ops)))
+    return transport.calls.writes.map(w => w.id)
+  }
+
+  it('uploads only the organization when its whole tree is deleted', async () => {
+    expect(
+      await uploadedIds([
+        del('generator_sessions', 's1', { generator_id: 'g1' }),
+        del('generator_user_assignments', 'a1', {
+          generator_id: 'g1',
+          user_id: 'u1'
+        }),
+        del('maintenance_records', 'r1', {
+          generator_id: 'g1',
+          template_id: 't1'
+        }),
+        del('maintenance_templates', 't1', { generator_id: 'g1' }),
+        del('generators', 'g1', { organization_id: 'o1' }),
+        del('invitations', 'i1', { organization_id: 'o1' }),
+        del('organization_members', 'm1', { organization_id: 'o1' }),
+        del('organizations', 'o1', {})
+      ])
+    ).toEqual(['o1'])
+  })
+
+  it('uploads only the template when a template and its records are deleted', async () => {
+    expect(
+      await uploadedIds([
+        del('maintenance_records', 'r1', {
+          generator_id: 'g1',
+          template_id: 't1'
+        }),
+        del('maintenance_templates', 't1', { generator_id: 'g1' })
+      ])
+    ).toEqual(['t1'])
+  })
+
+  it('still uploads a delete whose parent stays or is unknown', async () => {
+    expect(
+      await uploadedIds([
+        del('generator_sessions', 'other', { generator_id: 'g2' }),
+        del('generator_sessions', 'queued-before-upgrade'),
+        del('generators', 'g1', { organization_id: 'o1' })
+      ])
+    ).toEqual(['other', 'queued-before-upgrade', 'g1'])
+  })
+
+  it('uploads the deletes of a member leaving an organization in order', async () => {
+    expect(
+      await uploadedIds([
+        del('organization_members', 'm1', { organization_id: 'o1' }),
+        del('generator_user_assignments', 'a1', { generator_id: 'g1' })
+      ])
+    ).toEqual(['m1', 'a1'])
+  })
+})
+
+describe('createPowerSyncConnector — runs finished offline', () => {
+  const start = (id: string): FakeCrudOp => ({
+    op: UpdateType.PUT,
+    table: 'generator_sessions',
+    id,
+    opData: { generator_id: 'g1', started_at: '10:00' }
+  })
+  const patch = (id: string, opData: Record<string, unknown>): FakeCrudOp => ({
+    op: UpdateType.PATCH,
+    table: 'generator_sessions',
+    id,
+    opData
+  })
+
+  it('uploads the start with the stop and edit queued behind it', async () => {
+    const transport = fakeTransport()
+    const connector = createPowerSyncConnector({ transport, outbox })
+    const { db, pending } = sqliteQueueDatabase([
+      [start('s1')],
+      [patch('other', { stopped_at: '23:00' })],
+      [patch('s1', { stopped_at: '11:00', stopped_by_user_id: 'u1' })],
+      [patch('s1', { started_at: '09:30', stopped_at: '11:15' })]
+    ])
+
+    await connector.uploadData(db)
+
+    expect(transport.calls.writes).toEqual([
+      {
+        table: 'generator_sessions',
+        op: 'insert',
+        id: 's1',
+        data: {
+          generator_id: 'g1',
+          started_at: '09:30',
+          stopped_at: '11:15',
+          stopped_by_user_id: 'u1'
+        }
+      }
+    ])
+    // The edits stay queued and replay on their own.
+    expect(pending()).toBe(3)
+  })
+
+  it('uploads a run that is still going without a stop', async () => {
+    const transport = fakeTransport()
+    const connector = createPowerSyncConnector({ transport, outbox })
+    const { db } = sqliteQueueDatabase([
+      [patch('s1', { stopped_at: 'stale' })],
+      [start('s1')]
+    ])
+
+    await connector.uploadData(db)
+    await connector.uploadData(db)
+
+    expect(transport.calls.writes[1].data).toEqual({
+      generator_id: 'g1',
+      started_at: '10:00'
+    })
+  })
+
+  it('reports a refused run once, not again for its queued stop', async () => {
+    const transport = fakeTransport({
+      applyWrite: async ({ op }) => ({
+        ok: false,
+        error:
+          op === 'insert' ? 'NOT_AUTHORIZED_FOR_GENERATOR' : 'SESSION_NOT_FOUND'
+      })
+    })
+    const connector = createPowerSyncConnector({ transport, outbox })
+    const { db, pending } = sqliteQueueDatabase(
+      [[start('s1')], [patch('s1', { stopped_at: '11:00' })]],
+      { generators: [{ id: 'g1', title: 'Honda' }] }
+    )
+
+    await connector.uploadData(db)
+    await connector.uploadData(db)
+
+    expect(pending()).toBe(0)
+    expect(outbox.getRejections()).toMatchObject([
+      { op: 'insert', id: 's1', reason: 'NOT_AUTHORIZED_FOR_GENERATOR' }
+    ])
+  })
+})
+
+describe('createPowerSyncConnector — rejected item names', () => {
+  async function rejectedItem(
+    op: FakeCrudOp,
+    tables?: Parameters<typeof sqliteQueueDatabase>[1]
+  ) {
+    const transport = fakeTransport({
+      applyWrite: async () => ({ ok: false, error: 'SOME_CODE' })
+    })
+    const connector = createPowerSyncConnector({ transport, outbox })
+    await connector.uploadData(sqliteQueueDatabase([[op]], tables).db)
+    return outbox.getRejections()[0].item
+  }
+
+  it('uses the name in the change itself', async () => {
+    expect(
+      await rejectedItem({
+        op: UpdateType.PUT,
+        table: 'generators',
+        id: 'g1',
+        opData: { title: 'Honda' }
+      })
+    ).toBe('Honda')
+  })
+
+  it('uses the old name for a rejected rename', async () => {
+    expect(
+      await rejectedItem({
+        op: UpdateType.PATCH,
+        table: 'organizations',
+        id: 'o1',
+        opData: { name: 'New' },
+        previousValues: { name: 'Old' }
+      })
+    ).toBe('Old')
+  })
+
+  it('names a run after its generator, also when the run was deleted', async () => {
+    expect(
+      await rejectedItem(
+        {
+          op: UpdateType.DELETE,
+          table: 'generator_sessions',
+          id: 's1',
+          previousValues: { generator_id: 'g1' }
+        },
+        { generators: [{ id: 'g1', title: 'Honda' }] }
+      )
+    ).toBe('Honda')
+  })
+
+  it.each([
+    [
+      'maintenance_records',
+      'template_id',
+      'maintenance_templates',
+      'task_name'
+    ],
+    ['generator_user_assignments', 'user_id', 'user', 'name'],
+    ['organization_members', 'user_id', 'user', 'name']
+  ])('names %s after the row in %s', async (table, column, source, name) => {
+    expect(
+      await rejectedItem(
+        { op: UpdateType.PUT, table, id: 'x', opData: { [column]: 'y' } },
+        { [source]: [{ id: 'y', [name]: 'Label' }] }
+      )
+    ).toBe('Label')
   })
 })

@@ -20,9 +20,9 @@ export const rawTaskSchema = z.object({
     .describe(
       'Runtime hours between maintenance. Required for "hours" and "whichever_first", must be null for "calendar"'
     ),
+  // Not `.int()`: one fractional day would throw away the whole AI answer.
   triggerCalendarDays: z
     .number()
-    .int()
     .nullable()
     .describe(
       'Calendar days between maintenance. Required for "calendar" and "whichever_first", must be null for "hours"'
@@ -32,21 +32,26 @@ export const rawTaskSchema = z.object({
     .describe('True for tasks performed only once (e.g. break-in oil change)')
 })
 
-export const taskSchema = rawTaskSchema.superRefine((task, ctx) => {
-  if (usesHours(task.triggerType) && task.triggerHoursInterval == null)
-    ctx.addIssue({
-      code: 'custom',
-      path: ['triggerHoursInterval'],
-      message: 'Required for this trigger type'
-    })
+const taskSchema = rawTaskSchema
+  .extend({
+    triggerHoursInterval: z.number().positive().nullable(),
+    triggerCalendarDays: z.number().int().positive().nullable()
+  })
+  .superRefine((task, ctx) => {
+    if (usesHours(task.triggerType) && task.triggerHoursInterval == null)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['triggerHoursInterval'],
+        message: 'Required for this trigger type'
+      })
 
-  if (usesCalendar(task.triggerType) && task.triggerCalendarDays == null)
-    ctx.addIssue({
-      code: 'custom',
-      path: ['triggerCalendarDays'],
-      message: 'Required for this trigger type'
-    })
-})
+    if (usesCalendar(task.triggerType) && task.triggerCalendarDays == null)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['triggerCalendarDays'],
+        message: 'Required for this trigger type'
+      })
+  })
 
 export const maintenanceSuggestionSchema = z.object({
   maxConsecutiveRunHours: z
@@ -68,8 +73,29 @@ export const maintenanceSuggestionSchema = z.object({
     .boolean()
     .describe(
       'True if no specific manufacturer data was found and the plan uses generic industry defaults'
+    ),
+  unavailable: z
+    .boolean()
+    .optional()
+    .describe(
+      'True if the AI could not answer, so the plan says nothing about the model'
     )
 })
 
 export type SuggestionTask = z.infer<typeof taskSchema>
 export type MaintenanceSuggestion = z.infer<typeof maintenanceSuggestionSchema>
+
+const MAX_SOURCES = 5
+
+/**
+ * Sources are text written by the model, so keep only links whose host is what
+ * it looks like: https, and no `https://honda.com@evil.example` credentials.
+ */
+export function sanitizeSources(sources: string[]): string[] {
+  const links = sources
+    .filter(source => URL.canParse(source))
+    .map(source => new URL(source))
+    .filter(url => url.protocol === 'https:' && !url.username && !url.password)
+    .map(url => url.href)
+  return [...new Set(links)].slice(0, MAX_SOURCES)
+}

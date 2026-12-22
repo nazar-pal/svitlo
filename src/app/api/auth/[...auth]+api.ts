@@ -1,4 +1,4 @@
-import { auth } from '@/data/server/auth'
-
-const handler = auth.handler
-export { handler as GET, handler as POST }
+export {
+  handleAuthRequest as GET,
+  handleAuthRequest as POST
+} from '@/data/server/auth'

@@ -37,6 +37,7 @@ export function reduce(state: InternalState, action: Action): InternalState {
     case 'REVALIDATED_EXPIRED':
       return {
         ...state,
+        identity: action.identity ?? state.identity,
         status: 'expired',
         hasRevalidatedOnce: true
       }
@@ -66,7 +67,16 @@ export function derivePhase(state: InternalState): AuthPhase {
   if (!state.identity && state.sessionPending && !state.hasRevalidatedOnce)
     return 'loading'
   if (state.identity === null) return 'anonymous'
-  if (state.session && !state.session.user?.name?.trim())
-    return 'incomplete-profile'
+  const session = ownSession(state)
+  if (session && !session.user.name.trim()) return 'incomplete-profile'
   return 'authenticated'
+}
+
+// Re-authentication can briefly leave another account's session in Better
+// Auth. The local data still belongs to `identity`, so the app ignores it.
+export function ownSession({
+  identity,
+  session
+}: Pick<InternalState, 'identity' | 'session'>) {
+  return session && session.user.id === identity?.userId ? session : null
 }

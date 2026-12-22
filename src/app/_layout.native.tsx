@@ -28,6 +28,8 @@ import { useUniwind } from 'uniwind'
 
 SplashScreen.preventAutoHideAsync()
 
+export { RootErrorScreen as ErrorBoundary } from '@/lib/app-startup/root-error-screen'
+
 export default function RootLayout() {
   const { theme } = useUniwind()
 

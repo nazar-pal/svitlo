@@ -90,6 +90,7 @@
         "lint-staged": "^17.7.1",
         "prettier": "^3.10.3",
         "prettier-plugin-tailwindcss": "^0.8.1",
+        "sf-symbols-typescript": "^2.2.0",
         "test-renderer": "^1.3.0",
         "typescript": "~6.0.3",
       },

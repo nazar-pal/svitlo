@@ -10,15 +10,19 @@
 // AI tests shim `handler: () => ({})`, which discards the handler entirely.)
 jest.mock('../../orpc', () => {
   const procedure = {
+    errors: () => procedure,
     input: () => procedure,
     output: () => procedure,
     handler: (fn: unknown) => fn
   }
-  return { protectedProcedure: procedure, publicProcedure: procedure }
+  return { protectedProcedure: procedure }
 })
 
 jest.mock('@/data/server/ai/maintenance-agent', () => ({
   maintenanceAgent: { generate: jest.fn() }
+}))
+jest.mock('@/data/server/rate-limit', () => ({
+  consumeRateLimit: async () => true
 }))
 
 import { maintenanceAgent } from '@/data/server/ai/maintenance-agent'
@@ -27,7 +31,7 @@ import type { MaintenanceSuggestion } from '@/data/shared/maintenance-suggestion
 
 // @mastra's generate type is too complex to assign mock results against, so the
 // mock is created inside the factory above and retrieved here as a plain jest.Mock.
-const mockGenerate = maintenanceAgent.generate as unknown as jest.Mock
+const mockGenerate = maintenanceAgent?.generate as unknown as jest.Mock
 
 interface SuggestInput {
   generatorModel: string
@@ -36,10 +40,13 @@ interface SuggestInput {
 }
 
 // The shimmed builder returns the raw handler; cast to its call signature.
-const suggestMaintenancePlan =
-  aiRouter.suggestMaintenancePlan as unknown as (args: {
-    input: SuggestInput
-  }) => Promise<MaintenanceSuggestion>
+const handler = aiRouter.suggestMaintenancePlan as unknown as (args: {
+  input: SuggestInput
+  context: unknown
+}) => Promise<MaintenanceSuggestion>
+
+const suggestMaintenancePlan = ({ input }: { input: SuggestInput }) =>
+  handler({ input, context: { db: {}, session: { user: { id: 'user-1' } } } })
 
 function rawTask(
   triggerType: 'hours' | 'calendar' | 'whichever_first',
@@ -139,6 +146,7 @@ describe('suggestMaintenancePlan handler — fallback on throw', () => {
     })
 
     expect(result.isGeneric).toBe(true)
+    expect(result.unavailable).toBe(true)
     expect(result.tasks).toHaveLength(4)
     expect(consoleErrorSpy).toHaveBeenCalled()
   })
@@ -151,8 +159,24 @@ describe('suggestMaintenancePlan handler — fallback on throw', () => {
     })
 
     expect(result.isGeneric).toBe(true)
+    expect(result.unavailable).toBe(true)
     expect(result.tasks).toHaveLength(4)
     expect(consoleErrorSpy).toHaveBeenCalled()
+  })
+})
+
+describe('suggestMaintenancePlan handler — fallback language', () => {
+  it('offers the generic plan in the language of the app', async () => {
+    mockGenerate.mockRejectedValue(new Error('network down'))
+
+    const result = await suggestMaintenancePlan({
+      input: { generatorModel: 'Honda EU2200i', locale: 'uk' }
+    })
+
+    for (const task of result.tasks) {
+      expect(task.taskName).toMatch(/^[а-яіїєґ ]+$/i)
+      expect(task.description).toMatch(/^[а-яіїєґ, ]+$/i)
+    }
   })
 })
 
@@ -161,7 +185,7 @@ describe('suggestMaintenancePlan handler — valid AI output', () => {
     mockGenerate.mockResolvedValue({
       object: rawSuggestion({
         isGeneric: false,
-        sources: ['https://honda.com'],
+        sources: ['https://honda.com/'],
         modelInfo: 'Honda EU2200i manual'
       })
     })
@@ -171,7 +195,8 @@ describe('suggestMaintenancePlan handler — valid AI output', () => {
     })
 
     expect(result.isGeneric).toBe(false)
-    expect(result.sources).toEqual(['https://honda.com'])
+    expect(result.sources).toEqual(['https://honda.com/'])
+    expect(result.unavailable).toBeUndefined()
     expect(result.modelInfo).toBe('Honda EU2200i manual')
     expect(consoleErrorSpy).not.toHaveBeenCalled()
   })
@@ -194,5 +219,34 @@ describe('suggestMaintenancePlan handler — repair + reparse seam', () => {
     expect(result.tasks[0].triggerType).toBe('calendar')
     expect(result.tasks[0].triggerCalendarDays).toBe(90)
     expect(result.tasks[0].triggerHoursInterval).toBeNull()
+  })
+
+  it('keeps the plan when one interval is fractional', async () => {
+    mockGenerate.mockResolvedValue({
+      object: rawSuggestion({ tasks: [rawTask('calendar', null, 182.5)] })
+    })
+
+    const result = await suggestMaintenancePlan({
+      input: { generatorModel: 'Honda EU2200i', locale: 'en' }
+    })
+
+    expect(result.unavailable).toBeUndefined()
+    expect(result.tasks[0].triggerCalendarDays).toBe(183)
+  })
+
+  it('drops run and rest hours that could not be saved', async () => {
+    mockGenerate.mockResolvedValue({
+      object: rawSuggestion({
+        maxConsecutiveRunHours: 0,
+        requiredRestHours: -1
+      })
+    })
+
+    const result = await suggestMaintenancePlan({
+      input: { generatorModel: 'Honda EU2200i', locale: 'en' }
+    })
+
+    expect(result.maxConsecutiveRunHours).toBeNull()
+    expect(result.requiredRestHours).toBeNull()
   })
 })

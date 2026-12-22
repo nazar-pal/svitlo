@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 
 import type { db as serverDb } from '@/data/server'
 import {
@@ -9,7 +9,8 @@ import {
   maintenanceRecords,
   maintenanceTemplates,
   organizationMembers,
-  organizations
+  organizations,
+  user
 } from '@/data/server/db-schema'
 import type {
   GeneratorAuthzFact,
@@ -22,6 +23,7 @@ import type {
   GeneratorUserInput,
   InvitationRef,
   OrganizationRef,
+  OrgEmailInput,
   OrgMemberInput,
   MemberRef,
   TemplateRef
@@ -153,6 +155,37 @@ const orgMembershipHasForUserAndOrg: Resolver<OrgMemberInput, boolean> = async (
   return row !== undefined
 }
 
+const orgMembershipHasForEmailAndOrg: Resolver<OrgEmailInput, boolean> = async (
+  db,
+  { organizationId, inviteeEmail }
+) => {
+  const [row] = await db
+    .select({ id: user.id })
+    .from(user)
+    .leftJoin(
+      organizationMembers,
+      and(
+        eq(organizationMembers.userId, user.id),
+        eq(organizationMembers.organizationId, organizationId)
+      )
+    )
+    .leftJoin(
+      organizations,
+      and(
+        eq(organizations.adminUserId, user.id),
+        eq(organizations.id, organizationId)
+      )
+    )
+    .where(
+      and(
+        eq(sql`LOWER(${user.email})`, inviteeEmail.trim().toLowerCase()),
+        or(isNotNull(organizationMembers.id), isNotNull(organizations.id))
+      )
+    )
+    .limit(1)
+  return row !== undefined
+}
+
 const orgMembershipByUserAndOrg: Resolver<
   OrgMemberInput,
   MemberRef | null
@@ -211,15 +244,14 @@ const invitationByOrgAndEmail: Resolver<
   FactInput<'invitation.byOrgAndEmail'>,
   InvitationRef | null
 > = async (db, { organizationId, inviteeEmail }) => {
-  // Mirror the client resolver's normalization so the two sides resolve the
-  // same decision's `invitation.byOrgAndEmail` fact identically. Stored
-  // invitee emails are already lowercased at insert time, but normalizing
-  // the caller-supplied value here is defence-in-depth against any future
-  // insert path that forgets to do so.
+  // Rows written before emails were normalized on insert may be mixed-case.
   const row = await db.query.invitations.findFirst({
     where: and(
       eq(invitations.organizationId, organizationId),
-      eq(invitations.inviteeEmail, inviteeEmail.trim().toLowerCase())
+      eq(
+        sql`LOWER(${invitations.inviteeEmail})`,
+        inviteeEmail.trim().toLowerCase()
+      )
     ),
     columns: { organizationId: true, inviteeEmail: true }
   })
@@ -276,6 +308,7 @@ const serverFactRegistry = {
   'authz.org': authzOrg,
   'organization.byId': organizationById,
   'orgMembership.hasForUserAndOrg': orgMembershipHasForUserAndOrg,
+  'orgMembership.hasForEmailAndOrg': orgMembershipHasForEmailAndOrg,
   'orgMembership.byUserAndOrg': orgMembershipByUserAndOrg,
   'orgMembership.byId': orgMembershipById,
   'assignment.hasForUserAndGenerator': assignmentHasForUserAndGenerator,

@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router'
 import { Tabs } from 'heroui-native'
 import { Text, View } from 'react-native'
 
@@ -9,16 +8,16 @@ import { createMaintenanceTemplate } from '@/data/client/mutations'
 import { insertMaintenanceTemplateSchema } from '@/data/shared/validation'
 import { selection } from '@/lib/haptics'
 import { useAuthedParams } from '@/lib/hooks/use-authed-params'
-import { useForm, validateWithZod } from '@/lib/hooks/forms'
+import { useSheetForm, validateWithZod } from '@/lib/hooks/forms'
 import {
   TRIGGER_TYPES,
   type TriggerType,
   isTriggerType,
-  parseOptionalNumber,
   usesCalendar,
   usesHours
 } from '@/lib/maintenance/trigger-type'
 import { useTriggerLabels } from '@/lib/maintenance/use-trigger-labels'
+import { parseDecimal } from '@/lib/utils/parse-decimal'
 
 export default function CreateMaintenanceTemplateScreen() {
   const ctx = useAuthedParams(['id'])
@@ -33,10 +32,9 @@ interface CreateFormProps {
 
 function CreateForm({ userId, generatorId }: CreateFormProps) {
   const { t } = useTranslation()
-  const router = useRouter()
   const triggerLabels = useTriggerLabels()
 
-  const { form, submit, formError, isSubmitting, bind } = useForm({
+  const { form, submit, formError, isSubmitting, bind } = useSheetForm({
     initial: {
       taskName: '',
       description: '',
@@ -51,16 +49,13 @@ function CreateForm({ userId, generatorId }: CreateFormProps) {
         description: values.description || undefined,
         triggerType: values.triggerType,
         triggerHoursInterval: usesHours(values.triggerType)
-          ? parseOptionalNumber(values.triggerHoursInterval, parseFloat)
+          ? (parseDecimal(values.triggerHoursInterval) ?? NaN)
           : undefined,
         triggerCalendarDays: usesCalendar(values.triggerType)
-          ? parseOptionalNumber(values.triggerCalendarDays, s =>
-              parseInt(s, 10)
-            )
+          ? (parseDecimal(values.triggerCalendarDays) ?? NaN)
           : undefined
       }),
-    mutate: input => createMaintenanceTemplate(userId, input),
-    onSuccess: () => router.back()
+    mutate: input => createMaintenanceTemplate(userId, input)
   })
 
   const triggerType = form.values.triggerType

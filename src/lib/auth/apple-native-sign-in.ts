@@ -1,39 +1,76 @@
 import * as AppleAuthentication from 'expo-apple-authentication'
 
+import { t } from '@/lib/i18n'
+
 import { authClient } from './auth-client'
+import { callAuth } from './call-auth'
 
-export async function appleNativeSignIn() {
-  const credential = await AppleAuthentication.signInAsync({
-    requestedScopes: [
-      AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-      AppleAuthentication.AppleAuthenticationScope.EMAIL
-    ]
-  })
+type AppleSignInResult =
+  | { status: 'signed-in'; userId: string }
+  | { status: 'canceled' }
+  | { status: 'failed'; message: string }
 
-  if (!credential.identityToken) {
-    throw new Error('Apple Sign In failed: no identity token received.')
-  }
-
-  const { data, error } = await authClient.signIn.social({
-    provider: 'apple',
-    idToken: {
-      token: credential.identityToken
+type AppleCredentialResult =
+  | {
+      status: 'authorized'
+      credential: AppleAuthentication.AppleAuthenticationCredential
     }
-  })
+  | { status: 'canceled' }
+  | { status: 'failed' }
 
-  if (error) {
-    throw new Error(error.message ?? 'Unable to sign in with Apple.')
+export async function requestAppleCredential(
+  requestedScopes: AppleAuthentication.AppleAuthenticationScope[] = []
+): Promise<AppleCredentialResult> {
+  try {
+    const credential = await AppleAuthentication.signInAsync({
+      requestedScopes
+    })
+    return { status: 'authorized', credential }
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'ERR_REQUEST_CANCELED'
+    )
+      return { status: 'canceled' }
+    console.error('[auth] Apple authorization failed', error)
+    return { status: 'failed' }
   }
+}
 
-  if (credential.fullName) {
-    const name = [credential.fullName.givenName, credential.fullName.familyName]
-      .filter(Boolean)
-      .join(' ')
+export async function appleNativeSignIn(): Promise<AppleSignInResult> {
+  const result = await requestAppleCredential([
+    AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+    AppleAuthentication.AppleAuthenticationScope.EMAIL
+  ])
+  if (result.status === 'canceled') return result
 
-    if (name) {
-      await authClient.updateUser({ name }).catch(() => {})
-    }
-  }
+  const token =
+    result.status === 'authorized' ? result.credential.identityToken : null
+  if (result.status === 'failed' || !token)
+    return { status: 'failed', message: t('auth.appleSignInFailed') }
 
-  return data
+  const firstName = result.credential.fullName?.givenName ?? undefined
+  const lastName = result.credential.fullName?.familyName ?? undefined
+
+  // Apple supplies the name only the first time a user authorizes the app, so
+  // it travels with the sign-in request instead of in one that can get lost.
+  const signIn = await callAuth(() =>
+    authClient.signIn.social({
+      provider: 'apple',
+      idToken: { token, user: { name: { firstName, lastName } } }
+    })
+  )
+  if (!signIn.ok) return { status: 'failed', message: signIn.message }
+  if (!('user' in signIn.data) || !signIn.data.user)
+    return { status: 'failed', message: t('auth.appleSignInFailed') }
+
+  const { user } = signIn.data
+  const name = [firstName, lastName].filter(Boolean).join(' ')
+  // The server ignores the name for a user who already exists. If saving it
+  // fails, the complete-name screen asks for it.
+  if (name && !user.name.trim())
+    await callAuth(() => authClient.updateUser({ name }))
+
+  return { status: 'signed-in', userId: user.id }
 }

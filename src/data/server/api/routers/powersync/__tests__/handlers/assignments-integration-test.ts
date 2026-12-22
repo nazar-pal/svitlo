@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { generatorUserAssignments } from '@/data/server/db-schema'
 
 import { handleGeneratorUserAssignments } from '../../handlers/assignments'
+import { handleOrganizationMembers } from '../../handlers/members'
 import { IDS, seedAssignment } from '../seed-server'
 import { setupServerHandlersFixture } from './fixture'
 
@@ -100,5 +101,18 @@ describe('handleGeneratorUserAssignments', () => {
       fixture.makeCtx({ op: 'update' })
     )
     expect(result.ok).toBe(false)
+  })
+
+  // A leaving client deletes its membership first, then its assignments.
+  it('delete: accepts the assignment deletes that follow leaving', async () => {
+    await seedAssignment(fixture.testDb.db)
+    const asMember = { userId: IDS.member, userEmail: 'member@test.com' }
+    await handleOrganizationMembers(
+      fixture.makeCtx({ ...asMember, op: 'delete', id: IDS.membership })
+    )
+    const result = await handleGeneratorUserAssignments(
+      fixture.makeCtx({ ...asMember, op: 'delete', id: IDS.assignment })
+    )
+    expect(result).toEqual({ ok: true })
   })
 })

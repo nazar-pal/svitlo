@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 
 import { invitations, organizationMembers, organizations } from '../db-schema'
 import { db } from '@/lib/powersync/database'
@@ -9,7 +9,10 @@ import { db } from '@/lib/powersync/database'
 // SQL per fact.
 
 export function getAllOrganizations() {
-  return db.select().from(organizations)
+  return db
+    .select()
+    .from(organizations)
+    .orderBy(asc(organizations.createdAt), asc(organizations.id))
 }
 
 export function getOrganization(id: string) {

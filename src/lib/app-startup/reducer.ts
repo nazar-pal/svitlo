@@ -6,16 +6,20 @@ export type StartupPhase =
   | 'first-sync'
   | 'ready'
 
+// A rejected open stays rejected until the app restarts; a slow one may still
+// finish.
+export type InitFailure = 'open-failed' | 'timed-out'
+
 export interface StartupState {
   phase: StartupPhase
   splashHidden: boolean
-  error: { message: string } | null
+  failure: InitFailure | null
 }
 
 type Action =
   | { type: 'INIT_REQUESTED' }
   | { type: 'INIT_SUCCEEDED' }
-  | { type: 'INIT_FAILED'; message: string }
+  | { type: 'INIT_FAILED'; failure: InitFailure }
   | { type: 'SYNC_COMPLETED' }
   | { type: 'IDENTITY_LOST' }
   | { type: 'RETRY' }
@@ -23,14 +27,14 @@ type Action =
 export const initialState: StartupState = {
   phase: 'cold-start',
   splashHidden: false,
-  error: null
+  failure: null
 }
 
 export function projectPhase(phase: StartupPhase): StartupState {
   switch (phase) {
     case 'cold-start':
     case 'initializing-db':
-      return { phase, splashHidden: false, error: null }
+      return { phase, splashHidden: false, failure: null }
     // Splash hides as soon as PowerSync is initialized so the user sees
     // InitialSyncScreen progress on first launch and the home transition on
     // subsequent launches.
@@ -38,7 +42,7 @@ export function projectPhase(phase: StartupPhase): StartupState {
     case 'unauthenticated':
     case 'db-failed':
     case 'ready':
-      return { phase, splashHidden: true, error: null }
+      return { phase, splashHidden: true, failure: null }
     default:
       throw new Error(`unhandled startup phase: ${phase satisfies never}`)
   }
@@ -61,10 +65,7 @@ export function reduce(state: StartupState, action: Action): StartupState {
 
     case 'INIT_FAILED':
       if (state.phase === 'initializing-db')
-        return {
-          ...projectPhase('db-failed'),
-          error: { message: action.message }
-        }
+        return { ...projectPhase('db-failed'), failure: action.failure }
       return state
 
     case 'SYNC_COMPLETED':

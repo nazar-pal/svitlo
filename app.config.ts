@@ -44,7 +44,28 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     icon: './assets/app.icon',
     supportsTablet: false,
     bundleIdentifier: getAppIdentifier(),
-    usesAppleSignIn: true
+    usesAppleSignIn: true,
+    // Keep in step with the privacy policy and the App Store privacy answers.
+    // `pod install` merges the required-reason API entries into the same file.
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [
+        'NSPrivacyCollectedDataTypeName',
+        'NSPrivacyCollectedDataTypeEmailAddress',
+        'NSPrivacyCollectedDataTypeUserID',
+        'NSPrivacyCollectedDataTypeOtherUserContent',
+        // IP address and user agent stored with each sign-in session
+        'NSPrivacyCollectedDataTypeOtherDataTypes'
+      ].map(type => ({
+        NSPrivacyCollectedDataType: type,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: [
+          'NSPrivacyCollectedDataTypePurposeAppFunctionality'
+        ]
+      }))
+    }
   },
   web: {
     bundler: 'metro',

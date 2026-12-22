@@ -1,11 +1,14 @@
 import { NeonDbError } from '@neondatabase/serverless'
+import { ORPCError } from '@orpc/server'
+import { DrizzleQueryError } from 'drizzle-orm'
 
 import { tableHandlers } from '../handlers'
 import { powersyncRouter } from '../index'
+import { InvalidWireValueError } from '../transform'
 
-// `applyWrite`'s only non-trivial behaviour is the catch block that classifies
-// a thrown error into a structured `{ ok: false, rejection }` vs a generic
-// `{ ok: false, error }`. That logic lives inside the oRPC handler. @orpc is
+// `applyWrite`'s only non-trivial behaviour is the catch block that decides
+// whether the client drops the write (a returned `ok: false`) or keeps it
+// queued (a throw). That logic lives inside the oRPC handler. @orpc is
 // ESM-only and can't be `require()`d in Jest's CJS runtime (see
 // `lib/powersync/__tests__/connector-test.ts`), so the oRPC builder is shimmed:
 // `protectedProcedure.input().handler(fn)` returns `fn`, exposing the real
@@ -18,12 +21,21 @@ jest.mock('@/env', () => ({
   }
 }))
 jest.mock('jose', () => ({ SignJWT: class {} }))
+jest.mock('@orpc/server', () => ({
+  ORPCError: class extends Error {
+    readonly code: string
+    constructor(code: string, options?: { message?: string }) {
+      super(options?.message ?? code)
+      this.code = code
+    }
+  }
+}))
 jest.mock('../../../orpc', () => {
   const procedure = {
     input: () => procedure,
     handler: (fn: unknown) => fn
   }
-  return { protectedProcedure: procedure, publicProcedure: procedure }
+  return { protectedProcedure: procedure }
 })
 
 // The categorization seam cares only about the *shape* of the thrown error,
@@ -58,13 +70,16 @@ const applyWriteHandler = powersyncRouter.applyWrite as unknown as (
   args: ApplyWriteArgs
 ) => Promise<ApplyWriteResult>
 
-function applyWrite(table: string): Promise<ApplyWriteResult> {
+function applyWrite(
+  table: string,
+  op: ApplyWriteArgs['input']['op'] = 'insert'
+): Promise<ApplyWriteResult> {
   return applyWriteHandler({
     context: {
       db: {},
       session: { user: { id: 'user-1', email: 'admin@test.com' } }
     },
-    input: { table, op: 'insert', id: 'row-1', data: {} }
+    input: { table, op, id: 'row-1', data: {} }
   })
 }
 
@@ -148,39 +163,120 @@ describe('powersyncRouter.applyWrite — rejection categorization', () => {
     })
   })
 
-  // ── everything else → generic error, NOT a rejection ───────────────────────
-
-  it('routes a non-constraint NeonDbError (08xxx) to the generic error branch', async () => {
-    tableHandlers.organizations = async () => {
-      throw neonError('connection failure', '08006')
+  it('reports a start that lost a race with the code the client translates', async () => {
+    tableHandlers.generator_sessions = async () => {
+      throw new DrizzleQueryError(
+        'insert into "generator_sessions"',
+        [],
+        neonError(
+          'duplicate key value violates unique constraint',
+          '23505',
+          'generator_sessions_one_active_per_generator'
+        )
+      )
     }
 
-    const result = await applyWrite('organizations')
-
-    expect(result).toEqual({ ok: false, error: 'connection failure' })
-    expect(result).not.toHaveProperty('rejection')
+    expect(await applyWrite('generator_sessions')).toEqual({
+      ok: false,
+      error: 'GENERATOR_ALREADY_ACTIVE'
+    })
   })
 
-  it('treats a NeonDbError without a code as a generic error', async () => {
+  // drizzle-orm wraps every driver error and puts the SQL and its parameters
+  // into its own message, so production never sees a bare NeonDbError outside
+  // `db.batch`.
+  it('unwraps the driver error from a DrizzleQueryError', async () => {
     tableHandlers.organizations = async () => {
-      throw neonError('no code present', undefined)
+      throw new DrizzleQueryError(
+        'insert into "organizations"',
+        ['PRIVATE'],
+        neonError(
+          'new row violates check constraint',
+          '23514',
+          'chk_organizations_name_not_empty'
+        )
+      )
     }
 
     const result = await applyWrite('organizations')
 
-    expect(result).toEqual({ ok: false, error: 'no code present' })
-    expect(result).not.toHaveProperty('rejection')
+    expect(result).toEqual({
+      ok: false,
+      rejection: {
+        code: '23514',
+        message: 'new row violates check constraint',
+        constraint: 'chk_organizations_name_not_empty',
+        table: 'organizations'
+      }
+    })
   })
 
-  it('treats a non-NeonDbError throw as a generic error', async () => {
+  // ── anything that may pass on retry → throw, so the write stays queued ─────
+
+  it.each([
+    ['connection failure', neonError('connection failure', '08006')],
+    ['fetch failure without a code', neonError('fetch failed', undefined)],
+    ['too many connections', neonError('too many clients', '53300')],
+    ['server shutdown', neonError('terminating connection', '57P01')],
+    ['unknown SQLSTATE', neonError('relation does not exist', '42P01')]
+  ])('throws a generic retryable error on %s', async (_name, cause) => {
+    for (const thrown of [
+      cause,
+      new DrizzleQueryError('insert into "organizations"', ['PRIVATE'], cause)
+    ]) {
+      tableHandlers.organizations = async () => {
+        throw thrown
+      }
+
+      const error = await applyWrite('organizations').then(
+        () => null,
+        (reason: unknown) => reason
+      )
+
+      expect(error).toBeInstanceOf(ORPCError)
+      expect(error).toMatchObject({
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Could not save the change, try again later'
+      })
+    }
+    // The connector drops the write when the message looks like an auth error,
+    // and the log must not hold user data.
+    expect(JSON.stringify(jest.mocked(console.error).mock.calls)).not.toContain(
+      'PRIVATE'
+    )
+  })
+
+  // ── bugs → permanent, or one bad row would block the queue forever ─────────
+
+  it('logs a non-database error and rejects the write for good', async () => {
     tableHandlers.organizations = async () => {
-      throw new Error('unexpected bug')
+      throw new TypeError('unexpected bug')
     }
 
     const result = await applyWrite('organizations')
 
-    expect(result).toEqual({ ok: false, error: 'unexpected bug' })
-    expect(result).not.toHaveProperty('rejection')
+    expect(result).toEqual({ ok: false, error: 'Unexpected server error' })
+    expect(console.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects an unparseable value for good', async () => {
+    tableHandlers.organizations = async () => {
+      throw new InvalidWireValueError('Invalid created_at')
+    }
+
+    const result = await applyWrite('organizations')
+
+    expect(result).toEqual({ ok: false, error: 'Invalid created_at' })
+  })
+
+  it('accepts an empty update without calling the handler', async () => {
+    const handler = jest.fn()
+    tableHandlers.maintenance_templates = handler
+
+    expect(await applyWrite('maintenance_templates', 'update')).toEqual({
+      ok: true
+    })
+    expect(handler).not.toHaveBeenCalled()
   })
 
   // ── non-throwing paths pass through unchanged ──────────────────────────────
