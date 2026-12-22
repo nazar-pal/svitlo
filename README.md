@@ -230,7 +230,7 @@ No polling. No server calls. Pure local computation from synced session data.
 | Framework  | [Expo](https://expo.dev) (SDK 58) + [Expo Router](https://docs.expo.dev/router/introduction/)                             |
 | Language   | TypeScript                                                                                                                |
 | UI         | [HeroUI Native](https://herouinative.com) + [Tailwind CSS v4](https://tailwindcss.com) via [Uniwind](https://uniwind.dev) |
-| Local DB   | [OP-SQLite](https://github.com/nicksrandall/op-sqlite)                                                                    |
+| Local DB   | [OP-SQLite](https://github.com/OP-Engineering/op-sqlite)                                                                  |
 | Sync       | [PowerSync](https://www.powersync.com) Cloud (Sync Streams, edition 3)                                                    |
 | Server DB  | [Neon](https://neon.tech) Serverless Postgres + [Drizzle ORM](https://orm.drizzle.team)                                   |
 | Auth       | [Better Auth](https://www.better-auth.com) (Apple Sign In)                                                                |
@@ -350,6 +350,7 @@ src/
 | `bun run test`             | Run all tests                                |
 | `bun run test:unit`        | Unit tests only                              |
 | `bun run test:integration` | Integration tests (in-memory databases) only |
+| `bun run e2e`              | End-to-end tests, see `.maestro/README.md`   |
 
 GitHub Actions runs these checks, Expo Doctor and the web and iOS exports on every pull request (`.github/workflows/ci.yml`).
 
