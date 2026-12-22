@@ -396,7 +396,7 @@ export function HeroCard({
         <NativeTapOverlay
           onPress={handlePress}
           disabled={!canOperate}
-          accessibilityLabel={
+          overlayLabel={
             status === 'running'
               ? t('generator.stopGenerator')
               : t('generator.startGenerator')

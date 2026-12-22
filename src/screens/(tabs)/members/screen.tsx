@@ -150,6 +150,7 @@ export default function MembersScreen() {
             canInvite ? (
               <HeaderSubmitButton
                 testID="members-invite-button"
+                label={t('screens.inviteMember')}
                 systemImage="person.badge.plus"
                 onPress={() =>
                   router.push(`/organization/${selectedOrgId}/invite`)

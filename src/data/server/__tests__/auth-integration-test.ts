@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 
+import { rateLimits } from '@/data/server/db-schema/rate-limits'
+
 import {
   account,
   invitations,
@@ -256,5 +258,16 @@ describe('abuse protection', () => {
     }
 
     expect(statuses).toEqual([401, 401, 401, 429])
+  })
+
+  it('stores one counter for all made-up paths of a caller', async () => {
+    const auth = loadAuth({ dev: false })
+    for (const path of ['/a1', '/a2', '/sign-in/a3'])
+      await post(auth, path, {}, { 'x-real-ip': '203.0.113.9' })
+
+    const rows = await db.select().from(rateLimits)
+    expect(rows).toEqual([
+      expect.objectContaining({ key: 'auth:203.0.113.9|other', count: 3 })
+    ])
   })
 })

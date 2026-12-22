@@ -130,6 +130,7 @@ export const en = {
 
     generatorDetails: 'Generator Details',
     back: 'Back',
+    next: 'Next',
     configureDesc: '{{model}} \u2014 configure specs and maintenance schedule.',
     autoFillAI: 'Auto-fill with AI',
     autoFillAIDesc:

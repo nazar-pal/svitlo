@@ -18,13 +18,17 @@ jest.mock('resend', () => ({
 }))
 
 import { POST } from '@/app/api/waitlist+api'
+import { rateLimits } from '@/data/server/db-schema/rate-limits'
 import { env } from '@/env'
 
 // Starting the in-memory Postgres is slow on a busy machine.
 jest.setTimeout(30_000)
 
+let database: Awaited<ReturnType<typeof createTestServerDatabase>>['db']
+
 beforeAll(async () => {
-  mockDatabase.current = (await createTestServerDatabase()).db
+  database = (await createTestServerDatabase()).db
+  mockDatabase.current = database
 })
 beforeEach(async () => {
   await resetServerDatabase()
@@ -71,6 +75,25 @@ describe('POST /api/waitlist', () => {
       )
 
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429])
+    expect((await join({ 'x-real-ip': '203.0.113.8' })).status).toBe(200)
+  })
+
+  it('counts all addresses of one IPv6 connection together', async () => {
+    const statuses: number[] = []
+    for (let i = 1; i <= 6; i++)
+      statuses.push((await join({ 'x-real-ip': `2001:db8:1:2::${i}` })).status)
+
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429])
+  })
+
+  it('does not let one caller use up the daily limit for everyone', async () => {
+    await database.insert(rateLimits).values({
+      key: 'waitlist:day:203.0.113.7',
+      count: 20,
+      windowStartedAt: new Date()
+    })
+
+    expect((await join({ 'x-real-ip': '203.0.113.7' })).status).toBe(429)
     expect((await join({ 'x-real-ip': '203.0.113.8' })).status).toBe(200)
   })
 

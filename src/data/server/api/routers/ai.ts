@@ -128,6 +128,18 @@ const suggestionInputSchema = z.object({
   locale: z.enum(['en', 'uk']).default('en')
 })
 
+// Not the user id: deleting the account and signing in again gives a new one,
+// which would start the count over.
+async function hashEmail(email: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(email.toLowerCase())
+  )
+  return Array.from(new Uint8Array(digest), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')
+}
+
 export const aiRouter = {
   suggestMaintenancePlan: protectedProcedure
     .errors({
@@ -141,7 +153,7 @@ export const aiRouter = {
       if (!maintenanceAgent) return unavailablePlan(input.locale)
 
       const isWithinUserLimit = await consumeRateLimit(context.db, {
-        key: `ai-plan:user:${context.session.user.id}`,
+        key: `ai-plan:user:${await hashEmail(context.session.user.email)}`,
         limit: DAILY_PLANS_PER_USER,
         windowMs: DAY_MS
       })

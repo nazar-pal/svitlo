@@ -1,8 +1,11 @@
-import { sql } from 'drizzle-orm'
+import { lt, sql } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 
 import type * as schema from './db-schema'
 import { rateLimits } from './db-schema/rate-limits'
+
+// Longer than every window in use.
+const KEEP_MS = 2 * 24 * 60 * 60 * 1000
 
 interface RateLimit {
   key: string
@@ -32,6 +35,12 @@ export async function consumeRateLimit<THKT extends PgQueryResultHKT>(
       }
     })
     .returning({ count: rateLimits.count })
+
+  // Clean up when a window opens, so that the table holds recent callers only.
+  if (row?.count === 1)
+    await db
+      .delete(rateLimits)
+      .where(lt(rateLimits.windowStartedAt, new Date(now.getTime() - KEEP_MS)))
 
   return row !== undefined && row.count <= limit
 }

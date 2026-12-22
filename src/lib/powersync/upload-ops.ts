@@ -46,13 +46,20 @@ const rowKey = (table: string, id: unknown) => `${table}:${id}`
  * The data to upload for `op`. A new run also carries the stop and time edits
  * still queued behind it, so a run that was started and stopped offline
  * arrives finished and does not clash with a run a colleague has open.
+ *
+ * An edit of the times carries the later edits too. The insert already stored
+ * them, and a lone start time could contradict the stored stop time. A stop
+ * goes up as it is, because the server treats it differently from an edit.
  */
 export async function withQueuedSessionEdits(
   database: CommonPowerSyncDatabase,
   op: CrudEntry
 ): Promise<Record<string, unknown> | undefined> {
   const table = getTableName(generatorSessions)
-  if (op.table !== table || op.op !== UpdateType.PUT) return op.opData
+  const isInsert = op.op === UpdateType.PUT
+  const isTimeEdit =
+    op.op === UpdateType.PATCH && op.opData?.stopped_by_user_id === undefined
+  if (op.table !== table || (!isInsert && !isTimeEdit)) return op.opData
 
   const edits = await database.getAll<{ data: string }>(
     `SELECT json_extract(data, '$.data') AS data

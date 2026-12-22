@@ -46,7 +46,10 @@ const handler = aiRouter.suggestMaintenancePlan as unknown as (args: {
 }) => Promise<MaintenanceSuggestion>
 
 const suggestMaintenancePlan = ({ input }: { input: SuggestInput }) =>
-  handler({ input, context: { db: {}, session: { user: { id: 'user-1' } } } })
+  handler({
+    input,
+    context: { db: {}, session: { user: { email: 'user-1@test.com' } } }
+  })
 
 function rawTask(
   triggerType: 'hours' | 'calendar' | 'whichever_first',

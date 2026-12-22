@@ -2,6 +2,7 @@ import { Resend } from 'resend'
 import { z } from 'zod'
 
 import { db } from '@/data/server'
+import { callerNetwork } from '@/data/server/caller-address'
 import { consumeRateLimit } from '@/data/server/rate-limit'
 import { env } from '@/env'
 
@@ -15,12 +16,14 @@ const DAY_MS = 24 * 60 * MINUTE_MS
 
 // The daily cap protects the Resend quota from a caller with many addresses.
 async function isAllowed(ip: string) {
-  const callerAllowed = await consumeRateLimit(db, {
-    key: `waitlist:ip:${ip}`,
-    limit: 5,
-    windowMs: MINUTE_MS
-  })
-  if (!callerAllowed) return false
+  const caller = callerNetwork(ip)
+  const callerLimits = [
+    { key: `waitlist:minute:${caller}`, limit: 5, windowMs: MINUTE_MS },
+    { key: `waitlist:day:${caller}`, limit: 20, windowMs: DAY_MS }
+  ]
+  for (const callerLimit of callerLimits)
+    if (!(await consumeRateLimit(db, callerLimit))) return false
+
   return consumeRateLimit(db, {
     key: 'waitlist:all',
     limit: 500,

@@ -6,7 +6,7 @@ import { env } from '@/env'
 import { APPLE_CLIENT_IDS } from './apple-client-ids'
 
 const APPLE_ISSUER = 'https://appleid.apple.com'
-const REQUEST_TIMEOUT_MS = 10_000
+const REQUEST_TIMEOUT_MS = 5000
 
 const tokenResponseSchema = z.object({ refresh_token: z.string() })
 

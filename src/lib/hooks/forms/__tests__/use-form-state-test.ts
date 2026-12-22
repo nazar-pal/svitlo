@@ -77,7 +77,7 @@ describe('useFormState', () => {
     expect(result.current.isDirty).toBe(false)
   })
 
-  it('re-seeds when the initial reference identity changes', async () => {
+  it('re-seeds untouched fields and keeps edited ones', async () => {
     const initialA = { name: 'Alice', age: 30 }
     const initialB = { name: 'Bob', age: 25 }
     const { result, rerender } = await renderHook(
@@ -86,12 +86,12 @@ describe('useFormState', () => {
     )
 
     await act(() => result.current.set('name', 'Edited'))
+    await rerender({ initial: initialB })
+    expect(result.current.values).toEqual({ name: 'Edited', age: 25 })
     expect(result.current.isDirty).toBe(true)
 
-    await rerender({ initial: initialB })
+    await act(() => result.current.reset())
     expect(result.current.values).toEqual(initialB)
-    expect(result.current.isDirty).toBe(false)
-    expect(result.current.fieldErrors).toEqual({})
   })
 
   it('does not re-seed when the same initial reference is passed', async () => {

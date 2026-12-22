@@ -34,6 +34,19 @@ function getAuthBaseUrl(): string | DynamicBaseURLConfig {
   )
 }
 
+// Better Auth counts per address and requested path before it knows whether the
+// path exists, so made-up paths have to share one row.
+const SEPARATELY_LIMITED_PATHS = [
+  '/sign-in/social',
+  '/sign-in/email',
+  '/sign-up/email'
+]
+
+function rateLimitKey(addressAndPath: string): string {
+  const [address, path] = addressAndPath.split('|')
+  return `auth:${address}|${SEPARATELY_LIMITED_PATHS.includes(path) ? path : 'other'}`
+}
+
 const authBaseUrl = getAuthBaseUrl()
 
 export const auth = betterAuth({
@@ -64,7 +77,7 @@ export const auth = betterAuth({
     customStorage: {
       async consume(key, { window, max }) {
         const allowed = await consumeRateLimit(db, {
-          key: `auth:${key}`,
+          key: rateLimitKey(key),
           limit: max,
           windowMs: window * 1000
         })

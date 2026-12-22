@@ -35,6 +35,18 @@ export async function requestAccountDeletion(): Promise<
     return 'deleted'
   } catch (error) {
     console.error('[account] deletion failed', error)
-    return 'failed'
+    return (await isSessionGone()) ? 'deleted' : 'failed'
+  }
+}
+
+/** The account may be deleted although the answer got lost on the way. */
+async function isSessionGone(): Promise<boolean> {
+  try {
+    const { data, error } = await authClient.getSession({
+      query: { disableCookieCache: true }
+    })
+    return data === null && error === null
+  } catch {
+    return false
   }
 }

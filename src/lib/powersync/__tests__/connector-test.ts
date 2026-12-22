@@ -754,6 +754,36 @@ describe('createPowerSyncConnector — runs finished offline', () => {
     expect(pending()).toBe(3)
   })
 
+  it('never sends an outdated half of the times after the insert', async () => {
+    const transport = fakeTransport()
+    const connector = createPowerSyncConnector({ transport, outbox })
+    const { db, pending } = sqliteQueueDatabase([
+      [patch('s1', { started_at: 'today 19:00' })],
+      [patch('s1', { started_at: 'mon 19:00', stopped_at: 'mon 20:30' })]
+    ])
+
+    await connector.uploadData(db)
+
+    expect(transport.calls.writes.map(write => write.data)).toEqual([
+      { started_at: 'mon 19:00', stopped_at: 'mon 20:30' }
+    ])
+    expect(pending()).toBe(1)
+  })
+
+  it('sends a stop without the edits made after it', async () => {
+    const transport = fakeTransport()
+    const connector = createPowerSyncConnector({ transport, outbox })
+    const stop = { stopped_at: '11:00', stopped_by_user_id: 'u1' }
+    const { db } = sqliteQueueDatabase([
+      [patch('s1', stop)],
+      [patch('s1', { started_at: '09:30' })]
+    ])
+
+    await connector.uploadData(db)
+
+    expect(transport.calls.writes.map(write => write.data)).toEqual([stop])
+  })
+
   it('uploads a run that is still going without a stop', async () => {
     const transport = fakeTransport()
     const connector = createPowerSyncConnector({ transport, outbox })

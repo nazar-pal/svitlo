@@ -72,12 +72,16 @@ afterAll(closeServerDatabase)
 
 function suggest(
   input: { generatorModel: string; description?: string; locale?: 'en' | 'uk' },
-  { userId = 'user-1', signal }: { userId?: string; signal?: AbortSignal } = {}
+  {
+    userId = 'user-1',
+    email = `${userId}@test.com`,
+    signal
+  }: { userId?: string; email?: string; signal?: AbortSignal } = {}
 ) {
   const context = {
     db,
     headers: new Headers(),
-    session: { user: { id: userId } }
+    session: { user: { id: userId, email } }
   } as unknown as InferRouterInitialContext<typeof aiRouter>
   return call(aiRouter.suggestMaintenancePlan, input, { context, signal })
 }
@@ -133,6 +137,16 @@ describe('suggestMaintenancePlan', () => {
 
     const other = await suggest({ generatorModel: 'X' }, { userId: 'user-2' })
     expect(other.unavailable).toBeUndefined()
+  })
+
+  it('keeps the count when someone deletes the account and signs up again', async () => {
+    const email = 'same@test.com'
+    for (let i = 0; i < 10; i++)
+      await suggest({ generatorModel: 'X' }, { email })
+
+    await expect(
+      suggest({ generatorModel: 'X' }, { userId: 'user-2', email })
+    ).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' })
   })
 
   it('stops calling the AI after 300 plans a day for everyone', async () => {

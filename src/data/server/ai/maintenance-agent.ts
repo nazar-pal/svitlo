@@ -34,8 +34,8 @@ export function createMaintenanceAgent(settings: GoogleProviderSettings) {
 Always search in English using the generator model name, regardless of the requested output language.
 
 Return a structured response with:
-1. Generator specifications: manufacturer-recommended maximum consecutive run hours, and recommended rest/cooldown hours.
-2. A list of maintenance tasks with appropriate intervals.
+1. Generator specifications: manufacturer-recommended maximum consecutive run hours, and recommended rest/cooldown hours. Use null for a value you did not find; never estimate it.
+2. A list of maintenance tasks with appropriate intervals. Leave out checks done before every use, because tasks can only repeat by hours or days.
 3. Whether you found real manufacturer data (isGeneric = false) or not (isGeneric = true).
 
 Use the manufacturer's recommended values when available. Each maintenance task should specify whether it triggers by runtime hours, calendar days, or whichever comes first. Mark tasks that should only be performed once (e.g., initial break-in oil change) as one-time tasks.

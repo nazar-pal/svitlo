@@ -57,17 +57,23 @@ export const maintenanceSuggestionSchema = z.object({
   maxConsecutiveRunHours: z
     .number()
     .nullable()
-    .describe('Manufacturer-recommended max consecutive runtime hours'),
+    .describe(
+      'Manufacturer-recommended max consecutive runtime hours, null if not found'
+    ),
   requiredRestHours: z
     .number()
     .nullable()
-    .describe('Recommended cooldown/rest hours after max runtime'),
+    .describe(
+      'Recommended cooldown/rest hours after max runtime, null if not found'
+    ),
   tasks: z.array(taskSchema),
-  sources: z.array(z.string()).describe('URLs of sources used for research'),
+  sources: z
+    .array(z.string())
+    .describe('URLs of the pages the plan is based on'),
   modelInfo: z
     .string()
     .describe(
-      'Human-readable summary of the generator model and data sources used'
+      'One or two short sentences: the generator model and where the data comes from'
     ),
   isGeneric: z
     .boolean()

@@ -13,21 +13,28 @@ export interface FormState<T extends Record<string, unknown>> {
   clearFieldError: (name: keyof T & string) => void
 }
 
+function isSameValue(a: unknown, b: unknown): boolean {
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime()
+  return Object.is(a, b)
+}
+
 function shallowEqual<T extends Record<string, unknown>>(a: T, b: T): boolean {
   if (a === b) return true
   const aKeys = Object.keys(a)
   const bKeys = Object.keys(b)
   if (aKeys.length !== bKeys.length) return false
-  for (const key of aKeys) {
-    const av = a[key]
-    const bv = b[key]
-    if (av instanceof Date && bv instanceof Date) {
-      if (av.getTime() !== bv.getTime()) return false
-      continue
-    }
-    if (!Object.is(av, bv)) return false
-  }
-  return true
+  return aKeys.every(key => isSameValue(a[key], b[key]))
+}
+
+function withEditsKept<T extends Record<string, unknown>>(
+  values: T,
+  pristine: T,
+  next: T
+): T {
+  const edits = Object.entries(values).filter(
+    ([key, value]) => !isSameValue(value, pristine[key])
+  )
+  return { ...next, ...Object.fromEntries(edits) }
 }
 
 export function useFormState<T extends Record<string, unknown>>(
@@ -39,7 +46,8 @@ export function useFormState<T extends Record<string, unknown>>(
   const [lastInitial, setLastInitial] = useState<T>(initial)
 
   // Re-seed when the caller passes a structurally different `initial` (entity
-  // loaded async). Compared against the previously seen initial — not against
+  // loaded async, or changed by a sync while the form is open). Fields the user
+  // has edited keep their value. Compared against the previously seen initial — not against
   // pristine — so a manual reset(next) is not clobbered when the parent re-
   // renders with the same initial. Compared structurally so callers may pass
   // fresh literals each render without triggering an infinite re-seed loop.
@@ -48,7 +56,7 @@ export function useFormState<T extends Record<string, unknown>>(
   if (!shallowEqual(initial, lastInitial)) {
     setLastInitial(initial)
     setPristine(initial)
-    setValues(initial)
+    setValues(withEditsKept(values, pristine, initial))
     setFieldErrorsState({})
   }
 

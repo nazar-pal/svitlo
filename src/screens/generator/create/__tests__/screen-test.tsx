@@ -14,6 +14,11 @@ import { createGeneratorWithMaintenance } from '@/data/client/mutations'
 import CreateGeneratorScreen from '../screen'
 
 const mockBack = jest.fn()
+interface MockHeaderOptions {
+  headerLeft?: () => ReactNode
+  headerRight?: () => ReactNode
+}
+const mockHeaderOptions: MockHeaderOptions = {}
 const mockPort = {
   checkConnectivity: async () => true,
   hasConsent: () => true,
@@ -46,15 +51,13 @@ jest.mock('@/lib/haptics', () => ({
   selection: () => {}
 }))
 jest.mock('expo-router', () => {
-  function Screen({
-    options
-  }: {
-    options: { headerLeft?: () => ReactNode; headerRight?: () => ReactNode }
-  }) {
+  // Like the real one, keeps earlier options that the new ones do not mention.
+  function Screen({ options }: { options: MockHeaderOptions }) {
+    const store: MockHeaderOptions = Object.assign(mockHeaderOptions, options)
     return (
       <>
-        {options.headerLeft?.()}
-        {options.headerRight?.()}
+        {store.headerLeft?.()}
+        {store.headerRight?.()}
       </>
     )
   }
@@ -92,7 +95,10 @@ jest.mock('@expo/ui/swift-ui', () => {
     )
   }
 })
-jest.mock('@expo/ui/swift-ui/modifiers', () => ({ labelStyle: () => ({}) }))
+jest.mock('@expo/ui/swift-ui/modifiers', () => ({
+  font: () => ({}),
+  labelStyle: () => ({})
+}))
 jest.mock('@/components/ai-loader', () => {
   const { Text } = jest.requireActual('react-native')
   return { AiLoader: ({ label }: { label: string }) => <Text>{label}</Text> }
@@ -309,6 +315,15 @@ it('offers to start over when the model changes after a plan was made', async ()
   await pressAlertButton('Start Over')
 
   expect(screen.getByText('Auto-fill with AI')).toBeTruthy()
+})
+
+it('shows the close button again after going back to the first step', async () => {
+  await openDetails()
+  expect(screen.queryByText('Close')).toBeNull()
+
+  await fireEvent.press(screen.getByText('Back'))
+  expect(screen.queryByText('Back')).toBeNull()
+  expect(screen.getByText('Close')).toBeTruthy()
 })
 
 it('going back while researching cancels the request', async () => {

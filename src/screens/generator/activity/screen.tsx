@@ -86,6 +86,7 @@ export default function ActivityScreen() {
           title: t('tabs.activity'),
           headerRight: () => (
             <HeaderSubmitButton
+              label={t('screens.logPastRun')}
               systemImage="plus"
               onPress={() =>
                 router.push(`/generator/${generatorId}/log-session`)

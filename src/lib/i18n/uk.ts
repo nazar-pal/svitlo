@@ -149,6 +149,7 @@ export const uk = {
 
     generatorDetails: 'Деталі генератора',
     back: 'Назад',
+    next: 'Далі',
     configureDesc:
       '{{model}} \u2014 налаштуйте характеристики та графік обслуговування.',
     autoFillAI: 'Заповнити за допомогою ШІ',

@@ -2,7 +2,9 @@ import { act, renderHook } from '@testing-library/react-native'
 import { Alert } from 'react-native'
 
 jest.mock('expo-apple-authentication', () => ({ signInAsync: jest.fn() }))
-jest.mock('../auth-client', () => ({ authClient: { listAccounts: jest.fn() } }))
+jest.mock('../auth-client', () => ({
+  authClient: { listAccounts: jest.fn(), getSession: jest.fn() }
+}))
 jest.mock('@/data/client/rpc-client', () => ({
   rpcClient: { user: { deleteAccount: jest.fn() } }
 }))
@@ -22,6 +24,7 @@ import { useDeleteAccount } from '../use-delete-account'
 
 const signInAsyncMock = AppleAuthentication.signInAsync as jest.Mock
 const listAccountsMock = authClient.listAccounts as unknown as jest.Mock
+const getSessionMock = authClient.getSession as unknown as jest.Mock
 const deleteAccountMock = rpcClient.user.deleteAccount as unknown as jest.Mock
 const confirmMock = jest.mocked(confirmDestructive)
 const isOnline = jest.fn<Promise<boolean>, []>()
@@ -52,6 +55,7 @@ beforeEach(() => {
   })
   signInAsyncMock.mockResolvedValue({ authorizationCode: 'apple-code' })
   deleteAccountMock.mockResolvedValue({ ok: true })
+  getSessionMock.mockResolvedValue({ data: { user: {} }, error: null })
 })
 
 async function deleteAccount() {
@@ -60,6 +64,38 @@ async function deleteAccount() {
 }
 
 describe('useDeleteAccount', () => {
+  it('finishes the deletion when only the answer was lost', async () => {
+    deleteAccountMock.mockRejectedValue(new Error('network connection lost'))
+    getSessionMock.mockResolvedValue({ data: null, error: null })
+
+    await deleteAccount()
+
+    expect(discardLocalAccount).toHaveBeenCalledTimes(1)
+    expect(alert).not.toHaveBeenCalled()
+  })
+
+  it('keeps local data when it cannot tell whether the account is gone', async () => {
+    deleteAccountMock.mockRejectedValue(new Error('network connection lost'))
+    getSessionMock.mockRejectedValue(new Error('offline'))
+
+    await deleteAccount()
+
+    expect(discardLocalAccount).not.toHaveBeenCalled()
+    expect(alert).toHaveBeenCalledTimes(1)
+  })
+
+  it('is busy only after the deletion is confirmed', async () => {
+    confirmMock.mockImplementation(() => {})
+    const { result } = await renderHook(() => useDeleteAccount())
+    await act(async () => result.current.deleteAccount())
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(result.current.isDeleting).toBe(false)
+
+    deleteAccountMock.mockReturnValue(new Promise(() => {}))
+    await act(async () => confirmMock.mock.calls[0][2]?.onConfirm?.())
+    expect(result.current.isDeleting).toBe(true)
+  })
+
   it('sends a fresh Apple code, then clears this device', async () => {
     await deleteAccount()
 

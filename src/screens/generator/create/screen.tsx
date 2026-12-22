@@ -12,6 +12,7 @@ import { FormError } from '@/components/form-error'
 import { FormField } from '@/components/form/form-field'
 import { FormKeyboardToolbar } from '@/components/form/form-keyboard-toolbar'
 import { HeaderSubmitButton } from '@/components/navigation/header-submit-button'
+import { ModalCloseButton } from '@/components/navigation/modal-close-button'
 import { SuggestionCard } from '@/components/suggestion-card'
 import type { EditableItem } from '@/components/suggestion-card'
 import { KeyboardAwareScrollView } from '@/components/uniwind'
@@ -193,8 +194,11 @@ export default function CreateGeneratorScreen() {
         <Stack.Screen
           options={{
             title: t('generator.newGenerator'),
+            // Options merge, so step 2's back button would stay otherwise.
+            headerLeft: () => <ModalCloseButton />,
             headerRight: () => (
               <HeaderSubmitButton
+                label={t('generator.next')}
                 systemImage="arrow.right"
                 onPress={handleNext}
               />

@@ -54,9 +54,11 @@ export function SyncRejections() {
 
   // Announce new rejections right away: this list sits in the drawer, which
   // is usually closed when the server answers.
-  const announcedCount = useRef(rejections.length)
+  // Not by their number: a second refusal for the same item replaces the first.
+  const latest = rejections.at(-1)?.timestamp ?? 0
+  const announced = useRef(latest)
   useEffect(() => {
-    if (rejections.length > announcedCount.current)
+    if (latest > announced.current)
       toast.show({
         variant: 'warning',
         label: summary,
@@ -66,8 +68,8 @@ export function SyncRejections() {
           setIsOpen(true)
         }
       })
-    announcedCount.current = rejections.length
-  }, [rejections.length, summary, t, toast])
+    announced.current = latest
+  }, [latest, summary, t, toast])
 
   if (rejections.length === 0) return null
 

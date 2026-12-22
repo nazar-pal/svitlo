@@ -4,6 +4,7 @@ import {
   resetServerDatabase
 } from '@/data/server/api/routers/powersync/__tests__/test-server-db'
 
+import { rateLimits } from '../db-schema/rate-limits'
 import { consumeRateLimit } from '../rate-limit'
 
 let db: Awaited<ReturnType<typeof createTestServerDatabase>>['db']
@@ -32,6 +33,16 @@ describe('consumeRateLimit', () => {
     expect(await consumeRateLimit(db, { ...rule, now: at(1000) })).toBe(true)
     expect(await consumeRateLimit(db, { ...rule, now: at(1001) })).toBe(true)
     expect(await consumeRateLimit(db, { ...rule, now: at(1002) })).toBe(false)
+  })
+
+  it('forgets callers that have not been seen for days', async () => {
+    const days = (count: number) => at(count * 24 * 60 * 60 * 1000)
+    await consumeRateLimit(db, { ...rule, key: 'old', now: days(0) })
+    await consumeRateLimit(db, { ...rule, key: 'recent', now: days(2) })
+    await consumeRateLimit(db, { ...rule, key: 'new', now: days(3) })
+
+    const rows = await db.select({ key: rateLimits.key }).from(rateLimits)
+    expect(rows.map(row => row.key).sort()).toEqual(['new', 'recent'])
   })
 
   it('counts each key separately', async () => {

@@ -5,6 +5,8 @@ import type { SFSymbol } from 'sf-symbols-typescript'
 import { useTranslation } from '@/lib/i18n'
 
 interface HeaderSubmitButtonProps {
+  /** Read by VoiceOver, for buttons that do something other than submit. */
+  label?: string
   systemImage?: SFSymbol
   onPress: () => void
   isDisabled?: boolean
@@ -12,6 +14,7 @@ interface HeaderSubmitButtonProps {
 }
 
 export function HeaderSubmitButton({
+  label,
   systemImage,
   onPress,
   isDisabled,
@@ -23,7 +26,7 @@ export function HeaderSubmitButton({
     <Host matchContents>
       <SwiftButton
         testID={testID}
-        label={t('common.submit')}
+        label={label ?? t('common.submit')}
         systemImage={systemImage || 'checkmark'}
         onPress={onPress}
         modifiers={[
