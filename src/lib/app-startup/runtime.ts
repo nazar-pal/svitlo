@@ -39,20 +39,28 @@ export function createDefaultPowerSyncRuntime(
     async init() {
       if (!listenerRegistered) {
         // TODO: Report these errors to Sentry when it's set up instead of console.error
+        // An error stays in the status until the next success, so log it once.
+        let lastDownloadError: Error | undefined
+        let lastUploadError: Error | undefined
         powersync.registerListener({
           statusChanged: status => {
-            if (status.downloadError)
+            if (
+              status.downloadError &&
+              status.downloadError !== lastDownloadError
+            )
               console.error('[powersync] Download error', {
                 error: status.downloadError,
                 lastSyncedAt: status.lastSyncedAt,
                 connected: status.connected
               })
-            if (status.uploadError)
+            if (status.uploadError && status.uploadError !== lastUploadError)
               console.error('[powersync] Upload error', {
                 error: status.uploadError,
                 lastSyncedAt: status.lastSyncedAt,
                 connected: status.connected
               })
+            lastDownloadError = status.downloadError
+            lastUploadError = status.uploadError
           }
         })
         listenerRegistered = true

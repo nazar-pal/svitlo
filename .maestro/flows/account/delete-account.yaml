@@ -23,7 +23,10 @@ tags:
     visible: 'Delete your account\?'
     timeout: 30000
 - takeScreenshot: delete-account-confirm
-- tapOn: 'Delete Account'
+# The drawer link behind the dialog has the same text
+- tapOn:
+    text: 'Delete Account'
+    above: 'Cancel'
 - extendedWaitUntil:
     visible:
       id: 'sign-in-email-link'

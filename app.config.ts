@@ -82,7 +82,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         imageWidth: 100
       }
     ],
-    'expo-secure-store',
+    // Nothing is locked behind Face ID, so do not declare the permission.
+    ['expo-secure-store', { faceIDPermission: false }],
     'expo-web-browser',
     'expo-apple-authentication',
     'expo-localization'
