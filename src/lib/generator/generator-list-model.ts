@@ -26,7 +26,6 @@ interface GeneratorListInput {
 
 interface GeneratorListModel {
   generators: readonly Generator[]
-  allSessions: readonly GeneratorSession[]
   sessionsByGenerator: ReadonlyMap<string, GeneratorSession[]>
   assignmentsByGenerator: ReadonlyMap<string, GeneratorUserAssignment[]>
   nextMaintenanceByGenerator: ReadonlyMap<
@@ -76,7 +75,6 @@ export function buildGeneratorListModel(
 
   return {
     generators: [...input.generators].sort(byCreation),
-    allSessions: input.allSessions,
     sessionsByGenerator,
     assignmentsByGenerator,
     nextMaintenanceByGenerator

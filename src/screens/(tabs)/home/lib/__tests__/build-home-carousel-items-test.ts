@@ -65,7 +65,6 @@ describe('buildHomeCarouselItems', () => {
       sessionsByGenerator: new Map(),
       assignmentsByGenerator: new Map(),
       nextMaintenanceByGenerator: new Map(),
-      myActiveSession: null,
       users: USERS,
       admin: true,
       userId: 'user-1',
@@ -89,7 +88,6 @@ describe('buildHomeCarouselItems', () => {
         ]
       ]),
       nextMaintenanceByGenerator: new Map(),
-      myActiveSession: null,
       users: USERS,
       admin: true,
       userId: 'user-1',
@@ -113,7 +111,6 @@ describe('buildHomeCarouselItems', () => {
         ]
       ]),
       nextMaintenanceByGenerator: new Map(),
-      myActiveSession: null,
       users: USERS,
       admin: false,
       userId: 'user-1',
@@ -131,7 +128,6 @@ describe('buildHomeCarouselItems', () => {
         [g.id, [makeAssignment({ userId: 'ghost' })]]
       ]),
       nextMaintenanceByGenerator: new Map(),
-      myActiveSession: null,
       users: USERS,
       admin: true,
       userId: 'user-1',
@@ -140,44 +136,38 @@ describe('buildHomeCarouselItems', () => {
     expect(result[0].assignedUserNames).toEqual(['common.unknown'])
   })
 
-  it('isMyActiveSession is true for the matching generator and false for others', () => {
-    const g1 = makeGenerator({ id: 'gen-1' })
-    const g2 = makeGenerator({ id: 'gen-2' })
-    const result = buildHomeCarouselItems({
-      generators: [g1, g2],
-      sessionsByGenerator: new Map(),
-      assignmentsByGenerator: new Map(),
-      nextMaintenanceByGenerator: new Map(),
-      myActiveSession: makeSession({
-        id: 'open',
-        generatorId: 'gen-2',
+  it('marks every card whose open run the user started', () => {
+    const open = (generatorId: string, startedByUserId: string) =>
+      makeSession({
+        id: `open-${generatorId}`,
+        generatorId,
+        startedByUserId,
         stoppedAt: null,
         stoppedByUserId: null
-      }),
-      users: USERS,
-      admin: false,
-      userId: 'user-1',
-      now: NOW
-    })
-    expect(result[0].isMyActiveSession).toBe(false)
-    expect(result[1].isMyActiveSession).toBe(true)
-  })
-
-  it('isMyActiveSession is false for every item when myActiveSession is null', () => {
-    const g1 = makeGenerator({ id: 'gen-1' })
-    const g2 = makeGenerator({ id: 'gen-2' })
+      })
     const result = buildHomeCarouselItems({
-      generators: [g1, g2],
-      sessionsByGenerator: new Map(),
+      generators: ['gen-1', 'gen-2', 'gen-3', 'gen-4'].map(id =>
+        makeGenerator({ id })
+      ),
+      sessionsByGenerator: new Map([
+        ['gen-1', [open('gen-1', 'user-1')]],
+        ['gen-2', [open('gen-2', 'user-2')]],
+        ['gen-3', [open('gen-3', 'user-1')]],
+        ['gen-4', [makeSession({ generatorId: 'gen-4' })]]
+      ]),
       assignmentsByGenerator: new Map(),
       nextMaintenanceByGenerator: new Map(),
-      myActiveSession: null,
       users: USERS,
       admin: false,
       userId: 'user-1',
       now: NOW
     })
-    expect(result.every(i => i.isMyActiveSession === false)).toBe(true)
+    expect(result.map(i => i.isMyActiveSession)).toEqual([
+      true,
+      false,
+      true,
+      false
+    ])
   })
 
   it('nextMaintenanceByGenerator hit returns the map value', () => {
@@ -194,7 +184,6 @@ describe('buildHomeCarouselItems', () => {
       sessionsByGenerator: new Map(),
       assignmentsByGenerator: new Map(),
       nextMaintenanceByGenerator: new Map([[g.id, info]]),
-      myActiveSession: null,
       users: USERS,
       admin: false,
       userId: 'user-1',
@@ -210,7 +199,6 @@ describe('buildHomeCarouselItems', () => {
       sessionsByGenerator: new Map(),
       assignmentsByGenerator: new Map(),
       nextMaintenanceByGenerator: new Map(),
-      myActiveSession: null,
       users: USERS,
       admin: false,
       userId: 'user-1',
@@ -226,7 +214,6 @@ describe('buildHomeCarouselItems', () => {
       sessionsByGenerator: new Map(),
       assignmentsByGenerator: new Map(),
       nextMaintenanceByGenerator: new Map(),
-      myActiveSession: null,
       users: USERS,
       admin: false,
       userId: 'user-1',
@@ -256,7 +243,6 @@ describe('buildHomeCarouselItems', () => {
         [g.id, [makeAssignment({ userId: assignee })]]
       ]),
       nextMaintenanceByGenerator: new Map(),
-      myActiveSession: null,
       users: USERS,
       userId: 'user-1',
       admin,

@@ -100,6 +100,17 @@ describe('create maintenance template', () => {
     expect(createMock).not.toHaveBeenCalled()
     expect(mockBack).not.toHaveBeenCalled()
   })
+
+  it('reports a blank interval as required', async () => {
+    await render(<CreateTemplateScreen />)
+    await fireEvent.changeText(screen.getByTestId('Task Name'), 'Oil change')
+    await fireEvent.press(screen.getByTestId('submit'))
+
+    expect(
+      screen.getByText('Required for the selected trigger type')
+    ).toBeOnTheScreen()
+    expect(createMock).not.toHaveBeenCalled()
+  })
 })
 
 describe('edit maintenance template', () => {

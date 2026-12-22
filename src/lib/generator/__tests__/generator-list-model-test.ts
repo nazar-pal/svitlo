@@ -109,19 +109,17 @@ describe('buildGeneratorListModel', () => {
     })
 
     expect(model.generators).toEqual([])
-    expect(model.allSessions).toEqual([])
     expect(model.sessionsByGenerator.size).toBe(0)
     expect(model.assignmentsByGenerator.size).toBe(0)
     expect(model.nextMaintenanceByGenerator.size).toBe(0)
   })
 
-  it('passes through generators and allSessions', () => {
+  it('passes through generators', () => {
     const generators = [gen('g1'), gen('g2')]
-    const allSessions = [session('s1', 'g1', '2026-01-15T10:00:00Z')]
 
     const model = buildGeneratorListModel({
       generators,
-      allSessions,
+      allSessions: [],
       allTemplates: [],
       allRecords: [],
       allAssignments: [],
@@ -129,7 +127,6 @@ describe('buildGeneratorListModel', () => {
     })
 
     expect(model.generators).toEqual(generators)
-    expect(model.allSessions).toBe(allSessions)
   })
 
   it('orders generators by creation, whatever order the rows arrive in', () => {

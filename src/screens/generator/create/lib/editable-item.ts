@@ -41,18 +41,23 @@ export function willBeSaved(item: EditableItem): boolean {
   return item.selected && text.trim() !== ''
 }
 
-/** Leaves out the field the trigger type hides, whatever it still contains. */
+/**
+ * Leaves out the field the trigger type hides, whatever it still contains. A
+ * blank stays missing, so that it is reported as required.
+ */
 export function toMaintenanceInput(item: EditableItem): MaintenanceInput {
   return {
     taskName: item.taskName,
     description: item.description || undefined,
     triggerType: item.triggerType,
-    triggerHoursInterval: usesHours(item.triggerType)
-      ? parseDecimal(item.hoursText)
-      : undefined,
-    triggerCalendarDays: usesCalendar(item.triggerType)
-      ? parseDecimal(item.daysText)
-      : undefined,
+    triggerHoursInterval:
+      usesHours(item.triggerType) && item.hoursText.trim()
+        ? parseDecimal(item.hoursText)
+        : undefined,
+    triggerCalendarDays:
+      usesCalendar(item.triggerType) && item.daysText.trim()
+        ? parseDecimal(item.daysText)
+        : undefined,
     isOneTime: item.isOneTime
   }
 }

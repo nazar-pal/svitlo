@@ -30,7 +30,6 @@ const mockSessions: GeneratorSession[] = [
 jest.mock('@/lib/generator/use-generator-list-data', () => ({
   useGeneratorListData: () => ({
     generators: mockGenerators,
-    allSessions: mockSessions,
     sessionsByGenerator: new Map([['gen-1', mockSessions]]),
     nextMaintenanceByGenerator: new Map(),
     assignmentsByGenerator: new Map(),

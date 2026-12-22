@@ -48,12 +48,15 @@ function CreateForm({ userId, generatorId }: CreateFormProps) {
         taskName: values.taskName,
         description: values.description || undefined,
         triggerType: values.triggerType,
-        triggerHoursInterval: usesHours(values.triggerType)
-          ? parseDecimal(values.triggerHoursInterval)
-          : undefined,
-        triggerCalendarDays: usesCalendar(values.triggerType)
-          ? parseDecimal(values.triggerCalendarDays)
-          : undefined
+        // A blank stays missing, so that it is reported as required.
+        triggerHoursInterval:
+          usesHours(values.triggerType) && values.triggerHoursInterval.trim()
+            ? parseDecimal(values.triggerHoursInterval)
+            : undefined,
+        triggerCalendarDays:
+          usesCalendar(values.triggerType) && values.triggerCalendarDays.trim()
+            ? parseDecimal(values.triggerCalendarDays)
+            : undefined
       }),
     mutate: input => createMaintenanceTemplate(userId, input)
   })

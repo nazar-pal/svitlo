@@ -5,8 +5,7 @@ import type { ActivityItem } from '../lib/use-activity-data'
 const mockPush = jest.fn()
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
-  useRouter: () => ({ push: mockPush }),
-  useScrollToTop: jest.fn()
+  useRouter: () => ({ push: mockPush })
 }))
 jest.mock('expo-blur', () => ({ BlurView: () => null }))
 jest.mock('expo-glass-effect', () => ({

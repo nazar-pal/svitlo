@@ -42,7 +42,9 @@ tags:
     visible:
       id: 'drawer-content'
     timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 5000
+# The upload has to finish first: a queued run is not rejected yet either.
+- extendedWaitUntil:
+    visible: 'All changes synced'
+    timeout: 30000
 - assertNotVisible:
     id: 'sync-rejections'

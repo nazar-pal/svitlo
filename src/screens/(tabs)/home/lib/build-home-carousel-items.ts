@@ -24,7 +24,6 @@ export interface BuildHomeCarouselItemsInput {
     string,
     NextMaintenanceCardInfo | null
   >
-  myActiveSession: GeneratorSession | null
   users: readonly { id: string; name: string }[]
   userId: string
   admin: boolean
@@ -39,7 +38,6 @@ export function buildHomeCarouselItems(
     sessionsByGenerator,
     assignmentsByGenerator,
     nextMaintenanceByGenerator,
-    myActiveSession,
     users,
     userId,
     admin,
@@ -49,16 +47,17 @@ export function buildHomeCarouselItems(
   return generators.map(g => {
     const sessions = sessionsByGenerator.get(g.id) ?? []
     const assignments = assignmentsByGenerator.get(g.id) ?? []
+    const statusInfo = computeGeneratorStatus(g, sessions, now)
     return {
       generator: g,
-      statusInfo: computeGeneratorStatus(g, sessions, now),
+      statusInfo,
       nextMaintenance: nextMaintenanceByGenerator.get(g.id) ?? null,
       canOperate: canAccessGenerator(
         userId,
         admin ? userId : null,
         assignments.some(a => a.userId === userId)
       ),
-      isMyActiveSession: myActiveSession?.generatorId === g.id,
+      isMyActiveSession: statusInfo.openSession?.startedByUserId === userId,
       lifetimeHours: computeLifetimeHours(sessions, now),
       assignedUserNames: admin
         ? assignments.map(a => getUserName(users, a.userId))

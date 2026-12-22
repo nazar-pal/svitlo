@@ -17,7 +17,6 @@ export function useHomeData() {
 
   const {
     generators,
-    allSessions,
     sessionsByGenerator,
     nextMaintenanceByGenerator,
     assignmentsByGenerator,
@@ -26,15 +25,11 @@ export function useHomeData() {
 
   const admin = isAdmin(selectedOrgId)
 
-  const myActiveSession =
-    allSessions.find(s => !s.stoppedAt && s.startedByUserId === userId) ?? null
-
   const items = buildHomeCarouselItems({
     generators,
     sessionsByGenerator,
     assignmentsByGenerator,
     nextMaintenanceByGenerator,
-    myActiveSession,
     users,
     userId,
     admin,

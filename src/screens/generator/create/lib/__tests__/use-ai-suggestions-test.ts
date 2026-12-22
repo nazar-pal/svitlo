@@ -353,6 +353,15 @@ describe('useAISuggestions', () => {
       ])
     })
 
+    it('reports a blank interval as required', async () => {
+      const result = await renderWithItems({ taskName: 'Oil', hoursText: ' ' })
+
+      expect(await validate(result)).toBeNull()
+      expect(result.current.itemErrors).toEqual([
+        { triggerHoursInterval: 'validation.required' }
+      ])
+    })
+
     it('skips untouched and unselected cards', async () => {
       const result = await renderWithItems(
         {},

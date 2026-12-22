@@ -71,6 +71,28 @@ describe('insertGeneratorSchema', () => {
     expect(result.success).toBe(false)
   })
 
+  it('reports a runWarningThresholdPct that is not a number with the percent rule', () => {
+    for (const schema of [insertGeneratorSchema, updateGeneratorSchema]) {
+      const result = schema.safeParse({
+        ...validGeneratorInput(),
+        runWarningThresholdPct: NaN
+      })
+      expect(result.error?.issues.map(issue => issue.message)).toEqual([
+        'MIN_PERCENT'
+      ])
+    }
+  })
+
+  it('reports a fractional runWarningThresholdPct as not a whole number', () => {
+    const result = insertGeneratorSchema.safeParse({
+      ...validGeneratorInput(),
+      runWarningThresholdPct: 80.5
+    })
+    expect(result.error?.issues.map(issue => issue.message)).toEqual([
+      'MUST_BE_POSITIVE_INT'
+    ])
+  })
+
   it('rejects runWarningThresholdPct above 100', () => {
     const result = insertGeneratorSchema.safeParse({
       ...validGeneratorInput(),

@@ -5,10 +5,10 @@
   "scripts": {
     "start": "expo start",
     "dev": "EXPO_PUBLIC_APP_VARIANT=development npx expo start",
-    "ios": "expo run:ios",
+    "ios": "EXPO_PUBLIC_APP_VARIANT=development expo run:ios",
     "web": "expo start --web",
     "build:web": "expo export --platform web",
-    "auth:generate": "bunx auth@1.7.31 generate --config src/data/server/auth.ts --output src/data/server/db-schema/auth.ts --yes",
+    "auth:generate": "NODE_OPTIONS='--import=./scripts/define-dev-global.mjs' bunx auth@1.7.31 generate --config src/data/server/auth.ts --output src/data/server/db-schema/auth.ts --yes",
     "auth:secret": "bunx auth@1.7.31 secret",
     "db:generate": "bunx drizzle-kit generate",
     "db:migrate": "bunx drizzle-kit migrate",

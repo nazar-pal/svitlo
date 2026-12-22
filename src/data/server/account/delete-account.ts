@@ -19,6 +19,9 @@ import { canClaimInvitations } from '@/data/server/invitations/can-claim'
  *
  * Uses `batch` because neon-http has no interactive transactions. Running it
  * again for an already deleted user changes nothing.
+ *
+ * The user's generator assignments are dropped on purpose, not handed to the
+ * admin as they are when a member leaves: the admin has access anyway.
  */
 export async function deleteAccount(db: typeof serverDb, userId: string) {
   const row = await db.query.user.findFirst({

@@ -3,7 +3,7 @@ import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers'
 import { parseISO } from 'date-fns'
 import { BlurView } from 'expo-blur'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
-import { Stack, useRouter, useScrollToTop } from 'expo-router'
+import { Stack, useRouter } from 'expo-router'
 import { SymbolView } from 'expo-symbols'
 import { Chip, ListGroup, Separator, useThemeColor } from 'heroui-native'
 import { useRef, useState } from 'react'
@@ -54,11 +54,6 @@ export default function ActivityScreen() {
   } = useActivityData(filter)
 
   const scrollRef = useRef<FlatList<ActivityItem>>(null)
-  useScrollToTop(
-    scrollRef as React.RefObject<{
-      scrollToOffset(options: { offset: number; animated?: boolean }): void
-    }>
-  )
   const insets = useSafeAreaInsets()
   const headerScrollOffset = insets.top + (isLiquidGlass ? 51 : 44)
   // The resting offset under the header, so the filter bar starts unshifted.

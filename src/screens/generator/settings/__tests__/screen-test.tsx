@@ -93,6 +93,24 @@ it.each(['', '1,2,3'])('refuses %p as run hours', async text => {
   expect(mockBack).not.toHaveBeenCalled()
 })
 
+it('reads the warning threshold the way it reads the hours', async () => {
+  await render(<GeneratorSettingsScreen />)
+  await fireEvent.changeText(screen.getByTestId('Warning Threshold %'), '1e1')
+  await fireEvent.press(screen.getByTestId('submit'))
+
+  expect(updateMock).not.toHaveBeenCalled()
+  expect(mockBack).not.toHaveBeenCalled()
+})
+
+it('reports a blank warning threshold with the percent rule', async () => {
+  await render(<GeneratorSettingsScreen />)
+  await fireEvent.changeText(screen.getByTestId('Warning Threshold %'), '')
+  await fireEvent.press(screen.getByTestId('submit'))
+
+  expect(screen.getByText('Must be at least 1%')).toBeOnTheScreen()
+  expect(updateMock).not.toHaveBeenCalled()
+})
+
 it('closes after a delete without asking about unsaved changes', async () => {
   jest
     .mocked(confirmDeleteGenerator)
