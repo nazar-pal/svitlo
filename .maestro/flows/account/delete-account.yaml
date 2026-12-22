@@ -38,7 +38,7 @@ tags:
     id: 'email-auth-email-input'
 - inputText: ${output.email}
 - pressKey: Enter
-- inputText: ${E2E_TEST_PASSWORD}
+- inputText: ${E2E_TEST_PASSWORD || 'TestPass123!'}
 - pressKey: Enter
 - extendedWaitUntil:
     visible: '.*Invalid email or password.*'

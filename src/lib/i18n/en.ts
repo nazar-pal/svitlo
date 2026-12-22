@@ -7,8 +7,6 @@ export const en = {
     optional: 'Optional',
     loading: 'Loading...',
     unknown: 'Unknown',
-    start: 'Start',
-    stop: 'Stop',
     signIn: 'Sign In',
     signOut: 'Sign Out',
     ok: 'OK',
@@ -20,7 +18,6 @@ export const en = {
     discardChangesDesc: 'What you entered will be lost.',
     submit: 'Submit',
     menu: 'Menu',
-    language: 'Language',
     create: 'Create',
     continue: 'Continue'
   },
@@ -60,8 +57,7 @@ export const en = {
     noGeneratorsDesc: 'No generators assigned to you yet.',
     addGenerator: 'Add Generator',
     add: 'Add',
-    myActiveSession: 'My Active Session',
-    stopGenerator: 'Stop Generator'
+    myActiveSession: 'My Active Session'
   },
 
   activity: {
@@ -73,9 +69,6 @@ export const en = {
     maintenance: 'Maintenance',
     inProgress: 'In progress',
     noActivityRecorded: 'No activity recorded',
-    session: 'Session',
-    viewAll: 'View All',
-    recentActivity: 'Recent Activity',
     unknownGenerator: 'Unknown generator',
     unknownTask: 'Unknown task'
   },
@@ -172,11 +165,8 @@ export const en = {
     stopGenerator: 'Stop Generator',
     elapsed: '{{hours}} elapsed',
     max: '{{hours}} max',
-    rested: '{{hours}} rested',
     required: '{{hours}} required',
     remaining: '{{time}} remaining',
-    total: '{{hours}} total',
-    rests: 'rests {{time}}',
     overdue: 'overdue',
 
     deleteRun: 'Delete Run',

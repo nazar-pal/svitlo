@@ -18,6 +18,8 @@ jest.mock('@/lib/powersync/connector', () => ({
   createPowerSyncConnector: jest.fn(() => ({ marker: 'connector' }))
 }))
 
+import { reloadAppAsync } from 'expo'
+
 import { createPowerSyncConnector } from '@/lib/powersync/connector'
 import { powersync } from '@/lib/powersync/database'
 import { createSyncOutbox, type SyncOutbox } from '@/lib/powersync/sync-outbox'
@@ -169,5 +171,16 @@ describe('createDefaultPowerSyncRuntime', () => {
 
     Object.assign(powersync.currentStatus, { hasSynced: true })
     await expect(runtime.hasLocalData()).resolves.toBe(true)
+  })
+
+  it('restartApp() reloads the app', () => {
+    const runtime = createDefaultPowerSyncRuntime({
+      onAuthExpired: jest.fn(),
+      outbox
+    })
+
+    runtime.restartApp()
+
+    expect(reloadAppAsync).toHaveBeenCalledTimes(1)
   })
 })

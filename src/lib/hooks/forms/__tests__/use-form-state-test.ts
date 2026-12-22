@@ -94,6 +94,22 @@ describe('useFormState', () => {
     expect(result.current.values).toEqual(initialB)
   })
 
+  it('drops only the errors of fields whose value a re-seed changed', async () => {
+    const seed = { name: 'Alice', age: 30, city: '' }
+    const { result, rerender } = await renderHook(
+      ({ initial }: { initial: typeof seed }) => useFormState(initial),
+      { initialProps: { initial: seed } }
+    )
+    await act(() => result.current.set('name', 'x'))
+    await act(() =>
+      result.current.setFieldErrors({ name: 'a', age: 'b', city: 'c' })
+    )
+
+    await rerender({ initial: { name: 'Bob', age: 25, city: '' } })
+    expect(result.current.values).toEqual({ name: 'x', age: 25, city: '' })
+    expect(result.current.fieldErrors).toEqual({ name: 'a', city: 'c' })
+  })
+
   it('does not re-seed when the same initial reference is passed', async () => {
     const seed = { name: 'Alice' }
     const { result, rerender } = await renderHook(

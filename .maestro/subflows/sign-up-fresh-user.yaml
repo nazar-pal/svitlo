@@ -2,7 +2,7 @@ appId: com.devnazar.svitlo.dev
 ---
 # Reusable subflow: Sign up a fresh test user via email.
 # Auto-generates output.email and output.userName if the caller hasn't set them.
-# Expects: E2E_TEST_PASSWORD env var
+# Optional: E2E_TEST_PASSWORD env var
 # Result: signed-in user on the home screen
 
 - evalScript: ${output.email = output.email || 'e2e-' + Date.now() + '@test.svitlo.app'}
@@ -44,11 +44,11 @@ appId: com.devnazar.svitlo.dev
 - pressKey: Enter
 
 # Password field is now focused
-- inputText: ${E2E_TEST_PASSWORD}
+- inputText: ${E2E_TEST_PASSWORD || 'TestPass123!'}
 - pressKey: Enter
 
 # Confirm password field is now focused
-- inputText: ${E2E_TEST_PASSWORD}
+- inputText: ${E2E_TEST_PASSWORD || 'TestPass123!'}
 - pressKey: Enter
 
 # Sign-up includes name, so we skip complete-profile and land on home

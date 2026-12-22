@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 
 import { invitations, organizationMembers, organizations } from '../db-schema'
 import { db } from '@/lib/powersync/database'
@@ -44,5 +44,5 @@ export function getInvitationsByEmail(email: string) {
   return db
     .select()
     .from(invitations)
-    .where(eq(invitations.inviteeEmail, email))
+    .where(eq(sql`LOWER(${invitations.inviteeEmail})`, email.toLowerCase()))
 }

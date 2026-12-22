@@ -13,9 +13,9 @@ const SEEN_IDS_KEY = 'seen-invitation-ids'
 export function InvitationWatcher() {
   const email = useLocalUser()?.email.toLowerCase()
 
-  // Mounted only once the email is known: a watched query whose SQL changes
-  // keeps reporting the old rows, so its first result would look like "no
-  // invitations" instead of "still loading".
+  // Mounted only once the email is known: a deferred query reports no rows and
+  // `isLoading: false`, which would clear the seen ids on every launch and
+  // announce all pending invitations again.
   return email ? <NewInvitationToaster key={email} email={email} /> : null
 }
 

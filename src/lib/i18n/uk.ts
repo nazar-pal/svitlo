@@ -22,8 +22,6 @@ export const uk = {
     optional: 'Необов\u0027язково',
     loading: 'Завантаження...',
     unknown: 'Невідомо',
-    start: 'Старт',
-    stop: 'Стоп',
     signIn: 'Увійти',
     signOut: 'Вийти',
     ok: 'OK',
@@ -35,7 +33,6 @@ export const uk = {
     discardChangesDesc: 'Введені дані буде втрачено.',
     submit: 'Підтвердити',
     menu: 'Меню',
-    language: 'Мова',
     create: 'Створити',
     continue: 'Продовжити'
   },
@@ -77,8 +74,7 @@ export const uk = {
     noGeneratorsDesc: 'Вам ще не призначено жодного генератора.',
     addGenerator: 'Додати генератор',
     add: 'Додати',
-    myActiveSession: 'Моя активна сесія',
-    stopGenerator: 'Зупинити генератор'
+    myActiveSession: 'Моя активна сесія'
   },
 
   activity: {
@@ -90,9 +86,6 @@ export const uk = {
     maintenance: 'Обслуговування',
     inProgress: 'В процесі',
     noActivityRecorded: 'Активність не зафіксована',
-    session: 'Сесія',
-    viewAll: 'Переглянути все',
-    recentActivity: 'Остання активність',
     unknownGenerator: 'Невідомий генератор',
     unknownTask: 'Невідоме завдання'
   },
@@ -196,11 +189,8 @@ export const uk = {
     stopGenerator: 'Зупинити генератор',
     elapsed: '{{hours}} минуло',
     max: '{{hours}} макс.',
-    rested: '{{hours}} відпочив',
     required: '{{hours}} необхідно',
     remaining: '{{time}} залишилось',
-    total: '{{hours}} всього',
-    rests: 'відпочиває {{time}}',
     overdue: 'прострочено',
 
     deleteRun: 'Видалити запуск',

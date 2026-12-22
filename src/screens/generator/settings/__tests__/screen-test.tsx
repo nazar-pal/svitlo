@@ -2,14 +2,17 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import { updateGenerator } from '@/data/client/mutations'
 import { ok } from '@/data/shared/result'
+import { confirmDeleteGenerator } from '@/lib/alerts'
 
 import GeneratorSettingsScreen from '../screen'
 
 const mockBack = jest.fn()
+const mockDismissAll = jest.fn()
+const mockDisablePrevention = jest.fn()
 
 jest.mock('expo-router', () => ({
-  usePreventRemove: () => jest.fn(),
-  useRouter: () => ({ back: mockBack })
+  usePreventRemove: () => mockDisablePrevention,
+  useRouter: () => ({ back: mockBack, dismissAll: mockDismissAll })
 }))
 jest.mock(
   '@/components/form/form-screen',
@@ -27,7 +30,10 @@ jest.mock('@/lib/haptics', () => ({ notifySuccess: jest.fn() }))
 jest.mock('@/lib/hooks/use-drizzle-query', () => ({
   useDrizzleQuery: () => ({ data: [] })
 }))
-jest.mock('heroui-native', () => ({ Button: () => null }))
+jest.mock('heroui-native', () => ({
+  Button: jest.requireActual('react-native').Text
+}))
+jest.mock('@/lib/alerts', () => ({ confirmDeleteGenerator: jest.fn() }))
 jest.mock('@/components/assigned-members-section', () => ({
   AssignedMembersSection: () => null
 }))
@@ -85,4 +91,21 @@ it.each(['', '1,2,3'])('refuses %p as run hours', async text => {
 
   expect(updateMock).not.toHaveBeenCalled()
   expect(mockBack).not.toHaveBeenCalled()
+})
+
+it('closes after a delete without asking about unsaved changes', async () => {
+  jest
+    .mocked(confirmDeleteGenerator)
+    .mockImplementation((_userId, _generatorId, _title, onDeleted) =>
+      onDeleted?.()
+    )
+  await render(<GeneratorSettingsScreen />)
+  await fireEvent.changeText(screen.getByTestId('Max Run Hours'), '7')
+  await fireEvent.press(screen.getByTestId('gen-settings-delete'))
+
+  expect(mockDismissAll).toHaveBeenCalledTimes(1)
+  expect(mockDisablePrevention).toHaveBeenCalledTimes(1)
+  expect(mockDisablePrevention.mock.invocationCallOrder[0]).toBeLessThan(
+    mockDismissAll.mock.invocationCallOrder[0]
+  )
 })

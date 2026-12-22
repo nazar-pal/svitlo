@@ -98,3 +98,51 @@ it('rebuilds the list only for writes that change its rows', async () => {
   await notifyWrite()
   expect(result.current.items).toHaveLength(2)
 })
+
+it.each([
+  {
+    viewer: 'a member',
+    scope: { admin: false, userId: IDS.memberUser },
+    editable: ['member-run']
+  },
+  {
+    viewer: 'an org admin',
+    scope: { admin: true, userId: IDS.adminUser },
+    editable: ['member-run', 'admin-run']
+  }
+])('lets $viewer edit only the runs they may modify', async testCase => {
+  Object.assign(mockScope, testCase.scope)
+  mockTestDb.db
+    .insert(generatorSessions)
+    .values([
+      {
+        id: 'admin-run',
+        generatorId: IDS.generator,
+        startedByUserId: IDS.adminUser,
+        startedAt: '2026-01-15T10:00:00Z',
+        stoppedAt: '2026-01-15T12:00:00Z'
+      },
+      {
+        id: 'member-run',
+        generatorId: IDS.generator,
+        startedByUserId: IDS.memberUser,
+        startedAt: '2026-01-16T10:00:00Z',
+        stoppedAt: '2026-01-16T12:00:00Z'
+      }
+    ])
+    .run()
+  const { powersync } = fakePowerSync('generator_sessions')
+  const { result } = await renderHook(() => useActivityData('all'), {
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <PowerSyncContext.Provider value={powersync}>
+        {children}
+      </PowerSyncContext.Provider>
+    )
+  })
+  await act(async () => {})
+
+  expect(result.current.items).toHaveLength(2)
+  expect(
+    result.current.items.filter(item => item.canEdit).map(item => item.id)
+  ).toEqual(testCase.editable)
+})

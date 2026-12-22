@@ -64,7 +64,7 @@ interface FakePort {
   alertErrorCalls: { title: string; message: string }[]
   prompts: AlertPromptCopy[]
   requestPlanCallCount(): number
-  hasPendingPlan(): boolean
+  waitForPlanRequest(): Promise<void>
 }
 
 function makeFakePort(): FakePort {
@@ -79,6 +79,7 @@ function makeFakePort(): FakePort {
   let pendingPrompt: ((b: boolean) => void) | null = null
   let promptCalledNotifier: (() => void) | null = null
   let requestPlanCount = 0
+  let planRequestedNotifier: (() => void) | null = null
 
   const port: AIPort = {
     async checkConnectivity() {
@@ -92,6 +93,7 @@ function makeFakePort(): FakePort {
       requestPlanCount++
       return new Promise<SuggestionPlan>((resolve, reject) => {
         pendingPlan = { resolve, reject }
+        planRequestedNotifier?.()
         if (signal.aborted) {
           reject(new Error('Aborted'))
           return
@@ -149,8 +151,11 @@ function makeFakePort(): FakePort {
     requestPlanCallCount() {
       return requestPlanCount
     },
-    hasPendingPlan() {
-      return pendingPlan !== null
+    waitForPlanRequest() {
+      if (pendingPlan) return Promise.resolve()
+      return new Promise<void>(resolve => {
+        planRequestedNotifier = resolve
+      })
     }
   }
 }
@@ -299,7 +304,7 @@ describe('requestSuggestion', () => {
     it('remembers the consent and sends the request', async () => {
       const { fake, promise } = await requestWithoutConsent()
       fake.resolvePrompt(true)
-      while (!fake.hasPendingPlan()) await Promise.resolve()
+      await fake.waitForPlanRequest()
       const plan = makePlan()
       fake.resolvePlan(plan)
 

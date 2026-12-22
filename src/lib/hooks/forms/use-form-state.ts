@@ -47,17 +47,25 @@ export function useFormState<T extends Record<string, unknown>>(
 
   // Re-seed when the caller passes a structurally different `initial` (entity
   // loaded async, or changed by a sync while the form is open). Fields the user
-  // has edited keep their value. Compared against the previously seen initial — not against
-  // pristine — so a manual reset(next) is not clobbered when the parent re-
-  // renders with the same initial. Compared structurally so callers may pass
+  // has edited keep their value, and only the errors of fields whose value the
+  // re-seed changes are dropped. Compared against the previously seen initial
+  // — not against pristine — so a manual reset(next) is not clobbered when the
+  // parent re-renders with the same initial. Compared structurally so callers may pass
   // fresh literals each render without triggering an infinite re-seed loop.
   // This is the React-recommended pattern for derived state — see
   // https://react.dev/reference/react/useState#storing-information-from-previous-renders.
   if (!shallowEqual(initial, lastInitial)) {
     setLastInitial(initial)
     setPristine(initial)
-    setValues(withEditsKept(values, pristine, initial))
-    setFieldErrorsState({})
+    const reseeded = withEditsKept(values, pristine, initial)
+    setValues(reseeded)
+    setFieldErrorsState(
+      Object.fromEntries(
+        Object.entries(fieldErrors).filter(([key]) =>
+          isSameValue(reseeded[key], values[key])
+        )
+      )
+    )
   }
 
   function set<K extends keyof T & string>(name: K, value: T[K]) {

@@ -56,8 +56,8 @@ export function createPowerSyncConnector(opts: {
   const transport = opts.transport ?? defaultTransport()
   const { outbox, onAuthExpired } = opts
 
-  // Not cached here: the SDK keeps the token itself and only asks again once
-  // the old one expired or was rejected.
+  // Not cached here: the SDK keeps the token while connected and asks for a new
+  // one shortly before it expires or when it is rejected.
   async function fetchCredentials(): Promise<PowerSyncCredentials> {
     try {
       return await transport.fetchToken()

@@ -129,7 +129,7 @@ export function AuthSessionProvider({
   const revalidateRef = useRef<() => Promise<void>>(async () => {})
   useEffect(() => {
     async function revalidate() {
-      if (isPending) return
+      if (isPending || discardInFlightRef.current) return
       if (revalidationInFlightRef.current) {
         rerunRequestedRef.current = true
         return
@@ -225,8 +225,8 @@ export function AuthSessionProvider({
 
   const api = useMemo<AuthSession>(() => {
     async function discard() {
-      const { databaseCleared } = await disconnectAndSignOut()
       epochRef.current += 1
+      const { databaseCleared } = await disconnectAndSignOut()
       await storage
         .clear()
         .catch(error =>

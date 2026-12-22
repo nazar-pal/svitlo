@@ -21,6 +21,17 @@ describe('Ukrainian plurals', () => {
         new RegExp(`(^|\\D)${count}(\\D|$)`)
       )
   })
+
+  it.each([
+    [1, '1 нове запрошення'],
+    [2, '2 нові запрошення'],
+    [5, '5 нових запрошень'],
+    [11, '11 нових запрошень'],
+    [21, '21 нове запрошення']
+  ])('picks the form for %s', (count, text) => {
+    setLocaleChoice('uk')
+    expect(t('invitations.new', { count })).toBe(text)
+  })
 })
 
 describe('copy', () => {

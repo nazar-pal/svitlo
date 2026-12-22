@@ -6,7 +6,7 @@ End-to-end tests for the iOS development build, run with [Maestro](https://maest
 
 ```
 .maestro/
-├── config.yaml         # workspace config (appId, env, flow glob)
+├── config.yaml         # workspace config (appId, flow glob)
 ├── flows/              # one file per user-facing scenario
 │   ├── account/
 │   ├── auth/
@@ -88,12 +88,10 @@ Exceptions:
   dialog) — these follow the simulator language, not the app language, and
   the launch arguments above do not reach them. Run the suite on an English
   simulator.
-- SwiftUI Menus rendered via `@expo/ui` (e.g. the org row ellipsis menu) —
-  the native `MenuView.swift` does not currently apply
-  `accessibilityIdentifier` from the JS `testID` prop, so menu triggers must
-  be tapped by point. The menu items themselves can be tapped by text since
-  they are SwiftUI labels with no other selector. See
-  `flows/organization/rename-organization.yaml` for the documented pattern.
+- The org row ellipsis menu — it has no `testID`, so
+  `flows/organization/rename-organization.yaml` taps it by point and its items
+  by text. Other `@expo/ui` menus can be tapped by `testID`, like
+  `home-actions-menu`.
 
 ### testID naming
 

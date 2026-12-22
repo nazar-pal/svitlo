@@ -22,7 +22,7 @@ function InviteForm({ userId, orgId }: { userId: string; orgId: string }) {
     build: values =>
       validateWithZod(insertInvitationSchema, {
         organizationId: orgId,
-        inviteeEmail: values.inviteeEmail.trim().toLowerCase()
+        inviteeEmail: values.inviteeEmail
       }),
     mutate: input => createInvitation(userId, input)
   })

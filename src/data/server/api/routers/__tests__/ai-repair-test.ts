@@ -120,9 +120,7 @@ describe('repairTasks — values the app cannot save', () => {
     ['a zero in the unused field', task('hours', 100, 0)],
     ['a zero in the used field', task('hours', 0, null)],
     ['negative values', task('whichever_first', -5, -5)],
-    ['a day value that rounds to zero', task('calendar', null, 0.2)],
-    ['huge values', task('whichever_first', 1e12, 1e12)],
-    ['a huge interval with no days', task('whichever_first', 1e12, null)]
+    ['a day value that rounds to zero', task('calendar', null, 0.2)]
   ])('makes %s valid', (_, input) => {
     const [repaired] = repairTasks([input])
     const result = insertMaintenanceTemplateSchema.safeParse({
@@ -132,6 +130,16 @@ describe('repairTasks — values the app cannot save', () => {
       triggerCalendarDays: repaired.triggerCalendarDays ?? undefined
     })
     expect(result.error).toBeUndefined()
+  })
+
+  it('caps huge intervals; that many days would not fit the Postgres integer column', () => {
+    const [both, hoursOnly] = repairTasks([
+      task('whichever_first', 1e12, 1e12),
+      task('whichever_first', 1e12, null)
+    ])
+    const capped = { triggerHoursInterval: 100_000, triggerCalendarDays: 3650 }
+    expect(both).toMatchObject(capped)
+    expect(hoursOnly).toMatchObject(capped)
   })
 
   it('clears the field the trigger type does not use', () => {

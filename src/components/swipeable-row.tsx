@@ -49,7 +49,7 @@ interface SwipeableRowProps {
   /** Same action as tapping the row's content, for VoiceOver. */
   onPress?: () => void
   accessibilityLabel?: string
-  openRowRef?: React.MutableRefObject<SwipeableRowRef | null>
+  openRowRef?: React.RefObject<SwipeableRowRef | null>
 }
 
 export function SwipeableRow({

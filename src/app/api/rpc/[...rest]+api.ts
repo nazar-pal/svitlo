@@ -30,7 +30,12 @@ const rpcHandler = new RPCHandler(appRouter, {
 })
 
 const handler = async (req: Request) => {
-  const session = await auth.api.getSession({ headers: req.headers })
+  // The cached session cookie outlives a deleted account or a sign-out by
+  // minutes, so ask the database.
+  const session = await auth.api.getSession({
+    headers: req.headers,
+    query: { disableCookieCache: true }
+  })
 
   const { matched, response } = await rpcHandler.handle(req, {
     prefix: '/api/rpc',

@@ -44,18 +44,17 @@ export function useGeneratorScope() {
   // A filtered generator can be deleted or unassigned while it is selected.
   // The filter menu is hidden with one generator left, so fall back here.
   const isScopeAvailable =
-    generatorScope === 'my' ||
-    (generatorScope === 'org' && admin) ||
-    availableGenerators.some(g => g.id === generatorScope)
+    availableGenerators.length > 1 &&
+    (generatorScope === 'my' ||
+      (generatorScope === 'org' && admin) ||
+      availableGenerators.some(g => g.id === generatorScope))
   const defaultScope = admin ? 'org' : 'my'
   const effectiveScope =
     generatorScope !== null && isScopeAvailable ? generatorScope : defaultScope
 
   const visibleGeneratorIds =
     effectiveScope === 'org'
-      ? admin
-        ? orgGeneratorIds
-        : myGeneratorIds
+      ? orgGeneratorIds
       : effectiveScope === 'my'
         ? myGeneratorIds
         : new Set([effectiveScope])

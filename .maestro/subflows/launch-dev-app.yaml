@@ -17,7 +17,7 @@ appId: com.devnazar.svitlo.dev
       '-AppleLocale': 'en_US'
 
 # Deep link to the dev server, bypassing the launcher and the dev menu overlays
-- openLink: svitlo://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT}&disableAutoLaunch=1&disableFab=1
+- openLink: svitlo://expo-development-client/?url=http%3A%2F%2Flocalhost%3A${METRO_PORT || 8081}&disableAutoLaunch=1&disableFab=1
 
 # Confirm the iOS "Open in App?" dialog. It follows the simulator language, so
 # run the suite on an English simulator.

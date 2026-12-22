@@ -1,7 +1,7 @@
 appId: com.devnazar.svitlo.dev
 ---
 # Reusable subflow: Sign in an existing user via email
-# Expects: output.email and E2E_TEST_PASSWORD env var
+# Expects: output.email; optional E2E_TEST_PASSWORD env var
 
 # Wait for sign-in screen
 - extendedWaitUntil:
@@ -28,7 +28,7 @@ appId: com.devnazar.svitlo.dev
 - pressKey: Enter
 
 # Password field is now focused
-- inputText: ${E2E_TEST_PASSWORD}
+- inputText: ${E2E_TEST_PASSWORD || 'TestPass123!'}
 - pressKey: Enter
 
 # iOS offers to save the password some time after signing in, over the app

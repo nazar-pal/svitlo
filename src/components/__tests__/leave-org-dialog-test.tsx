@@ -20,6 +20,7 @@ jest.mock('@/lib/hooks/use-drizzle-query', () => ({
 
 jest.mock('@/lib/powersync', () => ({ useLocalUserId: () => 'user-1' }))
 
+import { leaveOrganization } from '@/data/client/mutations'
 import { runMutation } from '@/lib/alerts'
 
 import { LeaveOrgDialog } from '../leave-org-dialog'
@@ -40,7 +41,8 @@ describe('LeaveOrgDialog', () => {
   })
 
   it('closes after leaving', async () => {
-    runMutationMock.mockImplementation(async (_mutation, options) => {
+    runMutationMock.mockImplementation(async (mutation, options) => {
+      await mutation()
       await options.onSuccess()
       return true
     })
@@ -52,5 +54,6 @@ describe('LeaveOrgDialog', () => {
     await fireEvent.press(getByText('Leave'))
     await waitFor(() => expect(onLeft).toHaveBeenCalledTimes(1))
     expect(onClose).toHaveBeenCalledTimes(1)
+    expect(leaveOrganization).toHaveBeenCalledWith('user-1', 'org-1')
   })
 })

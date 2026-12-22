@@ -300,7 +300,10 @@ const invitationByOrgAndEmailEntry: Entry<
       .where(
         and(
           eq(invitations.organizationId, organizationId),
-          eq(invitations.inviteeEmail, inviteeEmail.trim().toLowerCase())
+          eq(
+            sql`LOWER(${invitations.inviteeEmail})`,
+            inviteeEmail.trim().toLowerCase()
+          )
         )
       )
       .limit(1),

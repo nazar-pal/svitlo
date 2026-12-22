@@ -6,7 +6,7 @@ import { storage } from '@/lib/storage'
 
 interface SelectedOrgContextValue {
   selectedOrgId: string | null
-  setSelectedOrgId: (id: string | null) => void
+  setSelectedOrgId: (id: string) => void
 }
 
 const SelectedOrgContext = createContext<SelectedOrgContextValue>({
@@ -32,7 +32,6 @@ export function SelectedOrgProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (storedOrgId) storage.set(STORAGE_KEY, storedOrgId)
-    else storage.remove(STORAGE_KEY)
   }, [storedOrgId])
 
   return (

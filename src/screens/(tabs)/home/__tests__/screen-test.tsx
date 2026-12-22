@@ -8,6 +8,7 @@ import HomeScreen from '../screen'
 
 let mockItems: { generator: { id: string } }[] = []
 let mockUserOrgs = [{ id: 'org-1' }]
+let mockIsFocused = true
 const mockScreenOptions = jest.fn()
 interface ScrollHandlers {
   onMomentumEnd: (event: { contentOffset: { x: number } }) => void
@@ -30,7 +31,7 @@ jest.mock('expo-router', () => ({
       return null
     }
   },
-  useIsFocused: () => true,
+  useIsFocused: () => mockIsFocused,
   useLocalSearchParams: () => ({}),
   useRouter: () => ({ push: jest.fn() })
 }))
@@ -102,6 +103,7 @@ function settleOnPage(page: number) {
 beforeEach(() => {
   storage.remove('last-home-generator')
   mockUserOrgs = [{ id: 'org-1' }]
+  mockIsFocused = true
   mockScreenOptions.mockClear()
 })
 
@@ -167,6 +169,33 @@ it('shows and remembers the generator the user swipes to', async () => {
   expect(mockScreenOptions).toHaveBeenLastCalledWith(
     expect.objectContaining({ title: 'b' })
   )
+})
+
+it('pauses the timer and pulse while another tab is open', async () => {
+  setOrder('a', 'b')
+  const { rerender } = await render(<HomeScreen />)
+  expect(screen.getByTestId('active-card')).toBeOnTheScreen()
+
+  mockIsFocused = false
+  await rerender(<HomeScreen />)
+  expect(screen.getByTestId('paused-card')).toBeOnTheScreen()
+  expect(screen.queryByTestId('active-card')).toBeNull()
+})
+
+it('shows an organization without generators once its data has settled', async () => {
+  jest.useFakeTimers()
+  try {
+    setOrder()
+    await render(<HomeScreen />)
+    expect(screen.queryByTestId('home-screen')).toBeNull()
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(150)
+    })
+    expect(screen.getByTestId('home-screen')).toBeOnTheScreen()
+  } finally {
+    jest.useRealTimers()
+  }
 })
 
 it('offers to create or join an organization, with the header still shown', async () => {

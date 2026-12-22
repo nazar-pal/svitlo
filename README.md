@@ -81,7 +81,7 @@ When teams share generators, PowerSync keeps every member's local database consi
 
 ### Initial Sync Gate with Progress
 
-On first launch, Svitlo shows download progress as a percentage (`downloadedFraction`) while PowerSync streams data in priority order. After 15 seconds, an emergency sign-out button appears in case of connection issues. Once `hasSynced` flips to true (persisted in SQLite), the gate never shows again — even across app restarts.
+On first launch, Svitlo shows download progress as a percentage (`downloadedFraction`) while PowerSync streams data in priority order. After 15 seconds, a sign-out button appears in case of connection issues. Once `hasSynced` flips to true (persisted in SQLite), the gate never shows again — even across app restarts.
 
 ---
 

@@ -94,8 +94,8 @@ import { db as drizzleDb } from '../powersync/database'
  * Fetching state
  * ----------------------------------------------------------------------------
  *
- * `isFetching` stays false unless you pass `reportFetching: true`. Reporting it renders
- * every subscriber one extra time per write, even when a differential result is unchanged.
+ * For watched queries, `isFetching` stays false unless you pass `reportFetching: true`.
+ * Reporting it adds renders on every write, even when a differential result is unchanged.
  *
  * ----------------------------------------------------------------------------
  * Differential vs non-differential usage

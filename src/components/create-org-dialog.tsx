@@ -70,6 +70,7 @@ function DialogBody({
     initial: { name: '' },
     build: values => validateWithZod(insertOrganizationSchema, values),
     mutate: async input => {
+      // The mutation does not return the new id, so find the row it added.
       const knownOrgIds = new Set((await getAllOrganizations()).map(o => o.id))
       const result = await createOrganization(userId, input)
       if (!result.ok) return result

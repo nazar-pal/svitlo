@@ -73,8 +73,9 @@ export function reduce(state: StartupState, action: Action): StartupState {
       return state
 
     case 'IDENTITY_LOST':
-      // Losing identity is terminal from any phase — sign-out, emergency
-      // sign-out, and server-side revocation all collapse to unauthenticated.
+      // Can happen in any phase: an app start with nobody signed in, sign-out,
+      // account deletion, or a session whose profile has no name yet. An expired
+      // session alone keeps its identity and does not end up here.
       if (state.phase === 'unauthenticated') return state
       return projectPhase('unauthenticated')
 

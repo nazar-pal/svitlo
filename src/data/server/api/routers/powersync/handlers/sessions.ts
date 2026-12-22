@@ -17,10 +17,16 @@ import {
 } from './types'
 
 export const handleGeneratorSessions: TableHandler = async ctx => {
-  if (ctx.op === 'insert') return insertSession(ctx)
-  if (ctx.op === 'update') return updateSession(ctx)
-  if (ctx.op === 'delete') return deleteSession(ctx)
-  return fail('Invalid operation on generator_sessions')
+  switch (ctx.op) {
+    case 'insert':
+      return insertSession(ctx)
+    case 'update':
+      return updateSession(ctx)
+    case 'delete':
+      return deleteSession(ctx)
+    default:
+      throw new Error(`Unhandled op: ${ctx.op satisfies never}`)
+  }
 }
 
 async function insertSession(ctx: WriteContext): Promise<MutationResult> {

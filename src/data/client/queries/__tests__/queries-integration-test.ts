@@ -341,6 +341,15 @@ describe('registry: invitation.byOrgAndEmail', () => {
     expect(row).toMatchObject({ inviteeEmail: 'invitee@test.com' })
   })
 
+  it('finds an invitation stored in mixed case', async () => {
+    seedInvitation(mockTestDb.db, 'Invitee@Test.com')
+    const row = await lookup('invitation.byOrgAndEmail', {
+      organizationId: IDS.org,
+      inviteeEmail: 'invitee@test.com'
+    })
+    expect(row).toMatchObject({ inviteeEmail: 'Invitee@Test.com' })
+  })
+
   it('returns null when no invitation matches', async () => {
     seedInvitation(mockTestDb.db, 'invitee@test.com')
     expect(

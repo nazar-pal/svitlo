@@ -597,6 +597,20 @@ describe('handleGeneratorSessions', () => {
     })
   })
 
+  it("insert: rejects the id of a colleague's session and leaves it intact", async () => {
+    await seedAssignment(fixture.testDb.db)
+    await seedSession(fixture.testDb.db)
+    const before = await getSession(IDS.session)
+
+    expect(
+      await insertFinishedRun(IDS.session, {
+        started_at: '2026-01-15T13:00:00Z',
+        stopped_at: '2026-01-15T14:00:00Z'
+      })
+    ).toEqual({ ok: false, error: 'Session id already in use' })
+    expect(await getSession(IDS.session)).toEqual(before)
+  })
+
   // ── stops ──────────────────────────────────────────────────────────────────
 
   const stop = (stoppedAt: string, userId: string = IDS.admin) =>
@@ -622,6 +636,37 @@ describe('handleGeneratorSessions', () => {
     await stop('2026-01-15T14:00:00Z')
 
     expect(await stop('2026-01-15T16:00:00Z', IDS.member)).toEqual({
+      ok: false,
+      error: 'SESSION_ALREADY_STOPPED'
+    })
+    expect(await getSession(IDS.session)).toMatchObject({
+      stoppedAt: new Date('2026-01-15T14:00:00Z'),
+      stoppedByUserId: IDS.admin
+    })
+  })
+
+  it('update: reports the stop that loses a race and keeps the first one', async () => {
+    await seedAssignment(fixture.testDb.db)
+    await seedSession(fixture.testDb.db)
+    const ctx = fixture.makeCtx({
+      op: 'update',
+      id: IDS.session,
+      userId: IDS.member,
+      now: () => NOW,
+      data: {
+        stopped_at: '2026-01-15T16:00:00Z',
+        stopped_by_user_id: IDS.member
+      }
+    })
+    // Both requests read an open session before either stop was stored.
+    jest
+      .spyOn(ctx.checks.sessions, 'stopSession')
+      .mockImplementation(async () => {
+        await stop('2026-01-15T14:00:00Z')
+        return { ok: true, facts: { session: null } }
+      })
+
+    expect(await handleGeneratorSessions(ctx)).toEqual({
       ok: false,
       error: 'SESSION_ALREADY_STOPPED'
     })

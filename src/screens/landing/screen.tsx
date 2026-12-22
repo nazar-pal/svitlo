@@ -1,6 +1,6 @@
 import './landing.css'
 
-import { type FormEvent, useRef, useState } from 'react'
+import { type SubmitEvent, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { z } from 'zod'
 
@@ -124,7 +124,7 @@ function WaitlistForm({ variant }: { variant: 'hero' | 'cta' }) {
   const [error, setError] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: SubmitEvent) {
     e.preventDefault()
     const email = inputRef.current?.value.trim() ?? ''
 

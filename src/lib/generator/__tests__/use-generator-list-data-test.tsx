@@ -69,6 +69,8 @@ function setupMocks(orgId: string | null = IDS.org) {
 // the pure unit test in generator-list-model-test.ts.
 describe('useGeneratorListData', () => {
   it('returns empty generators when no org selected', async () => {
+    seedBaseScenario(mockDb)
+    seedGenerator(mockDb)
     setupMocks(null)
 
     const { result } = await renderHook(() => useGeneratorListData(NOW))

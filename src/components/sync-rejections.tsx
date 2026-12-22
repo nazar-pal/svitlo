@@ -154,7 +154,7 @@ function RejectionItem({ entry }: { entry: SyncRejectionEntry }) {
       <Text className="text-foreground text-sm">{reason}</Text>
       <Text className="text-muted text-xs">
         {t(opLabelKeys[entry.op])} ·{' '}
-        {formatDate(entry.timestamp, 'd MMM, HH:mm')}
+        {formatDate(entry.timestamp, t('formats.dateTimeShort'))}
       </Text>
     </View>
   )

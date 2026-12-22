@@ -515,6 +515,129 @@ describe('AuthSessionProvider', () => {
     expect(storage.writeMock).not.toHaveBeenCalled()
   })
 
+  it('does not report an expired session while signing out', async () => {
+    const { result, fake } = await renderSignedIn()
+    let finishSignOut!: () => void
+    disconnectAndSignOutMock.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finishSignOut = () => resolve({ databaseCleared: true })
+        })
+    )
+
+    let signOut!: Promise<void>
+    await act(async () => {
+      signOut = result.current.signOut()
+    })
+    // Better Auth drops the session before it sends the sign-out request.
+    await act(async () => fake.setSession({ data: null, isPending: false }))
+    expect(result.current.status).toBe('valid')
+
+    await act(async () => {
+      finishSignOut()
+      await signOut
+    })
+    expect(result.current.phase).toBe('anonymous')
+    expect(result.current.status).toBe('unknown')
+  })
+
+  it('ignores a session check that was in flight during sign-out', async () => {
+    const { result, fake, storage } = await renderSignedIn()
+    let answerCheck!: (result: SessionFetchResult) => void
+    fake.getSession.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          answerCheck = resolve
+        })
+    )
+    await act(async () => fake.setSession({ data: null, isPending: false }))
+    expect(fake.getSession).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      await result.current.signOut()
+    })
+    await act(async () =>
+      answerCheck({ data: validSession('user-1'), error: null })
+    )
+
+    expect(result.current.phase).toBe('anonymous')
+    expect(storage.writeMock).not.toHaveBeenCalled()
+  })
+
+  it('ignores a session check that sign-out overtakes', async () => {
+    let answerStoredSession!: (hasSession: boolean) => void
+    const fake = createFakeRuntime({
+      data: validSession('user-1'),
+      isPending: false
+    })
+    fake.hasStoredSession.mockReturnValue(
+      new Promise(resolve => {
+        answerStoredSession = resolve
+      })
+    )
+    const storage = createFakeStorage(null)
+    const { result } = await renderHook(() => useAuthSession(), {
+      wrapper: makeWrapper(fake.runtime, storage.storage)
+    })
+
+    await act(async () => {
+      await result.current.signOut()
+    })
+    await act(async () => answerStoredSession(true))
+
+    expect(storage.writeMock).not.toHaveBeenCalled()
+    expect(result.current.phase).toBe('anonymous')
+  })
+
+  it('does not report an expired session for a check that sign-out overtakes', async () => {
+    let answerCheck!: (result: SessionFetchResult) => void
+    const { result, fake } = await renderSignedIn()
+    fake.getSession.mockReturnValueOnce(
+      new Promise(resolve => {
+        answerCheck = resolve
+      })
+    )
+    await act(async () => fake.setSession({ data: null, isPending: false }))
+    expect(fake.getSession).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      await result.current.signOut()
+    })
+    await act(async () => answerCheck({ data: null, error: null }))
+
+    expect(result.current.status).toBe('unknown')
+  })
+
+  it('ignores a session check that is answered while signing out', async () => {
+    let answerCheck!: (result: SessionFetchResult) => void
+    let finishSignOut!: () => void
+    const { result, fake } = await renderSignedIn()
+    fake.getSession.mockReturnValueOnce(
+      new Promise(resolve => {
+        answerCheck = resolve
+      })
+    )
+    disconnectAndSignOutMock.mockReturnValueOnce(
+      new Promise(resolve => {
+        finishSignOut = () => resolve({ databaseCleared: true })
+      })
+    )
+    await act(async () => fake.setSession({ data: null, isPending: false }))
+
+    let signOut!: Promise<void>
+    await act(async () => {
+      signOut = result.current.signOut()
+    })
+    await act(async () => answerCheck({ data: null, error: null }))
+    expect(result.current.status).toBe('valid')
+
+    await act(async () => {
+      finishSignOut()
+      await signOut
+    })
+    expect(result.current.phase).toBe('anonymous')
+  })
+
   it('never lets another account take over the local data', async () => {
     const { result, fake, storage } = await renderSignedIn()
 
