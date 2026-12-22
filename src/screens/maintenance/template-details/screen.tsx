@@ -21,6 +21,7 @@ import {
 } from '@/data/client/queries'
 import { formatDate, useTranslation } from '@/lib/i18n'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
+import { useNow } from '@/lib/hooks/use-now'
 import {
   computeAllMaintenanceItems,
   formatMaintenanceLabel,
@@ -28,7 +29,6 @@ import {
 } from '@/lib/maintenance/due'
 import { useUserOrgs } from '@/lib/organization/use-user-orgs'
 import { useLocalUserId } from '@/lib/powersync'
-import { useNow } from '@/lib/utils/use-now'
 
 export default function TemplateDetailsScreen() {
   const { t } = useTranslation()

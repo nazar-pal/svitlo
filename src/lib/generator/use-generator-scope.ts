@@ -47,12 +47,9 @@ export function useGeneratorScope() {
     generatorScope === 'my' ||
     (generatorScope === 'org' && admin) ||
     availableGenerators.some(g => g.id === generatorScope)
+  const defaultScope = admin ? 'org' : 'my'
   const effectiveScope =
-    generatorScope !== null && isScopeAvailable
-      ? generatorScope
-      : admin
-        ? 'org'
-        : 'my'
+    generatorScope !== null && isScopeAvailable ? generatorScope : defaultScope
 
   const visibleGeneratorIds =
     effectiveScope === 'org'

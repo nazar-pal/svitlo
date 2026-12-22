@@ -84,6 +84,29 @@ describe('UpdateChecker', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('downloads a rollback to the embedded update, which has no manifest', async () => {
+    checkMock.mockResolvedValue({
+      isAvailable: false,
+      isRollBackToEmbedded: true,
+      manifest: undefined
+    })
+    await render(<UpdateChecker />)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('downloads nothing when there is no update', async () => {
+    checkMock.mockResolvedValue({
+      isAvailable: false,
+      isRollBackToEmbedded: false,
+      manifest: undefined
+    })
+    await render(<UpdateChecker />)
+
+    expect(checkMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('offers a restart only for an update that is not already running', async () => {
     useUpdatesMock.mockReturnValue({
       isUpdatePending: true,

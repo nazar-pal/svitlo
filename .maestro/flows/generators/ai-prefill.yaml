@@ -10,7 +10,6 @@ tags:
 # the tasks. Needs `bun run ai:stub`; nothing is ever sent to Google.
 
 - runFlow: ../../subflows/setup-signed-in-user.yaml
-- evalScript: ${output.genModel = 'Honda EU2200i'}
 - runFlow: ../../subflows/start-ai-prefill.yaml
 
 - extendedWaitUntil:

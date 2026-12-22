@@ -18,8 +18,8 @@ interface RateLimit {
  * Counts one request against `key` and reports whether it is still allowed.
  * A single upsert, so concurrent requests cannot both take the last slot.
  */
-export async function consumeRateLimit<THKT extends PgQueryResultHKT>(
-  db: PgDatabase<THKT, typeof schema>,
+export async function consumeRateLimit(
+  db: PgDatabase<PgQueryResultHKT, typeof schema>,
   { key, limit, windowMs, now = new Date() }: RateLimit
 ): Promise<boolean> {
   const expired = sql`${rateLimits.windowStartedAt} <= ${new Date(now.getTime() - windowMs).toISOString()}::timestamptz`

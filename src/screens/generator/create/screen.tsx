@@ -19,7 +19,7 @@ import { KeyboardAwareScrollView } from '@/components/uniwind'
 import { createGeneratorWithMaintenance } from '@/data/client/mutations'
 import { insertGeneratorSchema } from '@/data/shared/validation'
 import { confirmDestructive } from '@/lib/alerts'
-import { useDiscardGuard, useForm, validateWithZod } from '@/lib/hooks/forms'
+import { useSheetForm, validateWithZod } from '@/lib/hooks/forms'
 import type { TextBinding } from '@/lib/hooks/forms/bind-field'
 import { useSelectedOrg } from '@/lib/organization/use-selected-org'
 import { useLocalUserId } from '@/lib/powersync'
@@ -49,7 +49,7 @@ export default function CreateGeneratorScreen() {
   const ai = useAISuggestions({ userId, locale })
 
   const { form, submit, formError, clearFormError, isSubmitting, bind } =
-    useForm({
+    useSheetForm({
       initial: {
         title: '',
         model: '',
@@ -64,24 +64,17 @@ export default function CreateGeneratorScreen() {
           title: values.title,
           model: values.model,
           description: values.description || undefined,
-          maxConsecutiveRunHours:
-            parseDecimal(values.maxConsecutiveRunHours) ?? NaN,
-          requiredRestHours: parseDecimal(values.requiredRestHours) ?? NaN,
-          runWarningThresholdPct:
-            parseDecimal(values.runWarningThresholdPct) ?? NaN
+          maxConsecutiveRunHours: parseDecimal(values.maxConsecutiveRunHours),
+          requiredRestHours: parseDecimal(values.requiredRestHours),
+          runWarningThresholdPct: parseDecimal(values.runWarningThresholdPct)
         })
         if (!validated.ok) return validated
         if (!tasks) return { ok: false, formError: t('generator.checkTasks') }
         return { ok: true, data: { generatorInput: validated.data, tasks } }
       },
       mutate: ({ generatorInput, tasks }) =>
-        createGeneratorWithMaintenance(userId, generatorInput, tasks),
-      onSuccess: () => {
-        liftDiscardGuard()
-        router.back()
-      }
+        createGeneratorWithMaintenance(userId, generatorInput, tasks)
     })
-  const liftDiscardGuard = useDiscardGuard(form.isDirty)
 
   async function startAI() {
     const recommendations = await ai.start({
@@ -92,6 +85,11 @@ export default function CreateGeneratorScreen() {
       form.set('maxConsecutiveRunHours', recommendations.maxConsecutiveRunHours)
     if (recommendations?.requiredRestHours != null)
       form.set('requiredRestHours', recommendations.requiredRestHours)
+  }
+
+  function signInAgain() {
+    ai.reset()
+    router.push('/(protected)/re-auth')
   }
 
   function handleNext() {
@@ -157,6 +155,7 @@ export default function CreateGeneratorScreen() {
             lastFailure={view.lastFailure}
             onAI={() => void startAI()}
             onManual={ai.startManual}
+            onSignIn={signInAgain}
           />
         )
       case 'loading':
@@ -304,14 +303,15 @@ const FAILURE_HINTS = {
 function ChooseBlock({
   lastFailure,
   onAI,
-  onManual
+  onManual,
+  onSignIn
 }: {
   lastFailure: AIFailure | null
   onAI: () => void
   onManual: () => void
+  onSignIn: () => void
 }) {
   const { t } = useTranslation()
-  const router = useRouter()
   return (
     <View className="gap-3">
       {lastFailure !== null ? (
@@ -323,10 +323,7 @@ function ChooseBlock({
             </Alert.Description>
           </Alert.Content>
           {lastFailure === 'signed-out' ? (
-            <Button
-              size="sm"
-              onPress={() => router.push('/(protected)/re-auth')}
-            >
+            <Button size="sm" onPress={onSignIn}>
               {t('common.signIn')}
             </Button>
           ) : null}

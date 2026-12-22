@@ -72,9 +72,8 @@ function SettingsForm({ userId, generator }: SettingsFormProps) {
           title: values.title,
           model: values.model,
           description: values.description || null,
-          maxConsecutiveRunHours:
-            parseDecimal(values.maxConsecutiveRunHours) ?? NaN,
-          requiredRestHours: parseDecimal(values.requiredRestHours) ?? NaN,
+          maxConsecutiveRunHours: parseDecimal(values.maxConsecutiveRunHours),
+          requiredRestHours: parseDecimal(values.requiredRestHours),
           runWarningThresholdPct: Number(values.runWarningThresholdPct)
         }),
       mutate: input => updateGenerator(userId, generatorId, input)

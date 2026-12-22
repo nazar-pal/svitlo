@@ -16,18 +16,7 @@ jest.mock('../idle-pulse', () => {
 jest.mock('@/components/native-tap-overlay', () => {
   const { Pressable } = jest.requireActual('react-native')
   return {
-    NativeTapOverlay: ({
-      accessibilityLabel,
-      ...props
-    }: {
-      accessibilityLabel: string
-    }) => (
-      <Pressable
-        role="button"
-        accessibilityLabel={accessibilityLabel}
-        {...props}
-      />
-    )
+    NativeTapOverlay: (props: object) => <Pressable role="button" {...props} />
   }
 })
 jest.mock('heroui-native', () => ({
@@ -126,6 +115,32 @@ it('does not restart a run on a double-tapped stop', async () => {
   await fireEvent.press(screen.getByRole('button'))
   expect(stopSession).toHaveBeenCalledTimes(1)
   expect(startSession).not.toHaveBeenCalled()
+})
+
+it('does not offer to override the rest on a double-tapped stop', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  alert.mockClear()
+  const { rerender } = await render(card(running))
+  await fireEvent.press(screen.getByRole('button'))
+
+  // Stopping at the run limit puts the generator straight into resting.
+  await rerender(
+    card({
+      ...available,
+      statusInfo: {
+        status: 'resting',
+        openSession: null,
+        restEndsAt: new Date('2026-01-15T16:00:00Z'),
+        consecutiveRunHours: 8
+      }
+    })
+  )
+  await fireEvent.press(screen.getByRole('button'))
+  expect(alert).not.toHaveBeenCalled()
+
+  await act(() => jest.advanceTimersByTimeAsync(1000))
+  await fireEvent.press(screen.getByRole('button'))
+  expect(alert).toHaveBeenCalledTimes(1)
 })
 
 it('allows an immediate retry after a failed start', async () => {

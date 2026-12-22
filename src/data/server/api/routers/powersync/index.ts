@@ -9,6 +9,7 @@ import { env } from '@/env'
 import { protectedProcedure } from '../../orpc'
 import { tableHandlers, type WriteContext } from './handlers'
 import { buildServerChecks } from './handlers/checks'
+import { fail, ok } from './handlers/types'
 import { InvalidWireValueError } from './transform'
 
 // PowerSync picks the verification key by this id: it must equal the `kid` in
@@ -125,28 +126,23 @@ export const powersyncRouter = {
 
       try {
         const handler = tableHandlers[input.table]
-        if (!handler)
-          return {
-            ok: false as const,
-            error: `Unhandled table: ${input.table}`
-          }
+        if (!handler) return fail(`Unhandled table: ${input.table}`)
         // PowerSync queues an empty PATCH when an update changed nothing.
         if (input.op === 'update' && Object.keys(wctx.data).length === 0)
-          return { ok: true as const }
+          return ok
 
         // `await` is required: a bare `return handler(wctx)` lets the handler's
         // rejection escape this try/catch.
         return await handler(wctx)
       } catch (error) {
-        if (error instanceof InvalidWireValueError)
-          return { ok: false as const, error: error.message }
+        if (error instanceof InvalidWireValueError) return fail(error.message)
 
         const failure = findDatabaseFailure(error)
         // Two members started the generator at the same moment.
         if (
           failure?.constraint === 'generator_sessions_one_active_per_generator'
         )
-          return { ok: false as const, error: 'GENERATOR_ALREADY_ACTIVE' }
+          return fail('GENERATOR_ALREADY_ACTIVE')
 
         if (failure?.sqlState && isPermanentSqlState(failure.sqlState)) {
           const rejection: SyncRejection = {
@@ -168,7 +164,7 @@ export const powersyncRouter = {
 
         // A bug, not an outage: retrying would block the client's queue forever.
         console.error(`${label}:`, error)
-        return { ok: false as const, error: 'Unexpected server error' }
+        return fail('Unexpected server error')
       }
     })
 }

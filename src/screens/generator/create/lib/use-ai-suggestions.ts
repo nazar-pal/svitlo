@@ -204,7 +204,7 @@ export function useAISuggestions({
     dispatch({ type: 'enter_manual' })
   }
 
-  /** Cancels a running request, or throws away the tasks being edited. */
+  /** Cancels a running request, or clears the last failure or edited tasks. */
   function reset() {
     controllerRef.current?.abort()
     controllerRef.current = null

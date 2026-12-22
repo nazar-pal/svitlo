@@ -9,6 +9,7 @@ import { useDrizzleQuery } from './use-drizzle-query'
 
 export interface InvitationDetails {
   id: string
+  organizationId: string
   orgName: string
   inviterName: string
 }
@@ -27,6 +28,7 @@ export function usePendingInvitations(): InvitationDetails[] {
   const unknown = t('common.unknown')
   return invitations.map(inv => ({
     id: inv.id,
+    organizationId: inv.organizationId,
     orgName: orgs.find(o => o.id === inv.organizationId)?.name ?? unknown,
     inviterName: users.find(u => u.id === inv.invitedByUserId)?.name ?? unknown
   }))

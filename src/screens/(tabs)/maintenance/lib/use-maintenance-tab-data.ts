@@ -5,13 +5,13 @@ import {
 } from '@/data/client/queries'
 import { useGeneratorScope } from '@/lib/generator/use-generator-scope'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
+import { useNow } from '@/lib/hooks/use-now'
 import {
   computeAllMaintenanceItems,
   type MaintenanceItemInfo
 } from '@/lib/maintenance/due'
 import { differential } from '@/lib/powersync'
 import { groupBy } from '@/lib/utils/group-by'
-import { useNow } from '@/lib/utils/use-now'
 
 import type { Generator } from '@/data/client/db-schema'
 

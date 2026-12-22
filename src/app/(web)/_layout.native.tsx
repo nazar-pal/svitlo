@@ -4,7 +4,8 @@ import React from 'react'
 import { ModalCloseButton } from '@/components/navigation/modal-close-button'
 import { useTranslation } from '@/lib/i18n'
 
-// The website's own layout renders DOM elements, which crash the iOS app.
+// Replaces the website's layout in the iOS app, where the privacy policy opens
+// as a modal and needs a header with a close button.
 export default function NativeWebLayout() {
   const { t } = useTranslation()
 

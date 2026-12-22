@@ -160,6 +160,28 @@ describe('handleMaintenanceRecords', () => {
     expect(after!.performedAt).toEqual(before!.performedAt)
   })
 
+  it.each([
+    { performedAt: '2026-01-15T18:04:00Z', expected: { ok: true } },
+    {
+      performedAt: '2026-01-15T18:06:00Z',
+      expected: { ok: false, error: 'PERFORMED_TIME_IN_FUTURE' }
+    }
+  ])(
+    'update: tolerates a phone clock up to 5 minutes ahead ($performedAt)',
+    async ({ performedAt, expected }) => {
+      await seedRecord(fixture.testDb.db)
+      const result = await handleMaintenanceRecords(
+        fixture.makeCtx({
+          op: 'update',
+          id: IDS.record,
+          now: () => new Date('2026-01-15T18:00:00Z'),
+          data: { performed_at: performedAt }
+        })
+      )
+      expect(result).toEqual(expected)
+    }
+  )
+
   it('update: rejects an unparseable performed_at and leaves the row intact', async () => {
     await seedRecord(fixture.testDb.db)
     const before = await fixture.testDb.db.query.maintenanceRecords.findFirst({

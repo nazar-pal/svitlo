@@ -1,4 +1,7 @@
-import { generators } from '@/data/server/db-schema/generators'
+import {
+  generators,
+  generatorSessions
+} from '@/data/server/db-schema/generators'
 
 import {
   IDS,
@@ -10,10 +13,10 @@ import {
   resetServerDatabase
 } from '../../api/routers/powersync/__tests__/test-server-db'
 
-// These tests assert the Postgres CHECK constraints on the `generators` table
-// directly, bypassing `handleGenerators` and its Zod whitelist. They guard the
-// defense-in-depth layer: even if a future code path inserts a generator
-// without going through the handler, the DB refuses invalid rows.
+// These tests assert the Postgres CHECK constraints on the `generators` and
+// `generator_sessions` tables directly, bypassing the sync handlers. They guard
+// the defense-in-depth layer: even if a future code path writes a row without
+// going through its handler, the DB refuses invalid values.
 
 let testDb: Awaited<ReturnType<typeof createTestServerDatabase>>
 
@@ -69,5 +72,30 @@ describe('generators CHECK constraints', () => {
     await expect(
       insertGenerator({ runWarningThresholdPct: 101 })
     ).rejects.toThrow()
+  })
+})
+
+describe('generator_sessions CHECK constraints', () => {
+  const startedAt = new Date('2026-01-15T12:00:00Z')
+
+  const insertRun = (stoppedAt: Date) =>
+    testDb.db.insert(generatorSessions).values({
+      generatorId: IDS.generator,
+      startedByUserId: IDS.admin,
+      stoppedByUserId: IDS.admin,
+      startedAt,
+      stoppedAt
+    })
+
+  it('rejects a stop before the start', async () => {
+    await expect(
+      insertRun(new Date(startedAt.getTime() - 1))
+    ).rejects.toMatchObject({
+      cause: { constraint: 'chk_generator_sessions_stop_after_start' }
+    })
+  })
+
+  it('accepts a zero-length run, which the session handler stores', async () => {
+    await expect(insertRun(startedAt)).resolves.toBeDefined()
   })
 })

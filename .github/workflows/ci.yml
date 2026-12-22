@@ -153,6 +153,7 @@ jobs:
       - name: Check that the landing page stays out of the app
         run: |
           test -s dist/assetmap.json
+          ls dist/_expo/static/js/ios/*.hbc
           if grep -q 'assets/images/landing' dist/assetmap.json ||
             grep -qa 'landing-hero-bg' dist/_expo/static/js/ios/*.hbc; then
             echo '::error::The web landing page is bundled into the iOS app.'

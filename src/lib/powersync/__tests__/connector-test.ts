@@ -8,28 +8,13 @@
  * here reaches into private module state or tests internal helpers
  * directly.
  *
- * The `jest.mock()` calls below are module-loader shims, not test
- * doubles. `@powersync/react-native`, `@orpc/client`, and the chain
- * reached via `@/data/client/rpc-client` (which pulls `@orpc/client/fetch`)
- * are all ESM-only and can't be `require()`d in Jest 29's CJS runtime.
+ * `@powersync/react-native` loads native modules, and
+ * `@/data/client/rpc-client` builds the real client, so both are mocked.
  */
 
 jest.mock('@powersync/react-native', () => ({
   UpdateType: { PUT: 'PUT', PATCH: 'PATCH', DELETE: 'DELETE' }
 }))
-
-jest.mock('@orpc/client', () => {
-  // Mirrors the real `@orpc/client` constructor signature:
-  // `new ORPCError(code, { message?, status?, ... })`.
-  class ORPCError extends Error {
-    readonly code: string
-    constructor(code: string, opts?: { message?: string }) {
-      super(opts?.message ?? code)
-      this.code = code
-    }
-  }
-  return { ORPCError }
-})
 
 jest.mock('@/data/client/rpc-client', () => ({ rpcClient: {} }))
 

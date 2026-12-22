@@ -1,10 +1,10 @@
 /**
  * Parses a decimal typed by the user, accepting a comma separator because the
- * Ukrainian decimal pad has no dot. Returns null for anything else, so callers
- * never save a silently truncated value the way `parseFloat` would.
+ * Ukrainian decimal pad has no dot. Returns NaN for anything else, so the form
+ * schemas reject it, where `parseFloat` would silently truncate the value.
  */
-export function parseDecimal(input: string): number | null {
+export function parseDecimal(input: string): number {
   const normalized = input.trim().replace(',', '.')
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(normalized)) return null
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(normalized)) return NaN
   return Number(normalized)
 }

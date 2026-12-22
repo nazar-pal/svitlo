@@ -6,7 +6,6 @@ import Animated, { Keyframe } from 'react-native-reanimated'
 import { BlurDialogOverlay } from '@/components/blur-dialog-overlay'
 
 import { acceptInvitation, declineInvitation } from '@/data/client/mutations'
-import { getInvitationsByEmail } from '@/data/client/queries'
 import { runMutation } from '@/lib/alerts'
 import { useTranslation } from '@/lib/i18n'
 import {
@@ -90,12 +89,9 @@ export function InvitationDialog({
 
   async function handleAccept() {
     if (!current) return
-    const rows = await getInvitationsByEmail(userEmail.toLowerCase())
-    const organizationId = rows.find(r => r.id === current.id)?.organizationId
-
     await runMutation(() => acceptInvitation(userId, userEmail, current.id), {
       onSuccess: async () => {
-        if (organizationId) setSelectedOrgId(organizationId)
+        setSelectedOrgId(current.organizationId)
         toast.show({
           variant: 'success',
           label: t('organization.joinedOrg', { name: current.orgName })

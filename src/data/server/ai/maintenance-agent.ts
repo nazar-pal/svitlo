@@ -3,12 +3,12 @@ import { createGoogle, type GoogleProviderSettings } from '@ai-sdk/google'
 
 import { env } from '@/env'
 
-export const MAINTENANCE_MODEL_ID = 'gemini-3.5-flash-lite'
+const MAINTENANCE_MODEL_ID = 'gemini-3.5-flash-lite'
 
 /**
- * Google bills every request, so outside production the real API is reached
- * only when AI_ALLOW_PAID_CALLS is 'true'. AI_STUB_URL wins over that and is
- * always called with a fake key. Returns null when the AI is turned off.
+ * Google bills every request, so a development server reaches the real API only
+ * when AI_ALLOW_PAID_CALLS is 'true'. AI_STUB_URL wins over that and is always
+ * called with a fake key. Returns null when the AI is turned off.
  */
 export function resolveGoogleSettings(): GoogleProviderSettings | null {
   if (__DEV__) {

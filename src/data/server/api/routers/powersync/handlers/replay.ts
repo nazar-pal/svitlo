@@ -40,8 +40,9 @@ export function replayShieldNotFound<T extends CheckResult>(
  * When the shared check rejects the replay because the row already exists
  * (e.g. unique constraint trips `USER_ALREADY_ASSIGNED`), translate that
  * into a silent ok so the sync queue advances past the already-applied
- * insert. Callers that need a second fetch to confirm the replay is owned
- * by the caller (sessions) inspect the result themselves.
+ * insert. Three handlers recognise a replayed insert themselves: sessions looks
+ * the row up by id, to confirm that the caller owns it, members looks up the
+ * membership, and invitations treats two codes as a replay.
  */
 export function replayShieldAlreadyExists<T extends CheckResult>(
   result: T,

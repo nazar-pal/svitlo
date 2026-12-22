@@ -23,9 +23,9 @@ export interface SyncState {
 }
 
 /**
- * PowerSync reports `connecting` for as long as it keeps retrying, and holds
- * on to an error until a later sync or upload succeeds. An expired session and
- * a lost network explain such an error, so they are checked before it.
+ * PowerSync holds on to an error until a later sync or upload succeeds, also
+ * while it retries. An expired session and a lost network explain such an
+ * error, so they are checked before it.
  */
 export function deriveSyncState(input: SyncStateInput): SyncState {
   if (input.sessionStatus === 'expired' && !input.connected)

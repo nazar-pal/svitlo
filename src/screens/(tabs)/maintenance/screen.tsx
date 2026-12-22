@@ -150,14 +150,18 @@ function NoMaintenance({
     )
 
   // With several generators in scope there is no single one to add a task to.
-  const [generatorId, ...otherIds] = generatorIdsInScope
-  const hasSingleTarget = generatorId !== undefined && otherIds.length === 0
+  const generatorId =
+    generatorIdsInScope.length === 1 ? generatorIdsInScope[0] : undefined
   return (
     <EmptyState
       {...shared}
       description={t('maintenanceTab.noMaintenanceDesc')}
-      actionLabel={hasSingleTarget ? t('screens.newTask') : undefined}
-      onAction={() => router.push(`/generator/${generatorId}/create-template`)}
+      actionLabel={generatorId ? t('screens.newTask') : undefined}
+      onAction={
+        generatorId
+          ? () => router.push(`/generator/${generatorId}/create-template`)
+          : undefined
+      }
     />
   )
 }

@@ -87,14 +87,17 @@ describe('POST /api/waitlist', () => {
   })
 
   it('does not let one caller use up the daily limit for everyone', async () => {
-    await database.insert(rateLimits).values({
-      key: 'waitlist:day:203.0.113.7',
-      count: 20,
-      windowStartedAt: new Date()
-    })
+    const windowStartedAt = new Date()
+    await database.insert(rateLimits).values([
+      { key: 'waitlist:day:203.0.113.7', count: 20, windowStartedAt },
+      { key: 'waitlist:all', count: 499, windowStartedAt }
+    ])
 
     expect((await join({ 'x-real-ip': '203.0.113.7' })).status).toBe(429)
     expect((await join({ 'x-real-ip': '203.0.113.8' })).status).toBe(200)
+    // That was the last shared slot of the day.
+    expect((await join({ 'x-real-ip': '203.0.113.9' })).status).toBe(429)
+    expect(mockCreateContact).toHaveBeenCalledTimes(1)
   })
 
   it('answers 503 when Resend is not configured', async () => {

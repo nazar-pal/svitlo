@@ -247,7 +247,7 @@ describe('useGeneratorScope', () => {
     expect(result.current.visibleGeneratorIds.has(IDS.generator)).toBe(true)
   })
 
-  it('keeps unchanged rows stable across writes', async () => {
+  it('passes a row comparator to every query', async () => {
     setupMocks()
     mockQueryOptions.length = 0
 

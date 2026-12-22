@@ -137,7 +137,7 @@ describe('buildGeneratorListModel', () => {
       generators: [
         gen('g3', { createdAt: '2026-01-03T00:00:00.000Z' }),
         // Same instant as g1, spelled the way a synced row spells it.
-        gen('g2', { createdAt: '2026-01-01 00:00:00Z' }),
+        gen('g2', { createdAt: '2026-01-01T00:00:00.000000Z' }),
         gen('g1', { createdAt: '2026-01-01T00:00:00.000Z' })
       ],
       allSessions: [],

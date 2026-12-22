@@ -48,10 +48,10 @@ export function toMaintenanceInput(item: EditableItem): MaintenanceInput {
     description: item.description || undefined,
     triggerType: item.triggerType,
     triggerHoursInterval: usesHours(item.triggerType)
-      ? (parseDecimal(item.hoursText) ?? NaN)
+      ? parseDecimal(item.hoursText)
       : undefined,
     triggerCalendarDays: usesCalendar(item.triggerType)
-      ? (parseDecimal(item.daysText) ?? NaN)
+      ? parseDecimal(item.daysText)
       : undefined,
     isOneTime: item.isOneTime
   }

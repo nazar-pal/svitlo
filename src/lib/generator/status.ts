@@ -1,4 +1,4 @@
-import { addHours, parseISO } from 'date-fns'
+import { addHours, compareAsc, parseISO } from 'date-fns'
 
 import type { ParseKeys } from 'i18next'
 
@@ -90,15 +90,12 @@ export function computeGeneratorStatus(
 function findOpenSession(
   sessions: readonly GeneratorSession[]
 ): GeneratorSession | null {
-  return sessions
-    .filter(s => !s.stoppedAt)
-    .reduce<GeneratorSession | null>(
-      (earliest, s) =>
-        earliest && parseISO(earliest.startedAt) <= parseISO(s.startedAt)
-          ? earliest
-          : s,
-      null
-    )
+  return (
+    sessions
+      .filter(s => !s.stoppedAt)
+      .sort((a, b) => compareAsc(parseISO(a.startedAt), parseISO(b.startedAt)))
+      .at(0) ?? null
+  )
 }
 
 /** Total hours the generator has ever run, including an open session. */

@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm'
 
-import type { db as serverDb } from '@/data/server'
 import { setupServerHandlersFixture } from '@/data/server/api/routers/powersync/__tests__/handlers/fixture'
 import {
   IDS,
@@ -26,30 +25,6 @@ import {
 import { deleteAccount } from '../delete-account'
 
 const fixture = setupServerHandlersFixture()
-
-// PGlite's driver has no `batch`; neon-http runs one as a single transaction.
-// `transaction` throws, as it does on neon-http.
-function neonLikeDb(): typeof serverDb {
-  const { db, client } = fixture.testDb
-  const overrides: Record<PropertyKey, unknown> = {
-    batch: async (queries: PromiseLike<unknown>[]) => {
-      await client.exec('BEGIN')
-      try {
-        for (const query of queries) await query
-        await client.exec('COMMIT')
-      } catch (error) {
-        await client.exec('ROLLBACK')
-        throw error
-      }
-    },
-    transaction: () => {
-      throw new Error('No transactions support in neon-http driver')
-    }
-  }
-  return new Proxy(db as unknown as typeof serverDb, {
-    get: (target, key) => overrides[key] ?? Reflect.get(target, key)
-  })
-}
 
 async function seedCredentials(userId: string) {
   const now = new Date()
@@ -91,7 +66,7 @@ describe('deleteAccount', () => {
     await seedCredentials(IDS.member)
     await seedCredentials(IDS.admin)
 
-    await deleteAccount(neonLikeDb(), IDS.member)
+    await deleteAccount(fixture.makeCtx().db, IDS.member)
 
     expect(await findUser(IDS.member)).toMatchObject({
       name: 'Deleted user',
@@ -123,7 +98,7 @@ describe('deleteAccount', () => {
     await seedRecord(db, IDS.member)
     await seedInvitation(db)
 
-    await deleteAccount(neonLikeDb(), IDS.admin)
+    await deleteAccount(fixture.makeCtx().db, IDS.admin)
 
     for (const table of [
       organizations,
@@ -145,7 +120,7 @@ describe('deleteAccount', () => {
       .set({ emailVerified: false })
       .where(eq(user.id, IDS.outsider))
 
-    await deleteAccount(neonLikeDb(), IDS.outsider)
+    await deleteAccount(fixture.makeCtx().db, IDS.outsider)
 
     expect(await db.select().from(invitations)).toHaveLength(1)
   })
@@ -156,7 +131,9 @@ describe('deleteAccount', () => {
       `ALTER TABLE "user" ADD CONSTRAINT refuse_tombstones CHECK (name <> 'Deleted user')`
     )
 
-    await expect(deleteAccount(neonLikeDb(), IDS.admin)).rejects.toThrow()
+    await expect(
+      deleteAccount(fixture.makeCtx().db, IDS.admin)
+    ).rejects.toThrow()
     await db.execute(`ALTER TABLE "user" DROP CONSTRAINT refuse_tombstones`)
 
     expect(await db.select().from(organizations)).toHaveLength(1)
@@ -164,8 +141,8 @@ describe('deleteAccount', () => {
   })
 
   it('can be repeated after it already succeeded', async () => {
-    await deleteAccount(neonLikeDb(), IDS.member)
-    await deleteAccount(neonLikeDb(), IDS.member)
+    await deleteAccount(fixture.makeCtx().db, IDS.member)
+    await deleteAccount(fixture.makeCtx().db, IDS.member)
 
     expect(await findUser(IDS.member)).toMatchObject({ name: 'Deleted user' })
   })

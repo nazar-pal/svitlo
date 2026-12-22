@@ -43,10 +43,14 @@ export default function HomeScreen() {
   else if (
     items.length > 0 &&
     !items.some(item => item.generator.id === selected.id)
-  )
-    // The carousel falls back to the first page. Pin it, or a generator that
-    // sorts before it later would take its place under the user's finger.
-    setSelected({ param: generatorParam, id: items[0].generator.id })
+  ) {
+    // Pin what the carousel shows, or a generator that sorts before it later
+    // would take its place under the user's finger. The last one swiped to
+    // comes first, so switching organizations and back returns to it.
+    const storedId = storage.getString(LAST_GENERATOR_KEY)
+    const shown = items.find(item => item.generator.id === storedId) ?? items[0]
+    setSelected({ param: generatorParam, id: shown.generator.id })
+  }
 
   function handleSelect(generatorId: string) {
     setSelected({ param: generatorParam, id: generatorId })
@@ -64,7 +68,7 @@ export default function HomeScreen() {
           options={{
             title: t('tabs.home'),
             headerTitle: undefined,
-            headerLargeTitle: false,
+            headerLargeTitleEnabled: false,
             headerRight: undefined
           }}
         />
@@ -93,7 +97,7 @@ export default function HomeScreen() {
         options={{
           title: t('tabs.home'),
           headerTitle: undefined,
-          headerLargeTitle: false,
+          headerLargeTitleEnabled: false,
           headerRight: admin
             ? () => (
                 <Host matchContents>

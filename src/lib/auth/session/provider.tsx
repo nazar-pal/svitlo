@@ -53,10 +53,8 @@ function confirmDestructiveSignOut(message: string): Promise<boolean> {
 // the screens that offer sign-out as the way out.
 async function countPendingChanges(): Promise<number | 'unknown'> {
   try {
-    const [{ count }] = await withTimeout(
-      powersync.getAll<{ count: number }>(
-        'SELECT COUNT(*) as count FROM ps_crud'
-      ),
+    const { count } = await withTimeout(
+      powersync.getUploadQueueStats(),
       PENDING_COUNT_TIMEOUT_MS
     )
     return count
@@ -138,8 +136,7 @@ export function AuthSessionProvider({
       }
       revalidationInFlightRef.current = true
       const epoch = epochRef.current
-      const isStale = () =>
-        epoch !== epochRef.current || rerunRequestedRef.current
+      const signedOutSince = () => epoch !== epochRef.current
 
       async function adoptSession(userId: string) {
         const owner =
@@ -149,7 +146,7 @@ export function AuthSessionProvider({
         // A different account must never take over this device's local data and
         // upload queue. Only signing out releases them.
         if (owner && owner.userId !== userId) {
-          if (epoch === epochRef.current)
+          if (!signedOutSince())
             dispatch({ type: 'REVALIDATED_EXPIRED', identity: owner })
           return
         }
@@ -159,20 +156,28 @@ export function AuthSessionProvider({
           dispatch({ type: 'REVALIDATED_NOOP' })
           return
         }
-        if (epoch !== epochRef.current) return
+        if (signedOutSince()) return
         const identity = owner ?? (await storage.write(userId))
         ownerRef.current = identity
         dispatch({ type: 'REVALIDATED_VALID', identity })
       }
 
+      async function checkSession() {
+        if (session?.user.id) return adoptSession(session.user.id)
+        if (!(await runtime.isOnline())) {
+          dispatch({ type: 'REVALIDATED_NOOP' })
+          return
+        }
+        const { data, error } = await runtime.getSession()
+        if (data?.user?.id) return adoptSession(data.user.id)
+        if (error) throw error
+        // A sign-out or a requested rerun supersedes this answer.
+        if (signedOutSince() || rerunRequestedRef.current) return
+        dispatch({ type: 'REVALIDATED_EXPIRED' })
+      }
+
       try {
-        if (session?.user.id) await adoptSession(session.user.id)
-        else if (await runtime.isOnline()) {
-          const result = await runtime.getSession()
-          if (result.data?.user?.id) await adoptSession(result.data.user.id)
-          else if (result.error) throw result.error
-          else if (!isStale()) dispatch({ type: 'REVALIDATED_EXPIRED' })
-        } else dispatch({ type: 'REVALIDATED_NOOP' })
+        await checkSession()
         retryDelayRef.current = FIRST_RETRY_DELAY_MS
       } catch (error) {
         // Not an answer about the session, so leave the status alone.

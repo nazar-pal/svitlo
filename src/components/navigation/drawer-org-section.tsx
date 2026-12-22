@@ -92,47 +92,13 @@ export function DrawerOrgSection({ navigation }: DrawerOrgSectionProps) {
                     </ListGroup.ItemTitle>
                   </ListGroup.ItemContent>
                 </ListGroup.Item>
-                <Host matchContents>
-                  <SwiftMenu
-                    label={
-                      <SwiftImage
-                        systemName="ellipsis"
-                        modifiers={[
-                          frame({ width: 44, height: 44 }),
-                          contentShape(shapes.rectangle())
-                        ]}
-                      />
-                    }
-                    modifiers={[
-                      accessibilityLabel(`${t('common.actions')}, ${org.name}`)
-                    ]}
-                  >
-                    {isAdmin(org.id) ? (
-                      <>
-                        <SwiftButton
-                          label={t('drawer.rename')}
-                          systemImage="pencil"
-                          onPress={() =>
-                            router.push(`/organization/${org.id}/rename`)
-                          }
-                        />
-                        <SwiftButton
-                          label={t('drawer.delete')}
-                          systemImage="trash"
-                          role="destructive"
-                          onPress={() => setDeleteOrgId(org.id)}
-                        />
-                      </>
-                    ) : (
-                      <SwiftButton
-                        label={t('drawer.leave')}
-                        systemImage="rectangle.portrait.and.arrow.right"
-                        role="destructive"
-                        onPress={() => setLeaveOrgId(org.id)}
-                      />
-                    )}
-                  </SwiftMenu>
-                </Host>
+                <OrgActionsMenu
+                  orgName={org.name}
+                  isAdmin={isAdmin(org.id)}
+                  onRename={() => router.push(`/organization/${org.id}/rename`)}
+                  onDelete={() => setDeleteOrgId(org.id)}
+                  onLeave={() => setLeaveOrgId(org.id)}
+                />
               </View>
             </View>
           ))}
@@ -181,5 +147,63 @@ export function DrawerOrgSection({ navigation }: DrawerOrgSectionProps) {
         }}
       />
     </>
+  )
+}
+
+interface OrgActionsMenuProps {
+  orgName: string
+  isAdmin: boolean
+  onRename: () => void
+  onDelete: () => void
+  onLeave: () => void
+}
+
+function OrgActionsMenu({
+  orgName,
+  isAdmin,
+  onRename,
+  onDelete,
+  onLeave
+}: OrgActionsMenuProps) {
+  const { t } = useTranslation()
+
+  return (
+    <Host matchContents>
+      <SwiftMenu
+        label={
+          <SwiftImage
+            systemName="ellipsis"
+            modifiers={[
+              frame({ width: 44, height: 44 }),
+              contentShape(shapes.rectangle())
+            ]}
+          />
+        }
+        modifiers={[accessibilityLabel(`${t('common.actions')}, ${orgName}`)]}
+      >
+        {isAdmin ? (
+          <>
+            <SwiftButton
+              label={t('drawer.rename')}
+              systemImage="pencil"
+              onPress={onRename}
+            />
+            <SwiftButton
+              label={t('drawer.delete')}
+              systemImage="trash"
+              role="destructive"
+              onPress={onDelete}
+            />
+          </>
+        ) : (
+          <SwiftButton
+            label={t('drawer.leave')}
+            systemImage="rectangle.portrait.and.arrow.right"
+            role="destructive"
+            onPress={onLeave}
+          />
+        )}
+      </SwiftMenu>
+    </Host>
   )
 }

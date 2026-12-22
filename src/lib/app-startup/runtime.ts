@@ -1,4 +1,3 @@
-import type { PowerSyncBackendConnector } from '@powersync/react-native'
 import { reloadAppAsync } from 'expo'
 
 import { createPowerSyncConnector } from '@/lib/powersync/connector'
@@ -24,16 +23,8 @@ interface DefaultRuntimeOptions {
 export function createDefaultPowerSyncRuntime(
   opts: DefaultRuntimeOptions
 ): PowerSyncRuntime {
-  let connector: PowerSyncBackendConnector | null = null
   let connected = false
   let listenerRegistered = false
-
-  function disconnectIfConnected() {
-    if (!connected) return
-    powersync.disconnect()
-    connector = null
-    connected = false
-  }
 
   return {
     async init() {
@@ -69,22 +60,23 @@ export function createDefaultPowerSyncRuntime(
     },
     connect() {
       if (connected) return
-      connector = createPowerSyncConnector({
-        onAuthExpired: opts.onAuthExpired,
-        outbox: opts.outbox
-      })
       // connect() is fire-and-forget per PowerSync docs
-      powersync.connect(connector)
+      powersync.connect(
+        createPowerSyncConnector({
+          onAuthExpired: opts.onAuthExpired,
+          outbox: opts.outbox
+        })
+      )
       connected = true
     },
     disconnect() {
-      disconnectIfConnected()
+      if (!connected) return
+      powersync.disconnect()
+      connected = false
     },
     async hasLocalData() {
       if (powersync.currentStatus.hasSynced) return true
-      const [{ count }] = await powersync.getAll<{ count: number }>(
-        'SELECT COUNT(*) as count FROM ps_crud'
-      )
+      const { count } = await powersync.getUploadQueueStats()
       return count > 0
     },
     restartApp() {

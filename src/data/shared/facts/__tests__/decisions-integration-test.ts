@@ -109,7 +109,7 @@ describe('sessions decisions (async adapter)', () => {
     expect(result.facts.authzGenerator).toBeNull()
   })
 
-  it('deleteSession: surfaces session on success for defence-in-depth', async () => {
+  it('deleteSession: surfaces resolved session in facts on success', async () => {
     seedBaseScenario(testDb.db)
     seedGenerator(testDb.db)
     seedStoppedSession(testDb.db)

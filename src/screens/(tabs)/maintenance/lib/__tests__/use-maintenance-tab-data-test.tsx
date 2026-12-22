@@ -364,7 +364,7 @@ describe('useMaintenanceTabData', () => {
     })
   })
 
-  it('keeps unchanged rows stable across writes', async () => {
+  it('passes a row comparator to every query', async () => {
     setupMocks()
     mockQueryOptions.length = 0
 

@@ -16,7 +16,7 @@ export function TabStackLayout({
     <Stack
       screenOptions={{
         headerShown: true,
-        headerLargeTitle: true,
+        headerLargeTitleEnabled: true,
         headerLargeTitleShadowVisible: false,
         headerShadowVisible: false,
         headerLeft: () => <DrawerTriggerButton />

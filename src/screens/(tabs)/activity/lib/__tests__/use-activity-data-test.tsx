@@ -12,6 +12,7 @@ import {
   createTestDatabase,
   resetDatabase
 } from '@/data/client/mutations/__tests__/test-db'
+import { fakePowerSync } from '@/lib/hooks/__tests__/fake-powersync'
 
 let mockTestDb: Awaited<ReturnType<typeof createTestDatabase>>
 
@@ -27,11 +28,9 @@ jest.mock('@/lib/powersync/database', () => ({
 jest.mock('@/lib/powersync', () =>
   jest.requireActual('@/lib/powersync/differential')
 )
-jest.mock('@/lib/organization/use-user-orgs', () => ({
-  useUserOrgs: () => ({ isOrgsLoading: false })
-}))
 const mockScope = {
   userOrgs: [],
+  isOrgsLoading: false,
   admin: true,
   userId: 'user-1',
   availableGenerators: [],
@@ -44,40 +43,9 @@ jest.mock('@/lib/generator/use-generator-scope', () => ({
 }))
 
 const { PowerSyncContext } = jest.requireActual('@powersync/react')
-// Not exported by the package, hence the file path.
-const { CustomQuery } = jest.requireActual(
-  '../../../../../../node_modules/@powersync/shared-internals/lib/client/CustomQuery.js'
-)
 const {
   useActivityData
 }: typeof import('../use-activity-data') = require('../use-activity-data')
-
-/** Runs the SDK's real watched queries; `notifyWrite` stands in for a write. */
-function fakePowerSync() {
-  const onChangeHandlers = new Set<() => Promise<void>>()
-  const powersync = {
-    registerListener: () => () => {},
-    waitForReady: async () => {},
-    resolveTables: async () => ['generator_sessions'],
-    logger: { log: () => {} },
-    onChangeWithCallback: (
-      { onChange }: { onChange: () => Promise<void> },
-      { signal }: { signal: AbortSignal }
-    ) => {
-      onChangeHandlers.add(onChange)
-      signal.addEventListener('abort', () => onChangeHandlers.delete(onChange))
-      void onChange()
-    },
-    customQuery: (query: unknown) => new CustomQuery({ db: powersync, query })
-  }
-  return {
-    powersync,
-    notifyWrite: () =>
-      act(async () => {
-        for (const onChange of onChangeHandlers) await onChange()
-      })
-  }
-}
 
 beforeAll(async () => {
   mockTestDb = await createTestDatabase()
@@ -101,7 +69,7 @@ it('rebuilds the list only for writes that change its rows', async () => {
     .insert(generatorSessions)
     .values({ ...session, id: 'run-1' })
     .run()
-  const { powersync, notifyWrite } = fakePowerSync()
+  const { powersync, notifyWrite } = fakePowerSync('generator_sessions')
   let renders = 0
   const { result } = await renderHook(
     () => {

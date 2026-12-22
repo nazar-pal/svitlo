@@ -10,8 +10,8 @@ const NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000
  * account is a day old, a user without organizations is assumed to have deleted
  * or left them on purpose.
  */
-export async function provisionAccount<THKT extends PgQueryResultHKT>(
-  db: PgDatabase<THKT, typeof schema>,
+export async function provisionAccount(
+  db: PgDatabase<PgQueryResultHKT, typeof schema>,
   userId: string,
   now = new Date()
 ) {
@@ -31,8 +31,8 @@ export async function provisionAccount<THKT extends PgQueryResultHKT>(
     })
 }
 
-async function belongsToAnyOrganization<THKT extends PgQueryResultHKT>(
-  db: PgDatabase<THKT, typeof schema>,
+async function belongsToAnyOrganization(
+  db: PgDatabase<PgQueryResultHKT, typeof schema>,
   userId: string
 ) {
   const owned = await db.query.organizations.findFirst({

@@ -4,10 +4,10 @@
 // ai-repair-test / ai-schema-test files reach *past* the interface to the leaf
 // helpers; none of them ever build the handler closure.
 //
-// @orpc is ESM-only and can't be require()d in Jest's CJS runtime, so the oRPC
-// builder is shimmed: `protectedProcedure.input().output().handler(fn)` returns
-// `fn`, exposing the real handler from ai.ts for direct invocation. (The existing
-// AI tests shim `handler: () => ({})`, which discards the handler entirely.)
+// `../../orpc` loads the database and auth, so its procedure builder is shimmed:
+// `protectedProcedure.input().output().handler(fn)` returns `fn`, exposing the
+// real handler from ai.ts for direct invocation. (The existing AI tests shim
+// `handler: () => ({})`, which discards the handler entirely.)
 jest.mock('../../orpc', () => {
   const procedure = {
     errors: () => procedure,
@@ -22,10 +22,11 @@ jest.mock('@/data/server/ai/maintenance-agent', () => ({
   maintenanceAgent: { generate: jest.fn() }
 }))
 jest.mock('@/data/server/rate-limit', () => ({
-  consumeRateLimit: async () => true
+  consumeRateLimit: jest.fn(async () => true)
 }))
 
 import { maintenanceAgent } from '@/data/server/ai/maintenance-agent'
+import { consumeRateLimit } from '@/data/server/rate-limit'
 import { aiRouter } from '../ai'
 import type { MaintenanceSuggestion } from '@/data/shared/maintenance-suggestion'
 
@@ -86,7 +87,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  consoleErrorSpy.mockRestore()
+  jest.restoreAllMocks()
 })
 
 describe('suggestMaintenancePlan handler — prompt assembly', () => {
@@ -137,6 +138,26 @@ describe('suggestMaintenancePlan handler — prompt assembly', () => {
 
     const prompt = mockGenerate.mock.calls[0][0]
     expect(prompt).toContain('OUTPUT LANGUAGE: Ukrainian (uk)')
+  })
+})
+
+describe('suggestMaintenancePlan handler — AI turned off', () => {
+  it('returns the unavailable plan without using up the daily limit', async () => {
+    jest.mocked(consumeRateLimit).mockClear()
+    jest.replaceProperty(
+      jest.requireMock<{ maintenanceAgent: unknown }>(
+        '@/data/server/ai/maintenance-agent'
+      ),
+      'maintenanceAgent',
+      null
+    )
+
+    const result = await suggestMaintenancePlan({
+      input: { generatorModel: 'Honda EU2200i', locale: 'en' }
+    })
+
+    expect(result.unavailable).toBe(true)
+    expect(consumeRateLimit).not.toHaveBeenCalled()
   })
 })
 

@@ -149,4 +149,17 @@ describe('SyncStatusIndicator', () => {
     )
     expect(queryByText('Changes not saved')).not.toBeNull()
   })
+
+  it('announces a second refusal of the same item again', async () => {
+    let now = 0
+    const outbox = createSyncOutbox({ now: () => ++now })
+    outbox.clear()
+    await renderIndicator(outbox)
+
+    await act(() => outbox.recordRejection(rejectedRun))
+    expect(showToast).toHaveBeenCalledTimes(1)
+
+    await act(() => outbox.recordRejection(rejectedRun))
+    expect(showToast).toHaveBeenCalledTimes(2)
+  })
 })

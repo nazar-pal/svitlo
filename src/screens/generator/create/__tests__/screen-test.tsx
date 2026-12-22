@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import {
   act,
   fireEvent,
@@ -14,6 +15,7 @@ import { createGeneratorWithMaintenance } from '@/data/client/mutations'
 import CreateGeneratorScreen from '../screen'
 
 const mockBack = jest.fn()
+const mockPush = jest.fn()
 interface MockHeaderOptions {
   headerLeft?: () => ReactNode
   headerRight?: () => ReactNode
@@ -63,7 +65,7 @@ jest.mock('expo-router', () => {
   }
   return {
     Stack: { Screen },
-    useRouter: () => ({ back: mockBack, push: () => {} })
+    useRouter: () => ({ back: mockBack, push: mockPush })
   }
 })
 jest.mock('@/components/navigation/header-submit-button', () => {
@@ -283,6 +285,20 @@ it('points at a task without a name instead of dropping it', async () => {
   expect(createMock).not.toHaveBeenCalled()
   expect(screen.getByText('Must not be empty')).toBeTruthy()
   expect(screen.getByText(/Some maintenance tasks are incomplete/)).toBeTruthy()
+})
+
+it('stops asking to sign in again once Sign In is pressed', async () => {
+  const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
+  mockPort.requestPlan.mockRejectedValue(new ORPCError('UNAUTHORIZED'))
+  await openDetails()
+  await fireEvent.press(screen.getByText('Auto-fill with AI'))
+  await screen.findByText('Sign in again to use AI suggestions.')
+  warnSpy.mockRestore()
+
+  await fireEvent.press(screen.getByText('Sign In'))
+  expect(mockPush).toHaveBeenCalledWith('/(protected)/re-auth')
+  expect(screen.queryByText('Sign in again to use AI suggestions.')).toBeNull()
+  expect(screen.getByText('Auto-fill with AI')).toBeTruthy()
 })
 
 it('starting over drops the plan and its limits', async () => {

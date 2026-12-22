@@ -20,7 +20,7 @@ export async function createTestServerDatabase() {
   await createTables()
   await applyTriggers()
 
-  return { db: Object.assign(drizzleDb, { batch }), client }
+  return { db: Object.assign(drizzleDb, { batch, transaction }), client }
 }
 
 // neon-http's `db.batch` (one transaction) does not exist on the PGlite
@@ -36,6 +36,12 @@ async function batch(queries: readonly PromiseLike<unknown>[]) {
     throw error
   }
   return results
+}
+
+// neon-http has no interactive transactions, so code under test must not use
+// them.
+function transaction(): never {
+  throw new Error('No transactions support in neon-http driver')
 }
 
 export async function resetServerDatabase() {

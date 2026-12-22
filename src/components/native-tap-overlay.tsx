@@ -32,7 +32,10 @@ interface Props {
   onPress?: () => void
   disabled?: boolean
   className?: string
-  /** Replaces the text of the children for VoiceOver. */
+  /**
+   * VoiceOver label for the button. Before iOS 26 it replaces the text of the
+   * children; on iOS 26 they stay readable beside the button.
+   */
   accessibilityLabel?: string
   /**
    * Label for the iOS 26 button alone, whose siblings stay readable. Older

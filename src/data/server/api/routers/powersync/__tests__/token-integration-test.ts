@@ -25,7 +25,6 @@ jest.mock('jose', () => ({
     }
   }
 }))
-jest.mock('@orpc/server', () => ({ ORPCError: class extends Error {} }))
 jest.mock('../../../orpc', () => {
   const procedure = {
     input: () => procedure,

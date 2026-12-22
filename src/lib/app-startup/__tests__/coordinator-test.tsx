@@ -50,7 +50,7 @@ jest.mock('heroui-native', () => {
 
 jest.mock('@/lib/powersync/database', () => ({
   powersync: {
-    getAll: jest.fn(async () => [{ count: 0 }]),
+    getUploadQueueStats: jest.fn(async () => ({ count: 0, size: null })),
     disconnectAndClear: jest.fn(async () => {})
   }
 }))

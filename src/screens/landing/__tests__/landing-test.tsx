@@ -1,6 +1,5 @@
 import React from 'react'
 
-import NativeLandingScreen from '../index.native'
 import LandingScreen from '../screen'
 
 // Loaded with require because @types/react-dom is not installed.
@@ -68,9 +67,5 @@ describe('LandingScreen', () => {
 
     expect(html).toMatch(/<title>Svitlo[^<]+<\/title>/)
     expect(html).toMatch(/<meta name="description" content="[^"]+"/)
-  })
-
-  it('renders nothing in the iOS app', () => {
-    expect(renderToStaticMarkup(<NativeLandingScreen />)).toBe('')
   })
 })

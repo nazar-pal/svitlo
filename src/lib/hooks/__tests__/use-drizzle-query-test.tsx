@@ -12,6 +12,8 @@ import {
 } from '@/data/client/mutations/__tests__/test-db'
 import { differential } from '@/lib/powersync/differential'
 
+import { fakePowerSync } from './fake-powersync'
+
 // `@powersync/react-native` loads native modules, but it re-exports this hook.
 jest.mock('@powersync/react-native', () => ({
   useQuery: jest.requireActual('@powersync/react').useQuery
@@ -19,10 +21,6 @@ jest.mock('@powersync/react-native', () => ({
 jest.mock('@/lib/powersync/database', () => ({ db: null }))
 
 const { PowerSyncContext } = jest.requireActual('@powersync/react')
-// Not exported by the package, hence the file path.
-const { CustomQuery } = jest.requireActual(
-  '../../../../node_modules/@powersync/shared-internals/lib/client/CustomQuery.js'
-)
 const {
   useDrizzleQuery
 }: typeof import('../use-drizzle-query') = require('../use-drizzle-query')
@@ -30,39 +28,11 @@ const {
 type TestDb = Awaited<ReturnType<typeof createTestDatabase>>
 let testDb: TestDb
 
-/** Runs the SDK's real watched queries; `notifyWrite` stands in for a write. */
-function fakePowerSync() {
-  const onChangeHandlers = new Set<() => Promise<void>>()
-  const powersync = {
-    registerListener: () => () => {},
-    waitForReady: async () => {},
-    resolveTables: async () => ['generators'],
-    logger: { log: () => {} },
-    onChangeWithCallback: (
-      { onChange }: { onChange: () => Promise<void> },
-      { signal }: { signal: AbortSignal }
-    ) => {
-      onChangeHandlers.add(onChange)
-      signal.addEventListener('abort', () => onChangeHandlers.delete(onChange))
-      void onChange()
-    },
-    customQuery: (query: unknown) => new CustomQuery({ db: powersync, query })
-  }
-  return {
-    powersync,
-    watchedQueries: () => onChangeHandlers.size,
-    notifyWrite: () =>
-      act(async () => {
-        for (const onChange of onChangeHandlers) await onChange()
-      })
-  }
-}
-
 async function renderGeneratorQuery(
   initialId: string | null,
   options?: DifferentialHookOptions<Generator>
 ) {
-  const { powersync, ...controls } = fakePowerSync()
+  const { powersync, ...controls } = fakePowerSync('generators')
   let renders = 0
   const view = await renderHook(
     ({ id }: { id: string | null }) => {

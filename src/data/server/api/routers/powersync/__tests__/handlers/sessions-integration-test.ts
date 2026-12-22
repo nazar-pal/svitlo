@@ -691,6 +691,30 @@ describe('handleGeneratorSessions', () => {
   })
 
   it.each([
+    { stoppedAt: '2026-01-15T18:04:00Z', expected: { ok: true } },
+    {
+      stoppedAt: '2026-01-15T18:06:00Z',
+      expected: { ok: false, error: 'END_TIME_IN_FUTURE' }
+    }
+  ])(
+    'update: tolerates a phone clock up to 5 minutes ahead ($stoppedAt)',
+    async ({ stoppedAt, expected }) => {
+      await seedSession(fixture.testDb.db, IDS.admin, {
+        stoppedAt: new Date('2026-01-15T13:00:00Z')
+      })
+      const result = await handleGeneratorSessions(
+        fixture.makeCtx({
+          op: 'update',
+          id: IDS.session,
+          now: () => NOW,
+          data: { stopped_at: stoppedAt }
+        })
+      )
+      expect(result).toEqual(expected)
+    }
+  )
+
+  it.each([
     { owner: 'admin', startedBy: IDS.admin, ok: false },
     { owner: 'the member', startedBy: IDS.member, ok: true }
   ])(

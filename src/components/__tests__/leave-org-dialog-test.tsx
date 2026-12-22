@@ -1,66 +1,10 @@
 import { fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
 
-jest.mock('heroui-native', () => {
-  const { Pressable, Text, View } = jest.requireActual('react-native')
-  function Dialog({
-    isOpen,
-    children
-  }: {
-    isOpen: boolean
-    onOpenChange?: (open: boolean) => void
-    children: React.ReactNode
-  }) {
-    return isOpen ? <View>{children}</View> : null
-  }
-  function DialogPortal({ children }: { children: React.ReactNode }) {
-    return <View>{children}</View>
-  }
-  function DialogOverlay({ children }: { children: React.ReactNode }) {
-    return <View>{children}</View>
-  }
-  function DialogContent({ children }: { children: React.ReactNode }) {
-    return <View>{children}</View>
-  }
-  function DialogClose() {
-    return null
-  }
-  function DialogTitle({ children }: { children: React.ReactNode }) {
-    return <Text>{children}</Text>
-  }
-  function DialogDescription({ children }: { children: React.ReactNode }) {
-    return <Text>{children}</Text>
-  }
-  Dialog.Portal = DialogPortal
-  Dialog.Overlay = DialogOverlay
-  Dialog.Content = DialogContent
-  Dialog.Close = DialogClose
-  Dialog.Title = DialogTitle
-  Dialog.Description = DialogDescription
-  function Button({
-    children,
-    onPress,
-    isDisabled
-  }: {
-    children: React.ReactNode
-    onPress?: () => void
-    isDisabled?: boolean
-  }) {
-    return (
-      <Pressable
-        disabled={isDisabled}
-        onPress={() => !isDisabled && onPress?.()}
-      >
-        <Text>{children}</Text>
-      </Pressable>
-    )
-  }
-  return {
-    Dialog,
-    Button,
-    useToast: () => ({ toast: { show: jest.fn() } })
-  }
-})
+jest.mock(
+  'heroui-native',
+  () => jest.requireActual('./mock-dialog').mockDialogModule
+)
 
 jest.mock('expo-blur', () => ({ BlurView: 'BlurView' }))
 

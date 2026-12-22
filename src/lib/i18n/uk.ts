@@ -9,7 +9,7 @@ type TranslationSchema = {
         `${infer Base}_one` | `${infer Base}_other`
         ? `${Base}_few` | `${Base}_many`
         : never
-    ]?: string
+    ]: string
   }
 }
 
@@ -244,12 +244,12 @@ export const uk = {
     oneTimeTask: 'Одноразове завдання',
     noTemplates: 'Немає шаблонів обслуговування',
     neverPerformed: 'Ніколи не виконувалось',
-    onceAtHours: 'Одноразово через {{hours}} год',
+    onceAtHours: 'Одноразово через {{hours}}\u00a0год',
     onceAtDays: 'Одноразово через {{days}}\u00a0дн.',
-    onceAtBoth: 'Одноразово через {{hours}} год або {{days}}\u00a0дн.',
-    everyHours: 'Кожні {{hours}} год',
+    onceAtBoth: 'Одноразово через {{hours}}\u00a0год або {{days}}\u00a0дн.',
+    everyHours: 'Кожні {{hours}}\u00a0год',
     everyDays: 'Кожні {{days}}\u00a0дн.',
-    everyBoth: '{{hours}} год або {{days}}\u00a0дн.',
+    everyBoth: '{{hours}}\u00a0год або {{days}}\u00a0дн.',
     last: 'Останнє: {{date}}',
     schedule: 'Розклад',
     nextDue: 'Наступне обслуговування',

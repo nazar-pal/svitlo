@@ -16,12 +16,12 @@ import {
 import { formatDate, useTranslation } from '@/lib/i18n'
 import { useAuthedParams } from '@/lib/hooks/use-authed-params'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
+import { useNow } from '@/lib/hooks/use-now'
 import {
   computeAllMaintenanceItems,
   formatMaintenanceLabel,
   formatScheduleLabel
 } from '@/lib/maintenance/due'
-import { useNow } from '@/lib/utils/use-now'
 
 export default function MaintenanceScreen() {
   const { t } = useTranslation()

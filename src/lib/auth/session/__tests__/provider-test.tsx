@@ -3,7 +3,7 @@ import React, { useSyncExternalStore } from 'react'
 
 jest.mock('@/lib/powersync/database', () => ({
   powersync: {
-    getAll: jest.fn(async () => [{ count: 0 }]),
+    getUploadQueueStats: jest.fn(async () => ({ count: 0, size: null })),
     disconnectAndClear: jest.fn(async () => {})
   }
 }))
@@ -39,7 +39,7 @@ import type { IdentityStorage } from '../storage'
 
 const disconnectAndSignOutMock = jest.mocked(disconnectAndSignOut)
 const confirmMock = jest.mocked(confirmDestructive)
-const getAllMock = jest.mocked(powersync.getAll)
+const queueStatsMock = jest.mocked(powersync.getUploadQueueStats)
 
 interface FakeRuntimeHandle {
   runtime: SessionRuntime
@@ -434,7 +434,7 @@ describe('AuthSessionProvider', () => {
   })
 
   it('asks before dropping unsynced changes and keeps the session on cancel', async () => {
-    getAllMock.mockResolvedValueOnce([{ count: 3 }])
+    queueStatsMock.mockResolvedValueOnce({ count: 3, size: null })
     confirmMock.mockImplementationOnce((_title, _message, options) =>
       options?.onCancel?.()
     )
@@ -451,7 +451,7 @@ describe('AuthSessionProvider', () => {
 
   it('warns, then signs out and resets the database when it cannot be opened', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {})
-    getAllMock.mockRejectedValueOnce(new Error('database is corrupted'))
+    queueStatsMock.mockRejectedValueOnce(new Error('database is corrupted'))
     disconnectAndSignOutMock.mockResolvedValueOnce({ databaseCleared: false })
     confirmMock.mockImplementationOnce((_title, _message, options) =>
       options?.onConfirm?.()
@@ -472,7 +472,7 @@ describe('AuthSessionProvider', () => {
   it('does not wait forever for a database that never opens', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {})
     const { result } = await renderSignedIn()
-    getAllMock.mockReturnValueOnce(new Promise(() => {}))
+    queueStatsMock.mockReturnValueOnce(new Promise(() => {}))
     jest.useFakeTimers()
     try {
       await act(async () => {
@@ -486,28 +486,28 @@ describe('AuthSessionProvider', () => {
   })
 
   it('discardLocalAccount() signs out without asking, once for overlapping calls', async () => {
-    getAllMock.mockResolvedValueOnce([{ count: 3 }])
+    queueStatsMock.mockResolvedValueOnce({ count: 3, size: null })
     const { result } = await renderSignedIn()
 
     await act(async () => {
       const { discardLocalAccount } = result.current
       await Promise.all([discardLocalAccount(), discardLocalAccount()])
     })
-    getAllMock.mockReset().mockResolvedValue([{ count: 0 }])
+    queueStatsMock.mockReset().mockResolvedValue({ count: 0, size: null })
 
     expect(confirmMock).not.toHaveBeenCalled()
     expect(disconnectAndSignOutMock).toHaveBeenCalledTimes(1)
     expect(result.current.phase).toBe('anonymous')
   })
 
-  it('does not re-adopt a stale session after an offline sign-out', async () => {
+  it('does not re-adopt a session that arrives after sign-out', async () => {
     const { result, fake, storage } = await renderSignedIn()
 
     await act(async () => {
       await result.current.signOut()
     })
-    // The request failed, so Better Auth still shows the old session, but its
-    // cookie is gone.
+    // A session response that was already on its way can arrive after sign-out
+    // has removed the cookie, so Better Auth shows the old session again.
     fake.hasStoredSession.mockResolvedValue(false)
     await act(async () => fake.emitForeground())
 
@@ -631,6 +631,47 @@ describe('AuthSessionProvider', () => {
         await jest.advanceTimersByTimeAsync(5_000)
       })
       expect(result.current.status).toBe('valid')
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('waits longer after each failed check and starts over after a success', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+    jest.useFakeTimers()
+    const advance = (ms: number) =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(ms)
+      })
+    try {
+      const failure = new TypeError('Network request failed')
+      const fake = createFakeRuntime({ data: null, isPending: false })
+      fake.getSession
+        .mockResolvedValue({ data: validSession('user-1'), error: null })
+        .mockRejectedValueOnce(failure)
+        .mockRejectedValueOnce(failure)
+      const { result } = await renderHook(() => useAuthSession(), {
+        wrapper: makeWrapper(
+          fake.runtime,
+          createFakeStorage({ version: 1, userId: 'user-1' }).storage
+        )
+      })
+      await advance(0)
+      expect(fake.getSession).toHaveBeenCalledTimes(1)
+
+      await advance(5_000)
+      expect(fake.getSession).toHaveBeenCalledTimes(2)
+      await advance(5_000)
+      expect(fake.getSession).toHaveBeenCalledTimes(2)
+      await advance(5_000)
+      expect(fake.getSession).toHaveBeenCalledTimes(3)
+      expect(result.current.status).toBe('valid')
+
+      fake.getSession.mockRejectedValueOnce(failure)
+      await act(async () => fake.emitForeground())
+      expect(fake.getSession).toHaveBeenCalledTimes(4)
+      await advance(5_000)
+      expect(fake.getSession).toHaveBeenCalledTimes(5)
     } finally {
       jest.useRealTimers()
     }

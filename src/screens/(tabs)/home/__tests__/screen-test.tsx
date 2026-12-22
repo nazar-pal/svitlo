@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react-native'
+import { act, render, screen } from '@testing-library/react-native'
+import { Dimensions } from 'react-native'
 
 import { storage } from '@/lib/storage'
 
@@ -8,6 +9,10 @@ import HomeScreen from '../screen'
 let mockItems: { generator: { id: string } }[] = []
 let mockUserOrgs = [{ id: 'org-1' }]
 const mockScreenOptions = jest.fn()
+interface ScrollHandlers {
+  onMomentumEnd: (event: { contentOffset: { x: number } }) => void
+}
+let mockScrollHandlers: ScrollHandlers
 jest.mock('../lib/use-home-data', () => ({
   useHomeData: () => ({
     userId: 'user-1',
@@ -35,7 +40,10 @@ jest.mock('react-native-screens/experimental', () => {
   const { View } = jest.requireActual('react-native')
   return { SafeAreaView: View }
 })
-jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }))
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) =>
+    fn(...args)
+}))
 jest.mock('react-native-reanimated', () => {
   const { FlatList } = jest.requireActual('react-native')
   return {
@@ -43,7 +51,10 @@ jest.mock('react-native-reanimated', () => {
     default: { FlatList },
     scrollTo: jest.fn(),
     useAnimatedRef: () => ({ current: null }),
-    useAnimatedScrollHandler: () => jest.fn(),
+    useAnimatedScrollHandler: (handlers: ScrollHandlers) => {
+      mockScrollHandlers = handlers
+      return jest.fn()
+    },
     useSharedValue: (value: number) => ({ value })
   }
 })
@@ -81,6 +92,11 @@ function setOrder(...ids: string[]) {
     generator: { id, title: id },
     statusInfo: { status: 'available' }
   }))
+}
+
+function settleOnPage(page: number) {
+  const x = page * Dimensions.get('window').width
+  return act(() => mockScrollHandlers.onMomentumEnd({ contentOffset: { x } }))
 }
 
 beforeEach(() => {
@@ -121,6 +137,37 @@ it.each([undefined, 'generator-of-another-org'])(
     expect(storage.getString('last-home-generator')).toBe(stored)
   }
 )
+
+it('returns to the last viewed generator after switching organizations and back', async () => {
+  storage.set('last-home-generator', 'b')
+  setOrder('a', 'b')
+  const { rerender } = await render(<HomeScreen />)
+  expect(screen.getByTestId('active-card')).toHaveTextContent('b')
+
+  setOrder('x', 'y')
+  await rerender(<HomeScreen />)
+  expect(screen.getByTestId('active-card')).toHaveTextContent('x')
+
+  setOrder('a', 'b')
+  await rerender(<HomeScreen />)
+  expect(screen.getByTestId('active-card')).toHaveTextContent('b')
+})
+
+it('shows and remembers the generator the user swipes to', async () => {
+  setOrder('a', 'b')
+  await render(<HomeScreen />)
+
+  // Pages 2 and 3 are the middle copy of the looped a, b.
+  await settleOnPage(2)
+  expect(storage.getString('last-home-generator')).toBeUndefined()
+
+  await settleOnPage(3)
+  expect(screen.getByTestId('active-card')).toHaveTextContent('b')
+  expect(storage.getString('last-home-generator')).toBe('b')
+  expect(mockScreenOptions).toHaveBeenLastCalledWith(
+    expect.objectContaining({ title: 'b' })
+  )
+})
 
 it('offers to create or join an organization, with the header still shown', async () => {
   mockUserOrgs = []

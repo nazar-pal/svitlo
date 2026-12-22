@@ -75,14 +75,11 @@ export const handleOrganizationMembers: TableHandler = async ctx => {
     // Joining takes the invitee's own consent: nobody adds someone else.
     if (values.userId !== userId) return fail('Not authorized to add members')
 
-    const deleteOwnInvitations = db
-      .delete(invitations)
-      .where(
-        and(
-          eq(invitations.organizationId, orgId),
-          eq(sql`LOWER(${invitations.inviteeEmail})`, userEmail.toLowerCase())
-        )
-      )
+    const ownInvitations = and(
+      eq(invitations.organizationId, orgId),
+      eq(sql`LOWER(${invitations.inviteeEmail})`, userEmail.toLowerCase())
+    )
+    const deleteOwnInvitations = db.delete(invitations).where(ownInvitations)
 
     const lookup = serverLookup(db)
     const isMember = await lookup('orgMembership.hasForUserAndOrg', {
@@ -108,10 +105,7 @@ export const handleOrganizationMembers: TableHandler = async ctx => {
     if (!canClaimInvitations(caller)) return fail('Email not verified')
 
     const invitation = await db.query.invitations.findFirst({
-      where: and(
-        eq(invitations.organizationId, orgId),
-        eq(sql`LOWER(${invitations.inviteeEmail})`, userEmail.toLowerCase())
-      ),
+      where: ownInvitations,
       columns: { id: true }
     })
     if (!invitation) return fail('INVITATION_NOT_FOUND')

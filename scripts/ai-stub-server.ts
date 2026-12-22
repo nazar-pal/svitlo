@@ -5,13 +5,14 @@
  *   bun run scripts/ai-stub-server.ts [--port 8790]
  *     Answers from fixtures, picked by a word in the generator model:
  *     "generic" (no data found), "error" (HTTP 500), "slow" (answers after
- *     60 seconds, so the app times out); anything else succeeds.
+ *     60 seconds, so the server gives up first and the app says the AI is
+ *     unavailable); anything else succeeds.
  *
  *   bun run scripts/ai-stub-server.ts --queue .expo/ai-queue [--port 8790]
  *     Writes <id>.prompt.json and waits for <id>.answer.json next to it, which
  *     must hold a JSON object matching `responseSchema` in the prompt file. The
- *     id depends only on the prompt, so an answer that comes after the app gave
- *     up is used when the same request is made again.
+ *     id depends only on the prompt, so an answer that comes after the server
+ *     gave up is used when the same request is made again.
  */
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -140,7 +141,7 @@ async function answer(
   if (!abandoned.signal.aborted) sendPlan(response, researchedPlan)
 }
 
-/** Resolves to null once the app has given up on the request. */
+/** Resolves to null once the server has given up on the request. */
 async function waitForQueuedAnswer(
   directory: string,
   abandoned: AbortSignal,

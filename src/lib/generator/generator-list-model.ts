@@ -36,9 +36,9 @@ interface GeneratorListModel {
 }
 
 /**
- * The generators query has no order, and a synced edit moves a row to its end.
- * Compared as dates because a local row and its synced copy can spell the same
- * timestamp differently.
+ * The query orders `created_at` as text, but PowerSync pads synced timestamps
+ * to microseconds. A local row and a synced one created in the same millisecond
+ * differ as text, so compare them as dates and let the id break the tie.
  */
 function byCreation(a: Generator, b: Generator): number {
   return (

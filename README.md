@@ -347,12 +347,15 @@ src/
 | `bun run format:check`     | Prettier check                               |
 | `bun run lint`             | ESLint                                       |
 | `bun run typecheck`        | TypeScript type checking                     |
+| `bun run lint:unused`      | Unused files, exports and dependencies       |
 | `bun run test`             | Run all tests                                |
 | `bun run test:unit`        | Unit tests only                              |
 | `bun run test:integration` | Integration tests (in-memory databases) only |
 | `bun run e2e`              | End-to-end tests, see `.maestro/README.md`   |
 
-GitHub Actions runs these checks, Expo Doctor and the web and iOS exports on every pull request (`.github/workflows/ci.yml`).
+On every pull request, GitHub Actions runs the format, lint, type, unused-code, unit and integration checks, verifies that generated files are current, and runs Expo Doctor and the web and iOS exports (`.github/workflows/ci.yml`). The end-to-end tests run locally only.
+
+The `react-native-screens` patch in `patches/` keeps the swipe-back gesture from blocking horizontal swipes on root screens. Expo links a precompiled copy of that package by default, so `expo.autolinking.ios.buildFromSource` in `package.json` must list it for the patch to take effect. Remove both together.
 
 ## License
 

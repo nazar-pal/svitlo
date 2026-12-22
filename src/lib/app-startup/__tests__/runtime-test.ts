@@ -6,7 +6,7 @@ jest.mock('expo', () => ({
 jest.mock('@/lib/powersync/database', () => ({
   powersync: {
     currentStatus: { hasSynced: false },
-    getAll: jest.fn(async () => [{ count: 0 }]),
+    getUploadQueueStats: jest.fn(async () => ({ count: 0, size: null })),
     init: jest.fn(async () => {}),
     connect: jest.fn(),
     disconnect: jest.fn(),
@@ -50,6 +50,34 @@ describe('createDefaultPowerSyncRuntime', () => {
     expect(initMock).toHaveBeenCalledTimes(2)
     expect(registerListenerMock).toHaveBeenCalledTimes(1)
   })
+
+  it.each(['downloadError', 'uploadError'])(
+    'logs each %s once, and again when it comes back',
+    async key => {
+      const consoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      const runtime = createDefaultPowerSyncRuntime({
+        onAuthExpired: jest.fn(),
+        outbox
+      })
+      await runtime.init()
+      const { statusChanged } = registerListenerMock.mock.calls[0][0]
+      const error = new Error('first')
+
+      statusChanged({ [key]: error })
+      statusChanged({ [key]: error })
+      expect(consoleError).toHaveBeenCalledTimes(1)
+
+      statusChanged({})
+      statusChanged({ [key]: error })
+      expect(consoleError).toHaveBeenCalledTimes(2)
+
+      statusChanged({ [key]: new Error('second') })
+      expect(consoleError).toHaveBeenCalledTimes(3)
+      consoleError.mockRestore()
+    }
+  )
 
   it('connect() builds a connector and is idempotent until disconnect()', () => {
     const runtime = createDefaultPowerSyncRuntime({
@@ -134,7 +162,9 @@ describe('createDefaultPowerSyncRuntime', () => {
     })
     await expect(runtime.hasLocalData()).resolves.toBe(false)
 
-    jest.mocked(powersync.getAll).mockResolvedValueOnce([{ count: 1 }])
+    jest
+      .mocked(powersync.getUploadQueueStats)
+      .mockResolvedValueOnce({ count: 1, size: null })
     await expect(runtime.hasLocalData()).resolves.toBe(true)
 
     Object.assign(powersync.currentStatus, { hasSynced: true })

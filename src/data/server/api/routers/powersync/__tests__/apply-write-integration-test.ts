@@ -8,9 +8,8 @@ import { InvalidWireValueError } from '../transform'
 
 // `applyWrite`'s only non-trivial behaviour is the catch block that decides
 // whether the client drops the write (a returned `ok: false`) or keeps it
-// queued (a throw). That logic lives inside the oRPC handler. @orpc is
-// ESM-only and can't be `require()`d in Jest's CJS runtime (see
-// `lib/powersync/__tests__/connector-test.ts`), so the oRPC builder is shimmed:
+// queued (a throw). That logic lives inside the oRPC handler. `orpc.ts` loads
+// the database and auth, so its procedure builder is shimmed:
 // `protectedProcedure.input().handler(fn)` returns `fn`, exposing the real
 // handler from `index.ts` for direct invocation. `@/env` and `jose` (only used
 // by the unrelated `token` procedure) are stubbed so the module loads.
@@ -21,15 +20,6 @@ jest.mock('@/env', () => ({
   }
 }))
 jest.mock('jose', () => ({ SignJWT: class {} }))
-jest.mock('@orpc/server', () => ({
-  ORPCError: class extends Error {
-    readonly code: string
-    constructor(code: string, options?: { message?: string }) {
-      super(options?.message ?? code)
-      this.code = code
-    }
-  }
-}))
 jest.mock('../../../orpc', () => {
   const procedure = {
     input: () => procedure,
@@ -234,13 +224,14 @@ describe('powersyncRouter.applyWrite — rejection categorization', () => {
       )
 
       expect(error).toBeInstanceOf(ORPCError)
+      // App 1.0.7 drops a write when the error message contains "403" or
+      // "forbidden", so the driver's own text must not reach it.
       expect(error).toMatchObject({
         code: 'SERVICE_UNAVAILABLE',
         message: 'Could not save the change, try again later'
       })
     }
-    // The connector drops the write when the message looks like an auth error,
-    // and the log must not hold user data.
+    // The log must not hold user data.
     expect(JSON.stringify(jest.mocked(console.error).mock.calls)).not.toContain(
       'PRIVATE'
     )

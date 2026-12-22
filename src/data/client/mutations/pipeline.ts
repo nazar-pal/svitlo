@@ -15,13 +15,12 @@ type OkBranch<T> = Extract<T, { ok: true }>
 // Fail-branch codes must come from the `MutationError` union so a decision
 // whose code is outside it (e.g. the authz decisions' `NOT_AUTHORIZED`)
 // cannot compile into a client mutation and surface untranslatable.
-// Decision-facade checks also carry `facts` on both branches (that's how
-// the async adapter attaches already-fetched rows for defence-in-depth) —
-// the ok branch keeps an open index signature so `checkOk` extras survive,
-// while the param-free fail branch admits only `facts`, guaranteeing that
-// only parameterized codes can carry `params` into the `'params' in result`
-// dispatch below. Parameterized codes must still supply their typed
-// `params`.
+// Decision-facade checks also carry `facts` on both branches (the async
+// adapter attaches the rows it looked up) — the ok branch keeps an open
+// index signature so `checkOk` extras survive, while the param-free fail
+// branch admits only `facts`, guaranteeing that only parameterized codes can
+// carry `params` into the `'params' in result` dispatch below. Parameterized
+// codes must still supply their typed `params`.
 type CheckOutcome =
   | { ok: true; [k: string]: unknown }
   | { ok: false; code: ParamFreeMutationErrorCode; facts?: unknown }

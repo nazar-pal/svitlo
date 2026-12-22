@@ -85,11 +85,9 @@ Exceptions:
   "Remove") would silently break the flow. Accept this rather than
   replacing `Alert.alert` with a custom dialog.
 - System UI strings outside the app ("Open" in the iOS "Open in App?"
-  dialog, "Continue" in the expo-dev-client onboarding overlay) — these
-  follow the simulator locale, not the app locale, and the launch-argument
-  trick above does not reach them. For non-English simulators, run
-  `maestro start-device --platform ios --device-locale en_US` before the
-  suite. See the inline comment in `subflows/launch-dev-app.yaml`.
+  dialog) — these follow the simulator language, not the app language, and
+  the launch arguments above do not reach them. Run the suite on an English
+  simulator.
 - SwiftUI Menus rendered via `@expo/ui` (e.g. the org row ellipsis menu) —
   the native `MenuView.swift` does not currently apply
   `accessibilityIdentifier` from the JS `testID` prop, so menu triggers must
@@ -133,6 +131,7 @@ Currently set by subflows:
 | ------------------------------- | --------------------------------------------- |
 | `sign-up-fresh-user.yaml`       | `output.email`, `output.userName`             |
 | `create-test-generator.yaml`    | `output.genTitle`, `output.genModel`          |
+| `start-ai-prefill.yaml`         | `output.genTitle`, `output.genModel`          |
 | `create-test-template.yaml`     | `output.templateName`, `output.templateHours` |
 | `create-test-organization.yaml` | `output.orgName`                              |
 

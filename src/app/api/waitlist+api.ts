@@ -14,21 +14,18 @@ const schema = z.object({
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
 
-// The daily cap protects the Resend quota from a caller with many addresses.
+// The shared daily cap protects the Resend quota from a caller with many
+// addresses. It comes last, so that a blocked caller cannot use it up.
 async function isAllowed(ip: string) {
   const caller = callerNetwork(ip)
-  const callerLimits = [
+  const limits = [
     { key: `waitlist:minute:${caller}`, limit: 5, windowMs: MINUTE_MS },
-    { key: `waitlist:day:${caller}`, limit: 20, windowMs: DAY_MS }
+    { key: `waitlist:day:${caller}`, limit: 20, windowMs: DAY_MS },
+    { key: 'waitlist:all', limit: 500, windowMs: DAY_MS }
   ]
-  for (const callerLimit of callerLimits)
-    if (!(await consumeRateLimit(db, callerLimit))) return false
-
-  return consumeRateLimit(db, {
-    key: 'waitlist:all',
-    limit: 500,
-    windowMs: DAY_MS
-  })
+  for (const limit of limits)
+    if (!(await consumeRateLimit(db, limit))) return false
+  return true
 }
 
 export async function POST(req: Request) {

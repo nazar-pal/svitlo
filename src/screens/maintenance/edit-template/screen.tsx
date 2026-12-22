@@ -56,10 +56,10 @@ function EditForm({ userId, template }: EditFormProps) {
         description: values.description || null,
         triggerType: values.triggerType,
         triggerHoursInterval: usesHours(values.triggerType)
-          ? (parseDecimal(values.triggerHoursInterval) ?? NaN)
+          ? parseDecimal(values.triggerHoursInterval)
           : null,
         triggerCalendarDays: usesCalendar(values.triggerType)
-          ? (parseDecimal(values.triggerCalendarDays) ?? NaN)
+          ? parseDecimal(values.triggerCalendarDays)
           : null
       }),
     mutate: input => updateMaintenanceTemplate(userId, template.id, input)

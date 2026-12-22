@@ -8,7 +8,7 @@ import type { TextBinding, ValueBinding } from '@/lib/hooks/forms/bind-field'
 
 interface FormScreenProps {
   onSubmit: () => void
-  submitDisabled?: boolean
+  isSubmitting: boolean
   formError?: string
   children: ReactNode
 }
@@ -16,14 +16,14 @@ interface FormScreenProps {
 export const mockFormScreenModule = {
   FormScreen: ({
     onSubmit,
-    submitDisabled,
+    isSubmitting,
     formError,
     children
   }: FormScreenProps) => (
     <View>
       {children}
       <Text>{formError}</Text>
-      <Pressable testID="submit" disabled={submitDisabled} onPress={onSubmit} />
+      <Pressable testID="submit" disabled={isSubmitting} onPress={onSubmit} />
     </View>
   )
 }

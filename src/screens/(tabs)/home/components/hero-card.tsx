@@ -308,7 +308,7 @@ export function HeroCard({
   clockSampleKey
 }: HeroCardProps) {
   const { t } = useTranslation()
-  const { run } = useSingleFlight()
+  const { run, isPending } = useSingleFlight()
   const [mutedColor, accentColor, dangerColor, warningColor] = useThemeColor([
     'muted',
     'accent',
@@ -342,6 +342,7 @@ export function HeroCard({
   const handleStart = () => toggle(() => startSession(userId, generator.id))
 
   function handlePress() {
+    if (isPending) return
     if (openSession) toggle(() => stopSession(userId, openSession.id))
     else if (status === 'resting') confirmRestingStart(handleStart)
     else handleStart()

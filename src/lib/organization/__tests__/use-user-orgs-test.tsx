@@ -12,10 +12,23 @@ import { organizations } from '@/data/client/db-schema/organizations'
 
 let mockDb: ReturnType<typeof drizzle>
 let mockSqlite: Database.Database
+let mockIsMembershipLoading = false
 
-jest.mock('@powersync/react-native', () =>
-  require('@/lib/hooks/__tests__/mock-use-query').createUseQueryMock()
-)
+jest.mock('@powersync/react-native', () => {
+  const { useQuery } =
+    require('@/lib/hooks/__tests__/mock-use-query').createUseQueryMock()
+  return {
+    useQuery: (query: { compile: () => { sql: string } } | string) => {
+      const isMembershipQuery =
+        typeof query !== 'string' &&
+        query.compile().sql.includes('organization_members')
+      return {
+        ...useQuery(query),
+        isLoading: isMembershipQuery && mockIsMembershipLoading
+      }
+    }
+  }
+})
 
 jest.mock('@/lib/powersync/database', () => ({
   get db() {
@@ -42,6 +55,7 @@ beforeAll(async () => {
 beforeEach(() => {
   jest.resetAllMocks()
   resetDatabase(mockSqlite)
+  mockIsMembershipLoading = false
 })
 
 afterAll(() => {
@@ -81,6 +95,19 @@ describe('useUserOrgs', () => {
       expect(result.current.userOrgs).toHaveLength(1)
       expect(result.current.userOrgs[0].id).toBe(IDS.org)
     })
+  })
+
+  it('is loading until the memberships have loaded', async () => {
+    seedBaseScenario(mockDb)
+    useLocalUserId.mockReturnValue(IDS.memberUser)
+    mockIsMembershipLoading = true
+
+    const { result, rerender } = await renderHook(() => useUserOrgs())
+    expect(result.current.isOrgsLoading).toBe(true)
+
+    mockIsMembershipLoading = false
+    await rerender({})
+    expect(result.current.isOrgsLoading).toBe(false)
   })
 
   it('returns empty userOrgs for outsider', async () => {

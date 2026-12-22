@@ -12,77 +12,16 @@ jest.mock('react-native-reanimated', () => {
   return { __esModule: true, default: Animated, Keyframe }
 })
 
-jest.mock('heroui-native', () => {
-  const { Pressable, Text, View } = jest.requireActual('react-native')
-  function Dialog({
-    isOpen,
-    children
-  }: {
-    isOpen: boolean
-    onOpenChange?: (open: boolean) => void
-    children: React.ReactNode
-  }) {
-    return isOpen ? <View>{children}</View> : null
-  }
-  function DialogPortal({ children }: { children: React.ReactNode }) {
-    return <View>{children}</View>
-  }
-  function DialogOverlay({ children }: { children: React.ReactNode }) {
-    return <View>{children}</View>
-  }
-  function DialogContent({ children }: { children: React.ReactNode }) {
-    return <View>{children}</View>
-  }
-  function DialogClose() {
-    return null
-  }
-  function DialogTitle({ children }: { children: React.ReactNode }) {
-    return <Text>{children}</Text>
-  }
-  function DialogDescription({ children }: { children: React.ReactNode }) {
-    return <Text>{children}</Text>
-  }
-  Dialog.Portal = DialogPortal
-  Dialog.Overlay = DialogOverlay
-  Dialog.Content = DialogContent
-  Dialog.Close = DialogClose
-  Dialog.Title = DialogTitle
-  Dialog.Description = DialogDescription
-  function Button({
-    children,
-    onPress,
-    testID,
-    isDisabled
-  }: {
-    children: React.ReactNode
-    onPress?: () => void
-    testID?: string
-    isDisabled?: boolean
-    variant?: string
-    size?: string
-  }) {
-    return (
-      <Pressable testID={testID} disabled={isDisabled} onPress={onPress}>
-        <Text>{children}</Text>
-      </Pressable>
-    )
-  }
-  return {
-    Dialog,
-    Button,
-    useToast: () => ({ toast: { show: jest.fn() } })
-  }
-})
+jest.mock(
+  'heroui-native',
+  () => jest.requireActual('./mock-dialog').mockDialogModule
+)
 
 jest.mock('expo-blur', () => ({ BlurView: 'BlurView' }))
 
 jest.mock('@/data/client/mutations', () => ({
   acceptInvitation: jest.fn(),
   declineInvitation: jest.fn()
-}))
-
-jest.mock('@/data/client/queries', () => ({
-  getInvitationsByEmail: jest.fn()
 }))
 
 jest.mock('@/lib/hooks/use-pending-invitations', () => ({
@@ -108,7 +47,6 @@ jest.mock('@/lib/powersync', () => ({
 }))
 
 import { acceptInvitation, declineInvitation } from '@/data/client/mutations'
-import { getInvitationsByEmail } from '@/data/client/queries'
 import { runMutation } from '@/lib/alerts'
 import {
   usePendingInvitations,
@@ -122,7 +60,6 @@ import { InvitationDialog } from '../invitation-dialog'
 const acceptInvitationMock = acceptInvitation as jest.Mock
 const declineInvitationMock = declineInvitation as jest.Mock
 const runMutationMock = runMutation as jest.Mock
-const getInvitationsByEmailMock = getInvitationsByEmail as jest.Mock
 const usePendingInvitationsMock = usePendingInvitations as jest.Mock
 const useSelectedOrgMock = useSelectedOrg as jest.Mock
 const setSelectedOrgId = jest.fn()
@@ -131,12 +68,14 @@ const useLocalUserIdMock = useLocalUserId as jest.Mock
 
 const invitationOne: InvitationDetails = {
   id: 'inv-1',
+  organizationId: 'org-1',
   orgName: 'Acme',
   inviterName: 'Alice'
 }
 
 const invitationTwo: InvitationDetails = {
   id: 'inv-2',
+  organizationId: 'org-2',
   orgName: 'Globex',
   inviterName: 'Bob'
 }
@@ -146,10 +85,6 @@ beforeEach(() => {
   useLocalUserMock.mockReturnValue({ id: 'user-1', email: 'me@example.com' })
   useLocalUserIdMock.mockReturnValue('user-1')
   usePendingInvitationsMock.mockReturnValue([invitationOne, invitationTwo])
-  getInvitationsByEmailMock.mockResolvedValue([
-    { id: 'inv-1', organizationId: 'org-1' },
-    { id: 'inv-2', organizationId: 'org-2' }
-  ])
   useSelectedOrgMock.mockReturnValue({ setSelectedOrgId })
   acceptInvitationMock.mockResolvedValue({ ok: true })
   declineInvitationMock.mockResolvedValue({ ok: true })

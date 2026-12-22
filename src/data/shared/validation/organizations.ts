@@ -14,7 +14,7 @@ export const insertInvitationSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .email({ error: 'MUST_BE_VALID_EMAIL' })
+    .pipe(z.email({ error: 'MUST_BE_VALID_EMAIL' }))
 })
 
 export type InsertInvitationInput = z.input<typeof insertInvitationSchema>

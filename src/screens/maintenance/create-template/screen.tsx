@@ -49,10 +49,10 @@ function CreateForm({ userId, generatorId }: CreateFormProps) {
         description: values.description || undefined,
         triggerType: values.triggerType,
         triggerHoursInterval: usesHours(values.triggerType)
-          ? (parseDecimal(values.triggerHoursInterval) ?? NaN)
+          ? parseDecimal(values.triggerHoursInterval)
           : undefined,
         triggerCalendarDays: usesCalendar(values.triggerType)
-          ? (parseDecimal(values.triggerCalendarDays) ?? NaN)
+          ? parseDecimal(values.triggerCalendarDays)
           : undefined
       }),
     mutate: input => createMaintenanceTemplate(userId, input)

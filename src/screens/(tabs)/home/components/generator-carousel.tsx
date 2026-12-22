@@ -88,7 +88,7 @@ export function GeneratorCarousel({
       <Stack.Screen
         options={{
           title: generator.title,
-          headerLargeTitle: false,
+          headerLargeTitleEnabled: false,
           // Options merge across renders, so one page must clear the old title.
           headerTitle: looped
             ? () => (

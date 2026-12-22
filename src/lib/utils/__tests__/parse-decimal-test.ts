@@ -15,7 +15,7 @@ describe('parseDecimal', () => {
   it.each(['', ',', '1,2,3', '12h', '-1', '1e3', 'Infinity'])(
     'rejects %p',
     input => {
-      expect(parseDecimal(input)).toBeNull()
+      expect(parseDecimal(input)).toBeNaN()
     }
   )
 })

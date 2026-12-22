@@ -8,7 +8,6 @@ import type { Filter } from '@/lib/activity-filters'
 import { useGeneratorScope } from '@/lib/generator/use-generator-scope'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
 import { useTranslation } from '@/lib/i18n'
-import { useUserOrgs } from '@/lib/organization/use-user-orgs'
 import { differential } from '@/lib/powersync'
 import { getUserName } from '@/lib/utils/get-user-name'
 
@@ -18,9 +17,9 @@ export type { ActivityItem } from './build-activity-items'
 
 export function useActivityData(filter: Filter) {
   const { t } = useTranslation()
-  const { isOrgsLoading } = useUserOrgs()
   const {
     userOrgs,
+    isOrgsLoading,
     admin,
     userId,
     availableGenerators,

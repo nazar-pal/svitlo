@@ -3,8 +3,7 @@ import type { MaintenanceRecord } from '@/data/client/db-schema/maintenance'
 import type { Filter } from '@/lib/activity-filters'
 import type { TFunction } from 'i18next'
 
-const { buildActivityItems } =
-  require('../build-generator-activity-items') as typeof import('../build-generator-activity-items')
+import { buildActivityItems } from '../build-generator-activity-items'
 
 function makeSession(
   overrides: Partial<GeneratorSession> = {}

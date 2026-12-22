@@ -74,7 +74,12 @@ it('resolves orgName and inviterName from org + user tables', async () => {
 
   await waitFor(() => {
     expect(result.current).toEqual([
-      { id: IDS.invitation, orgName: 'Test Org', inviterName: 'Admin' }
+      {
+        id: IDS.invitation,
+        organizationId: IDS.org,
+        orgName: 'Test Org',
+        inviterName: 'Admin'
+      }
     ])
   })
 })
@@ -133,7 +138,12 @@ it('falls back to common.unknown when org or inviter is missing', async () => {
 
   await waitFor(() => {
     expect(result.current).toEqual([
-      { id: 'orphan-inv', orgName: 'Unknown', inviterName: 'Unknown' }
+      {
+        id: 'orphan-inv',
+        organizationId: 'missing-org',
+        orgName: 'Unknown',
+        inviterName: 'Unknown'
+      }
     ])
   })
 })

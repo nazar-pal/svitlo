@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
 
 import { useGeneratorListData } from '@/lib/generator/use-generator-list-data'
+import { MINUTE_MS, useNow } from '@/lib/hooks/use-now'
 import { useSelectedOrg } from '@/lib/organization/use-selected-org'
 import { useUserOrgs } from '@/lib/organization/use-user-orgs'
 import { useLocalUser } from '@/lib/powersync'
-import { MINUTE_MS, useNow } from '@/lib/utils/use-now'
 
 import { buildHomeCarouselItems } from './build-home-carousel-items'
 

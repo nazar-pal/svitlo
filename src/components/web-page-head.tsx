@@ -10,7 +10,8 @@ interface WebPageHeadProps {
 /**
  * Browser title, search description and link preview of a web page. React moves
  * these tags into <head>. `expo-router/head` is not used because its tags are
- * missing from the exported HTML, which is all that search engines read.
+ * missing from the exported HTML, and link-preview crawlers generally do not
+ * run JavaScript.
  */
 export function WebPageHead({ path, title, description }: WebPageHeadProps) {
   const url = `${SITE_URL}${path}`

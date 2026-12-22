@@ -4,6 +4,7 @@ appId: com.devnazar.svitlo.dev
 # Expects: fresh user on the empty home screen; optional output.genModel.
 
 - evalScript: ${output.genTitle = output.genTitle || 'AI Generator'}
+- evalScript: ${output.genModel = output.genModel || 'Honda EU2200i'}
 
 - tapOn:
     id: 'home-empty-action'

@@ -15,7 +15,6 @@ jest.mock('@/env', () => ({
   }
 }))
 jest.mock('jose', () => ({ SignJWT: class {} }))
-jest.mock('@orpc/server', () => ({ ORPCError: class extends Error {} }))
 jest.mock('../../../orpc', () => {
   const procedure = {
     input: () => procedure,

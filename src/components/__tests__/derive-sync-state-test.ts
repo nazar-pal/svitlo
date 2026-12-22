@@ -71,7 +71,7 @@ describe('deriveSyncState', () => {
   })
 
   describe('priority trumping (concurrent states)', () => {
-    // The SDK keeps `connecting` and the last error for as long as it retries.
+    // The SDK keeps the last error for as long as it retries.
     it('offline wins over the download error a lost network leaves behind', () => {
       expect(
         deriveSyncState(

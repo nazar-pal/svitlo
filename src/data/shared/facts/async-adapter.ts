@@ -30,10 +30,10 @@ type OkBranch<T> = Extract<T, { ok: true }>
 // decision) for one execution order shared with the reactive adapter,
 // whose hook rules force sequential resolution anyway. After all lookups
 // settle, invokes `rule`, spreads the rule's ok-branch so the caller keeps
-// any extras it returned, and attaches `facts` on both branches so server
-// handlers can do defence-in-depth without a second round trip. A rule
-// ok-branch cannot carry a field named `facts` — the `facts?: never` clause
-// on `RuleResult` rejects it, so the attach below can never silently
+// any extras it returned, and attaches the resolved `facts` on both branches
+// so a caller can see what the rule decided on (today only tests read them).
+// A rule ok-branch cannot carry a field named `facts` — the `facts?: never`
+// clause on `RuleResult` rejects it, so the attach below can never silently
 // overwrite a rule's own value.
 export async function runDecisionAsync<Args, Facts, Result extends RuleResult>(
   decision: Decision<Args, Facts, Result>,
