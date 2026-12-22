@@ -37,7 +37,7 @@ jest.mock('@/data/client/rpc-client', () => ({ rpcClient: {} }))
 import { ORPCError } from '@orpc/client'
 import {
   UpdateType,
-  type AbstractPowerSyncDatabase,
+  type CommonPowerSyncDatabase,
   type CrudEntry,
   type PowerSyncCredentials
 } from '@powersync/react-native'
@@ -106,10 +106,10 @@ function fakeCrudTransaction(ops: FakeCrudOp[]) {
 
 function fakeDatabase(
   tx: ReturnType<typeof fakeCrudTransaction> | null
-): AbstractPowerSyncDatabase {
+): CommonPowerSyncDatabase {
   return {
     getNextCrudTransaction: jest.fn().mockResolvedValue(tx)
-  } as unknown as AbstractPowerSyncDatabase
+  } as unknown as CommonPowerSyncDatabase
 }
 
 // Simulates a real sync queue across multiple uploadData() calls.
@@ -118,7 +118,7 @@ function fakeDatabase(
 // PowerSync SDK, which keeps re-delivering the same tx until `complete()`
 // advances the queue. Tests can peek at `pending` to assert drain state.
 function fakeQueuedDatabase(queue: FakeCrudOp[][]): {
-  db: AbstractPowerSyncDatabase
+  db: CommonPowerSyncDatabase
   pending: () => number
   snapshot: ReturnType<typeof fakeCrudTransaction>[]
 } {
@@ -134,7 +134,7 @@ function fakeQueuedDatabase(queue: FakeCrudOp[][]): {
     getNextCrudTransaction: jest
       .fn()
       .mockImplementation(async () => live[0] ?? null)
-  } as unknown as AbstractPowerSyncDatabase
+  } as unknown as CommonPowerSyncDatabase
   return { db, pending: () => live.length, snapshot }
 }
 

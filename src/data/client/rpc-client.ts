@@ -10,10 +10,10 @@ import { buildApiUrl } from '@/lib/config/api-origin'
 
 const link = new RPCLink({
   url: buildApiUrl('/api/rpc'),
-  headers() {
+  async headers() {
     const headers: Record<string, string> = {}
     if (Platform.OS !== 'web') {
-      const cookies = authClient.getCookie()
+      const cookies = await authClient.getCookie()
       if (cookies) headers['Cookie'] = cookies
     }
     return headers

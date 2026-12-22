@@ -1,15 +1,13 @@
 import { Host, Picker, Text as SwiftText } from '@expo/ui/swift-ui'
 import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers'
-import { useScrollToTop } from '@react-navigation/native'
 import { parseISO } from 'date-fns'
 import { BlurView } from 'expo-blur'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useRouter, useScrollToTop } from 'expo-router'
 import { SymbolView } from 'expo-symbols'
 import { Chip, ListGroup, Separator, useThemeColor } from 'heroui-native'
 import { useRef, useState } from 'react'
-import { View } from 'react-native'
-import { FlatList } from 'react-native-gesture-handler'
+import { type FlatList, View } from 'react-native'
 import type { SwipeableRowRef } from '@/components/swipeable-row'
 import Animated, {
   Extrapolation,

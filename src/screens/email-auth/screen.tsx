@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { Button } from 'heroui-native'
 import { useRef, useState } from 'react'
-import { Pressable, Text, TextInput, View } from 'react-native'
+import { Pressable, Text, type TextInputInstance, View } from 'react-native'
 
 import { FormError } from '@/components/form-error'
 import { FormField } from '@/components/form/form-field'
@@ -28,9 +28,9 @@ export default function EmailAuthScreen() {
   const { t } = useTranslation()
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in')
 
-  const emailRef = useRef<TextInput>(null)
-  const passwordRef = useRef<TextInput>(null)
-  const confirmPasswordRef = useRef<TextInput>(null)
+  const emailRef = useRef<TextInputInstance>(null)
+  const passwordRef = useRef<TextInputInstance>(null)
+  const confirmPasswordRef = useRef<TextInputInstance>(null)
 
   const isSignUp = mode === 'sign-up'
 

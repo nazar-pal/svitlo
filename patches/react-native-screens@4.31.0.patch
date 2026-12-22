@@ -1,8 +1,8 @@
 diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
-index e37e40ab0aa83d46709a75b0fc0f7234da63cdd3..adb01271ed64bc57811f317e4cb94ee105e8c06f 100644
+index 1f5bdf53d6fec384cac47f6dca7c683e4b083ee9..ff9844f023b0b57b0ca388be221570422409251b 100644
 --- a/ios/RNSScreenStack.mm
 +++ b/ios/RNSScreenStack.mm
-@@ -1275,7 +1275,7 @@ - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+@@ -1285,7 +1285,7 @@ - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
        // ScrollView should take precedence when scrolling horizontally (it should be required to fail).
        // However, if it does not allow for horizontal scrolling, there should be no such restriction,
        // and swiping horizontally should dismiss the screen.
@@ -11,7 +11,7 @@ index e37e40ab0aa83d46709a75b0fc0f7234da63cdd3..adb01271ed64bc57811f317e4cb94ee1
      }
    }
  
-@@ -1299,7 +1299,10 @@ - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+@@ -1309,7 +1309,10 @@ - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
  #endif // check for iOS >= 26
  
    // edge swipe to dismiss should take precedence over scrolling (both horizontally and vertically)

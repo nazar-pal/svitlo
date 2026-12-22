@@ -16,6 +16,7 @@ import { deleteOrganization } from '@/data/client/mutations'
 import { getOrganization } from '@/data/client/queries'
 import { runMutation } from '@/lib/alerts'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
+import { useSingleFlight } from '@/lib/hooks/use-single-flight'
 import { useTranslation } from '@/lib/i18n'
 import { useLocalUserId } from '@/lib/powersync'
 
@@ -39,18 +40,16 @@ export function DeleteOrgDialog({
   const orgName = orgs[0]?.name ?? ''
 
   const [confirmText, setConfirmText] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { run, isPending: isSubmitting } = useSingleFlight()
   const canDelete = confirmText === orgName && orgName.length > 0
 
   function close() {
     setConfirmText('')
-    setIsSubmitting(false)
     onClose()
   }
 
   async function handleDelete() {
-    if (!canDelete || isSubmitting || !orgId) return
-    setIsSubmitting(true)
+    if (!canDelete || !orgId) return
 
     const ok = await runMutation(() => deleteOrganization(userId, orgId), {
       feedback: 'warning',
@@ -64,7 +63,6 @@ export function DeleteOrgDialog({
     })
 
     if (ok) close()
-    else setIsSubmitting(false)
   }
 
   return (
@@ -112,7 +110,7 @@ export function DeleteOrgDialog({
                   variant="danger"
                   size="sm"
                   isDisabled={!canDelete || isSubmitting}
-                  onPress={handleDelete}
+                  onPress={() => void run(handleDelete)}
                 >
                   {t('common.delete')}
                 </Button>

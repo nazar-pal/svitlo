@@ -28,7 +28,7 @@ describe('useForm', () => {
     it('runs build → mutate → onSuccess and clears formError', async () => {
       const mutate = jest.fn().mockResolvedValue(ok)
       const onSuccess = jest.fn()
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -55,7 +55,7 @@ describe('useForm', () => {
         await Promise.resolve()
         order.push('onSuccess')
       })
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -73,8 +73,8 @@ describe('useForm', () => {
       expect(result.current.isSubmitting).toBe(false)
     })
 
-    it('exposes form state via the form handle', () => {
-      const { result } = renderHook(() =>
+    it('exposes form state via the form handle', async () => {
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice', age: 30 },
           build: values => ({ ok: true, data: values }),
@@ -82,7 +82,7 @@ describe('useForm', () => {
         })
       )
 
-      act(() => result.current.form.set('name', 'Bob'))
+      await act(() => result.current.form.set('name', 'Bob'))
       expect(result.current.form.values.name).toBe('Bob')
       expect(result.current.form.isDirty).toBe(true)
     })
@@ -91,7 +91,7 @@ describe('useForm', () => {
   describe('build failures', () => {
     it('writes fieldErrors from build into form state and skips mutate', async () => {
       const mutate = jest.fn().mockResolvedValue(ok)
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: '' },
           build: () => ({
@@ -112,7 +112,7 @@ describe('useForm', () => {
 
     it('writes formError from build and skips mutate', async () => {
       const mutate = jest.fn().mockResolvedValue(ok)
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { startedAt: new Date(2), stoppedAt: new Date(1) },
           build: values => {
@@ -134,7 +134,7 @@ describe('useForm', () => {
 
     it('aborts silently when build returns null', async () => {
       const mutate = jest.fn().mockResolvedValue(ok)
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: () => null,
@@ -153,7 +153,7 @@ describe('useForm', () => {
 
     it('clears formError on demand via clearFormError', async () => {
       const mutate = jest.fn().mockResolvedValue(fail('GENERATOR_NOT_FOUND'))
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -166,7 +166,7 @@ describe('useForm', () => {
       })
       expect(result.current.formError).toBe('GENERATOR_NOT_FOUND')
 
-      act(() => result.current.clearFormError())
+      await act(() => result.current.clearFormError())
       expect(result.current.formError).toBe('')
     })
 
@@ -175,7 +175,7 @@ describe('useForm', () => {
         .fn()
         .mockResolvedValueOnce(fail('SESSION_NOT_FOUND'))
         .mockResolvedValueOnce(ok)
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -201,7 +201,7 @@ describe('useForm', () => {
         .fn()
         .mockResolvedValue(fail('NOT_AUTHORIZED_FOR_GENERATOR'))
       const onSuccess = jest.fn()
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -223,7 +223,7 @@ describe('useForm', () => {
       const mutate = jest
         .fn()
         .mockResolvedValue(fail('AUTH_FAILED', { message: 'Server is down' }))
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -240,7 +240,7 @@ describe('useForm', () => {
 
     it('clears the submitting flag even if mutate throws', async () => {
       const mutate = jest.fn().mockRejectedValue(new Error('network'))
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -248,11 +248,9 @@ describe('useForm', () => {
         })
       )
 
-      await expect(
-        act(async () => {
-          await result.current.submit()
-        })
-      ).rejects.toThrow('network')
+      await act(async () => {
+        await expect(result.current.submit()).rejects.toThrow('network')
+      })
       expect(result.current.isSubmitting).toBe(false)
     })
   })
@@ -262,7 +260,7 @@ describe('useForm', () => {
       const mutate = jest.fn().mockResolvedValue(ok)
       const onSuccess = jest.fn()
       const build = jest.fn()
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build,
@@ -287,7 +285,7 @@ describe('useForm', () => {
         release = resolve
       })
       const onSuccess = jest.fn().mockImplementation(() => gate)
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -299,7 +297,7 @@ describe('useForm', () => {
 
       let firstCall!: Promise<void>
       let secondCall!: Promise<void>
-      act(() => {
+      await act(() => {
         firstCall = result.current.submit()
         secondCall = result.current.submit()
       })
@@ -325,7 +323,7 @@ describe('useForm', () => {
         return ok
       })
 
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -335,7 +333,7 @@ describe('useForm', () => {
 
       let firstCall!: Promise<void>
       let secondCall!: Promise<void>
-      act(() => {
+      await act(() => {
         firstCall = result.current.submit()
         secondCall = result.current.submit()
       })
@@ -355,8 +353,8 @@ describe('useForm', () => {
   })
 
   describe('bind helpers', () => {
-    it('bind.text wires value/onChangeText/isInvalid/errorMessage to a string field', () => {
-      const { result } = renderHook(() =>
+    it('bind.text wires value/onChangeText/isInvalid/errorMessage to a string field', async () => {
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => ({ ok: true, data: values }),
@@ -368,13 +366,13 @@ describe('useForm', () => {
       expect(binding.value).toBe('Alice')
       expect(binding.isInvalid).toBe(false)
 
-      act(() => binding.onChangeText('Bob'))
+      await act(() => binding.onChangeText('Bob'))
       expect(result.current.form.values.name).toBe('Bob')
     })
 
-    it('bind.value wires value/onChange to non-string fields', () => {
+    it('bind.value wires value/onChange to non-string fields', async () => {
       const initial = new Date('2026-01-01T00:00:00Z')
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { at: initial },
           build: values => ({ ok: true, data: values }),
@@ -386,7 +384,7 @@ describe('useForm', () => {
       expect(binding.value).toEqual(initial)
 
       const next = new Date('2026-02-01T00:00:00Z')
-      act(() => binding.onChange(next))
+      await act(() => binding.onChange(next))
       expect(result.current.form.values.at).toEqual(next)
     })
   })
@@ -397,7 +395,7 @@ describe('useForm', () => {
         name: z.string().min(1, { error: 'ENTER_NAME' })
       })
       const mutate = jest.fn().mockResolvedValue(ok)
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: '' },
           build: values => validateWithZod(schema, values),
@@ -418,7 +416,7 @@ describe('useForm', () => {
         name: z.string().min(2)
       })
       const mutate = jest.fn().mockResolvedValue(ok)
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { name: 'Alice' },
           build: values => validateWithZod(schema, values),
@@ -438,7 +436,7 @@ describe('useForm', () => {
         .object({ start: z.number(), end: z.number() })
         .refine(v => v.end > v.start, { error: 'START_BEFORE_END' })
       const mutate = jest.fn().mockResolvedValue(ok)
-      const { result } = renderHook(() =>
+      const { result } = await renderHook(() =>
         useForm({
           initial: { start: 5, end: 1 },
           build: values => validateWithZod(schema, values),

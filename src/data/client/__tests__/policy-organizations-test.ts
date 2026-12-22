@@ -46,8 +46,8 @@ afterAll(() => {
 })
 
 describe('usePolicy(organizations.renameOrganization)', () => {
-  it('reports loading when args are null', () => {
-    const { result } = renderHook(() =>
+  it('reports loading when args are null', async () => {
+    const { result } = await renderHook(() =>
       usePolicy(organizationsD.renameOrganization, null)
     )
     expect(result.current).toEqual({ status: 'loading' })
@@ -55,7 +55,7 @@ describe('usePolicy(organizations.renameOrganization)', () => {
 
   it('rejects with ORGANIZATION_NOT_FOUND when the org does not exist', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(organizationsD.renameOrganization, {
         callerUserId: IDS.adminUser,
         organizationId: 'does-not-exist'
@@ -72,7 +72,7 @@ describe('usePolicy(organizations.renameOrganization)', () => {
 
   it('rejects with ONLY_ADMIN_CAN_RENAME_ORG for a non-admin caller', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(organizationsD.renameOrganization, {
         callerUserId: IDS.memberUser,
         organizationId: IDS.org
@@ -89,7 +89,7 @@ describe('usePolicy(organizations.renameOrganization)', () => {
 
   it('accepts the happy path for the admin', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(organizationsD.renameOrganization, {
         callerUserId: IDS.adminUser,
         organizationId: IDS.org

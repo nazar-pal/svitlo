@@ -100,7 +100,7 @@ describe('useGeneratorScope', () => {
     seedGenerator(mockDb)
     setupMocks()
 
-    const { result } = renderHook(() => useGeneratorScope())
+    const { result } = await renderHook(() => useGeneratorScope())
 
     await waitFor(() => {
       expect(result.current.availableGenerators).toHaveLength(1)
@@ -115,7 +115,7 @@ describe('useGeneratorScope', () => {
     seedAssignment(mockDb, IDS.memberUser)
     setupMocks({ userId: IDS.memberUser, isAdmin: false })
 
-    const { result } = renderHook(() => useGeneratorScope())
+    const { result } = await renderHook(() => useGeneratorScope())
 
     await waitFor(() => {
       expect(result.current.availableGenerators).toHaveLength(1)
@@ -129,7 +129,7 @@ describe('useGeneratorScope', () => {
     seedGenerator(mockDb)
     setupMocks({ userId: IDS.memberUser, isAdmin: false })
 
-    const { result } = renderHook(() => useGeneratorScope())
+    const { result } = await renderHook(() => useGeneratorScope())
 
     await waitFor(() => {
       expect(result.current.availableGenerators).toHaveLength(0)
@@ -140,7 +140,7 @@ describe('useGeneratorScope', () => {
   it('no org selected returns empty', async () => {
     setupMocks({ selectedOrgId: null })
 
-    const { result } = renderHook(() => useGeneratorScope())
+    const { result } = await renderHook(() => useGeneratorScope())
 
     await waitFor(() => {
       expect(result.current.availableGenerators).toHaveLength(0)
@@ -165,13 +165,13 @@ describe('useGeneratorScope', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useGeneratorScope())
+    const { result } = await renderHook(() => useGeneratorScope())
 
     await waitFor(() => {
       expect(result.current.availableGenerators).toHaveLength(2)
     })
 
-    act(() => result.current.setGeneratorScope(IDS.generator))
+    await act(() => result.current.setGeneratorScope(IDS.generator))
 
     await waitFor(() => {
       expect(result.current.visibleGeneratorIds.size).toBe(1)
@@ -206,13 +206,13 @@ describe('useGeneratorScope', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useGeneratorScope())
+    const { result } = await renderHook(() => useGeneratorScope())
 
     await waitFor(() => {
       expect(result.current.availableGenerators).toHaveLength(2)
     })
 
-    act(() => result.current.setGeneratorScope('my'))
+    await act(() => result.current.setGeneratorScope('my'))
 
     await waitFor(() => {
       expect(result.current.visibleGeneratorIds.size).toBe(1)

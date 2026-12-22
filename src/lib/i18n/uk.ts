@@ -4,11 +4,12 @@ type TranslationSchema = {
   [S in keyof typeof en]: {
     [K in keyof (typeof en)[S]]: string
   } & {
-    [K in keyof (typeof en)[S] as K extends
-      | `${infer Base}_one`
-      | `${infer Base}_other`
-      ? `${Base}_few` | `${Base}_many`
-      : never]?: string
+    [
+      K in keyof (typeof en)[S] as K extends
+        `${infer Base}_one` | `${infer Base}_other`
+        ? `${Base}_few` | `${Base}_many`
+        : never
+    ]?: string
   }
 }
 

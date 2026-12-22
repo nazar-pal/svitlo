@@ -1,5 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
-import React, { useSyncExternalStore } from 'react'
+import React, { useEffect, useSyncExternalStore } from 'react'
 import { View } from 'react-native'
 
 // Mutable mock state for useStatus — must be `mock`-prefixed so
@@ -203,12 +203,14 @@ function Probe({
 }) {
   const state = useStartupState()
   const auth = useAuthSession()
-  probeRef.current = {
-    phase: state.phase,
-    signOut: auth.signOut,
-    markExpired: auth.markExpired,
-    setSession
-  }
+  useEffect(() => {
+    probeRef.current = {
+      phase: state.phase,
+      signOut: auth.signOut,
+      markExpired: auth.markExpired,
+      setSession
+    }
+  })
   return null
 }
 
@@ -217,7 +219,7 @@ interface RenderOptions {
   initialIdentity?: LocalIdentity | null
 }
 
-function renderCoordinator(
+async function renderCoordinator(
   handle: FakeRuntimeHandle,
   options: RenderOptions = {}
 ) {
@@ -233,7 +235,7 @@ function renderCoordinator(
       ? { version: 1, userId: 'user-1' }
       : options.initialIdentity
   )
-  const result = render(
+  const result = await render(
     <SessionRuntimeProvider runtime={sessionRuntime.runtime}>
       <AuthSessionProvider storage={storage}>
         <StartupCoordinator runtime={handle.runtime}>
@@ -263,7 +265,7 @@ beforeEach(() => {
 describe('StartupCoordinator', () => {
   it('advances through the happy path to ready and renders children', async () => {
     const fake = createFakePowerSyncRuntime()
-    renderCoordinator(fake)
+    await renderCoordinator(fake)
 
     // Wait until AuthSessionProvider finishes its async mount effect and
     // the coordinator advances into initializing-db.
@@ -287,7 +289,7 @@ describe('StartupCoordinator', () => {
 
   it('transitions to db-failed when init rejects', async () => {
     const fake = createFakePowerSyncRuntime()
-    const { getByText } = renderCoordinator(fake)
+    const { getByText } = await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
 
@@ -304,7 +306,7 @@ describe('StartupCoordinator', () => {
     jest.useFakeTimers()
     try {
       const fake = createFakePowerSyncRuntime()
-      renderCoordinator(fake)
+      await renderCoordinator(fake)
 
       // AuthSessionProvider's async effect still needs to resolve —
       // flushing microtasks inside an act() unblocks it.
@@ -329,7 +331,7 @@ describe('StartupCoordinator', () => {
     jest.useFakeTimers()
     try {
       const fake = createFakePowerSyncRuntime()
-      renderCoordinator(fake)
+      await renderCoordinator(fake)
 
       // T1 starts when the first initializing-db effect runs.
       await act(async () => {
@@ -376,7 +378,7 @@ describe('StartupCoordinator', () => {
 
   it('retries init from db-failed when Try Again is pressed', async () => {
     const fake = createFakePowerSyncRuntime()
-    const { getByText } = renderCoordinator(fake)
+    const { getByText } = await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
     await act(async () => {
@@ -386,7 +388,7 @@ describe('StartupCoordinator', () => {
     expect(fake.initMock).toHaveBeenCalledTimes(1)
 
     await act(async () => {
-      fireEvent.press(getByText('Try Again'))
+      await fireEvent.press(getByText('Try Again'))
     })
     expect(probe().phase).toBe('initializing-db')
     expect(fake.initMock).toHaveBeenCalledTimes(2)
@@ -399,7 +401,7 @@ describe('StartupCoordinator', () => {
 
   it('collapses to unauthenticated when identity is lost during initializing-db', async () => {
     const fake = createFakePowerSyncRuntime()
-    renderCoordinator(fake)
+    await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
     expect(fake.initMock).toHaveBeenCalledTimes(1)
@@ -420,7 +422,7 @@ describe('StartupCoordinator', () => {
 
   it('connects when session is valid and disconnects on expiry', async () => {
     const fake = createFakePowerSyncRuntime()
-    renderCoordinator(fake)
+    await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
     await act(async () => {
@@ -438,7 +440,7 @@ describe('StartupCoordinator', () => {
 
   it('does not re-init when session status blips during first-sync', async () => {
     const fake = createFakePowerSyncRuntime()
-    renderCoordinator(fake)
+    await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
     await act(async () => {

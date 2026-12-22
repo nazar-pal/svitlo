@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 export type FieldErrors = Partial<Record<string, string>>
 
@@ -35,8 +35,8 @@ export function useFormState<T extends Record<string, unknown>>(
 ): FormState<T> {
   const [values, setValues] = useState<T>(initial)
   const [fieldErrors, setFieldErrorsState] = useState<FieldErrors>({})
-  const pristineRef = useRef<T>(initial)
-  const lastInitialRef = useRef<T>(initial)
+  const [pristine, setPristine] = useState<T>(initial)
+  const [lastInitial, setLastInitial] = useState<T>(initial)
 
   // Re-seed when the caller passes a structurally different `initial` (entity
   // loaded async). Compared against the previously seen initial — not against
@@ -45,9 +45,9 @@ export function useFormState<T extends Record<string, unknown>>(
   // fresh literals each render without triggering an infinite re-seed loop.
   // This is the React-recommended pattern for derived state — see
   // https://react.dev/reference/react/useState#storing-information-from-previous-renders.
-  if (!shallowEqual(initial, lastInitialRef.current)) {
-    lastInitialRef.current = initial
-    pristineRef.current = initial
+  if (!shallowEqual(initial, lastInitial)) {
+    setLastInitial(initial)
+    setPristine(initial)
     setValues(initial)
     setFieldErrorsState({})
   }
@@ -66,8 +66,8 @@ export function useFormState<T extends Record<string, unknown>>(
   }
 
   function reset(next?: T) {
-    const target = next ?? pristineRef.current
-    pristineRef.current = target
+    const target = next ?? pristine
+    setPristine(target)
     setValues(target)
     setFieldErrorsState({})
   }
@@ -84,7 +84,7 @@ export function useFormState<T extends Record<string, unknown>>(
     })
   }
 
-  const isDirty = !shallowEqual(values, pristineRef.current)
+  const isDirty = !shallowEqual(values, pristine)
 
   return {
     values,

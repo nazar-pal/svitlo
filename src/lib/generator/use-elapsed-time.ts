@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-
 import { differenceInMilliseconds, parseISO } from 'date-fns'
 
 import { formatDuration } from '@/lib/utils/time'
+
+import { useTickingNow } from './use-ticking-now'
 
 interface ElapsedTimer {
   elapsedTimeStr: string
@@ -14,14 +14,7 @@ interface ElapsedTimer {
  * timestamp. Updates every second while startedAt is non-null.
  */
 export function useElapsedTimer(startedAt: string | null): ElapsedTimer {
-  const [now, setNow] = useState(() => new Date())
-
-  useEffect(() => {
-    if (!startedAt) return
-    setNow(new Date())
-    const interval = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(interval)
-  }, [startedAt])
+  const now = useTickingNow(startedAt)
 
   if (!startedAt) return { elapsedTimeStr: '0:00:00', elapsedHours: 0 }
 

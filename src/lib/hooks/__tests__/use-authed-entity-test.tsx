@@ -66,7 +66,7 @@ it('returns null when user is unauthenticated', async () => {
   useLocalSearchParams.mockReturnValue({ id: IDS.generator })
   useLocalUser.mockReturnValue(null)
 
-  const { result } = renderHook(() =>
+  const { result } = await renderHook(() =>
     useAuthedEntity(['id'], params =>
       mockDb.query.generators.findFirst({ where: eq(generators.id, params.id) })
     )
@@ -81,7 +81,7 @@ it('returns null when a required param is missing', async () => {
   useLocalSearchParams.mockReturnValue({})
   useLocalUser.mockReturnValue({ id: IDS.adminUser })
 
-  const { result } = renderHook(() =>
+  const { result } = await renderHook(() =>
     useAuthedEntity(['id'], params =>
       mockDb.query.generators.findFirst({ where: eq(generators.id, params.id) })
     )
@@ -97,7 +97,7 @@ it('returns null when the query yields no row', async () => {
   useLocalSearchParams.mockReturnValue({ id: 'does-not-exist' })
   useLocalUser.mockReturnValue({ id: IDS.adminUser })
 
-  const { result } = renderHook(() =>
+  const { result } = await renderHook(() =>
     useAuthedEntity(['id'], params =>
       mockDb.query.generators.findFirst({ where: eq(generators.id, params.id) })
     )
@@ -114,7 +114,7 @@ it('returns { userId, entity } when authed, params present, and row loaded', asy
   useLocalSearchParams.mockReturnValue({ id: IDS.generator })
   useLocalUser.mockReturnValue({ id: IDS.adminUser })
 
-  const { result } = renderHook(() =>
+  const { result } = await renderHook(() =>
     useAuthedEntity(['id'], params =>
       mockDb.query.generators.findFirst({ where: eq(generators.id, params.id) })
     )

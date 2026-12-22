@@ -1,7 +1,13 @@
 import { useRouter } from 'expo-router'
 import { Button } from 'heroui-native'
 import { useRef, useState } from 'react'
-import { Alert, Pressable, Text, TextInput, View } from 'react-native'
+import {
+  Alert,
+  Pressable,
+  Text,
+  type TextInputInstance,
+  View
+} from 'react-native'
 
 import { AppleSignInButton } from '@/components/apple-sign-in-button'
 import { FormError } from '@/components/form-error'
@@ -28,7 +34,7 @@ export default function ReAuthScreen() {
   const { identity } = useAuthSession()
 
   const [showEmailForm, setShowEmailForm] = useState(false)
-  const passwordRef = useRef<TextInput>(null)
+  const passwordRef = useRef<TextInputInstance>(null)
 
   async function handleAccountMismatch(newUserId: string | undefined) {
     if (newUserId && identity?.userId && newUserId !== identity.userId) {

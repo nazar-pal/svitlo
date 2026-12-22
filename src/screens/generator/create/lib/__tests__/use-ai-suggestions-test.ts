@@ -56,12 +56,14 @@ describe('useAISuggestions', () => {
     requestSpy.mockRestore()
   })
 
-  function renderAI() {
-    return renderHook(() => useAISuggestions({ locale: 'en', port: noopPort }))
+  async function renderAI() {
+    return await renderHook(() =>
+      useAISuggestions({ locale: 'en', port: noopPort })
+    )
   }
 
-  it('starts in choose view with no prior failure', () => {
-    const { result } = renderAI()
+  it('starts in choose view with no prior failure', async () => {
+    const { result } = await renderAI()
     expect(result.current.view).toEqual({ kind: 'choose', lastFailure: null })
     expect(result.current.getSelectedTasks()).toEqual([])
   })
@@ -85,7 +87,7 @@ describe('useAISuggestions', () => {
       ]
     })
     requestSpy.mockResolvedValue({ kind: 'accepted', plan } as SuggestionResult)
-    const { result } = renderAI()
+    const { result } = await renderAI()
 
     let started: { recommendations: unknown } | undefined
     await act(async () => {
@@ -113,7 +115,7 @@ describe('useAISuggestions', () => {
       requiredRestHours: 6
     })
     requestSpy.mockResolvedValue({ kind: 'accepted', plan } as SuggestionResult)
-    const { result } = renderAI()
+    const { result } = await renderAI()
 
     let started: { recommendations: unknown } | undefined
     await act(async () => {
@@ -127,7 +129,7 @@ describe('useAISuggestions', () => {
 
   it('start → offline transitions to choose view with offline failure and null recommendations', async () => {
     requestSpy.mockResolvedValue({ kind: 'offline' } as SuggestionResult)
-    const { result } = renderAI()
+    const { result } = await renderAI()
     let started: { recommendations: unknown } | undefined
     await act(async () => {
       started = await result.current.start({ model: 'M', description: '' })
@@ -144,7 +146,7 @@ describe('useAISuggestions', () => {
       kind: 'failed',
       message: 'boom'
     } as SuggestionResult)
-    const { result } = renderAI()
+    const { result } = await renderAI()
     let started: { recommendations: unknown } | undefined
     await act(async () => {
       started = await result.current.start({ model: 'M', description: '' })
@@ -161,7 +163,7 @@ describe('useAISuggestions', () => {
       kind: 'rejected-generic',
       plan: makePlan({ isGeneric: true })
     } as SuggestionResult)
-    const { result } = renderAI()
+    const { result } = await renderAI()
     let started: { recommendations: unknown } | undefined
     await act(async () => {
       started = await result.current.start({ model: 'M', description: '' })
@@ -175,15 +177,15 @@ describe('useAISuggestions', () => {
     requestSpy.mockImplementation(
       () => new Promise<SuggestionResult>(r => (resolveResult = r))
     )
-    const { result } = renderAI()
+    const { result } = await renderAI()
 
     let pending: Promise<unknown> | null = null
-    act(() => {
+    await act(() => {
       pending = result.current.start({ model: 'M', description: '' })
     })
     await waitFor(() => expect(result.current.view.kind).toBe('loading'))
 
-    act(() => {
+    await act(() => {
       result.current.cancel()
     })
     expect(result.current.view).toEqual({ kind: 'choose', lastFailure: null })
@@ -196,15 +198,15 @@ describe('useAISuggestions', () => {
     expect(result.current.view).toEqual({ kind: 'choose', lastFailure: null })
   })
 
-  it('startManual → editing view with no AI metadata; addEmptyItem appends a blank task', () => {
-    const { result } = renderAI()
-    act(() => result.current.startManual())
+  it('startManual → editing view with no AI metadata; addEmptyItem appends a blank task', async () => {
+    const { result } = await renderAI()
+    await act(() => result.current.startManual())
     let view = result.current.view
     if (view.kind !== 'editing') throw new Error('expected editing view')
     expect(view.ai).toBeNull()
     expect(view.items).toEqual([])
 
-    act(() => result.current.addEmptyItem())
+    await act(() => result.current.addEmptyItem())
     view = result.current.view
     if (view.kind !== 'editing') throw new Error('expected editing view')
     expect(view.items).toHaveLength(1)
@@ -233,12 +235,12 @@ describe('useAISuggestions', () => {
       ]
     })
     requestSpy.mockResolvedValue({ kind: 'accepted', plan } as SuggestionResult)
-    const { result } = renderAI()
+    const { result } = await renderAI()
 
     await act(async () => {
       await result.current.start({ model: 'M', description: '' })
     })
-    act(() => {
+    await act(() => {
       result.current.updateItem(1, { selected: false })
     })
 
@@ -270,18 +272,18 @@ describe('useAISuggestions', () => {
       ]
     })
     requestSpy.mockResolvedValue({ kind: 'accepted', plan } as SuggestionResult)
-    const { result } = renderAI()
+    const { result } = await renderAI()
 
     await act(async () => {
       await result.current.start({ model: 'M', description: '' })
     })
 
-    act(() => {
+    await act(() => {
       result.current.updateItem(0, { selected: false })
     })
     expect(result.current.getSelectedTasks()).toEqual([])
 
-    act(() => {
+    await act(() => {
       result.current.updateItem(0, { selected: true })
     })
     const tasks = result.current.getSelectedTasks()
@@ -296,13 +298,13 @@ describe('useAISuggestions', () => {
     })
   })
 
-  it('getSelectedTasks returns [] when in choose view', () => {
-    const { result } = renderAI()
+  it('getSelectedTasks returns [] when in choose view', async () => {
+    const { result } = await renderAI()
     expect(result.current.getSelectedTasks()).toEqual([])
   })
 
   it('every reachable reducer state maps to a known view kind', async () => {
-    const { result } = renderAI()
+    const { result } = await renderAI()
 
     expect(result.current.view.kind).toBe('choose')
 
@@ -311,7 +313,7 @@ describe('useAISuggestions', () => {
       () => new Promise<SuggestionResult>(r => (resolve = r))
     )
     let pending: Promise<unknown> | null = null
-    act(() => {
+    await act(() => {
       pending = result.current.start({ model: 'M', description: '' })
     })
     await waitFor(() => expect(result.current.view.kind).toBe('loading'))
@@ -340,10 +342,10 @@ describe('useAISuggestions', () => {
     })
     expect(result.current.view.kind).toBe('editing')
 
-    act(() => result.current.cancel())
+    await act(() => result.current.cancel())
     expect(result.current.view.kind).toBe('choose')
 
-    act(() => result.current.startManual())
+    await act(() => result.current.startManual())
     expect(result.current.view.kind).toBe('editing')
   })
 })

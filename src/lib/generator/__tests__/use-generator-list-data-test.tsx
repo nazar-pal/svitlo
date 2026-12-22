@@ -69,7 +69,7 @@ describe('useGeneratorListData', () => {
   it('returns empty generators when no org selected', async () => {
     setupMocks(null)
 
-    const { result } = renderHook(() => useGeneratorListData())
+    const { result } = await renderHook(() => useGeneratorListData())
 
     await waitFor(() => {
       expect(result.current.generators).toEqual([])
@@ -94,7 +94,7 @@ describe('useGeneratorListData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useGeneratorListData())
+    const { result } = await renderHook(() => useGeneratorListData())
 
     await waitFor(() => {
       expect(result.current.generators).toHaveLength(1)

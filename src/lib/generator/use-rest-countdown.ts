@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-
 import { differenceInMilliseconds } from 'date-fns'
 
 import { formatDuration } from '@/lib/utils/time'
+
+import { useTickingNow } from './use-ticking-now'
 
 export interface RestCountdown {
   remainingMs: number
@@ -18,14 +18,7 @@ export function useRestCountdown(
   restEndsAt: Date | null,
   requiredRestHours: number
 ): RestCountdown {
-  const [now, setNow] = useState(() => new Date())
-
-  useEffect(() => {
-    if (!restEndsAt) return
-    setNow(new Date())
-    const interval = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(interval)
-  }, [restEndsAt])
+  const now = useTickingNow(restEndsAt?.toISOString() ?? null)
 
   if (!restEndsAt)
     return { remainingMs: 0, remainingFormatted: '0:00:00', progress: 1 }

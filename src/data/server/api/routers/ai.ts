@@ -152,8 +152,7 @@ export const aiRouter = {
       try {
         const result = await maintenanceAgent.generate(prompt, {
           structuredOutput: {
-            schema: rawSuggestionSchema,
-            jsonPromptInjection: true
+            schema: rawSuggestionSchema
           }
         })
         raw = rawSuggestionSchema.parse(result.object)

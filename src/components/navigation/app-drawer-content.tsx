@@ -1,4 +1,4 @@
-import { type DrawerContentComponentProps } from '@react-navigation/drawer'
+import { type DrawerContentComponentProps } from 'expo-router/drawer'
 import { ScrollView } from 'react-native'
 
 import { SafeAreaView } from '@/components/uniwind'

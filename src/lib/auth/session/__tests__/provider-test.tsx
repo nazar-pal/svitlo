@@ -155,7 +155,7 @@ describe('AuthSessionProvider', () => {
       isPending: false
     })
     const storage = createFakeStorage({ version: 1, userId: 'user-1' })
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -169,7 +169,7 @@ describe('AuthSessionProvider', () => {
     const fake = createFakeRuntime({ data: null, isPending: false })
     fake.isOnline.mockResolvedValue(false)
     const storage = createFakeStorage(null)
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -183,7 +183,7 @@ describe('AuthSessionProvider', () => {
     const fake = createFakeRuntime({ data: null, isPending: false })
     fake.getSession.mockResolvedValue({ data: null, error: null })
     const storage = createFakeStorage(null)
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -200,7 +200,7 @@ describe('AuthSessionProvider', () => {
       error: null
     })
     const storage = createFakeStorage(null)
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -226,7 +226,7 @@ describe('AuthSessionProvider', () => {
           error: null
         })
       const storage = createFakeStorage(null)
-      const { result } = renderHook(() => useAuthSession(), {
+      const { result } = await renderHook(() => useAuthSession(), {
         wrapper: makeWrapper(fake.runtime, storage.storage)
       })
 
@@ -252,7 +252,7 @@ describe('AuthSessionProvider', () => {
     const fake = createFakeRuntime({ data: null, isPending: false })
     fake.getSession.mockResolvedValue({ data: null, error: null })
     const storage = createFakeStorage(null)
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -277,7 +277,7 @@ describe('AuthSessionProvider', () => {
     const fake = createFakeRuntime({ data: null, isPending: false })
     fake.isOnline.mockResolvedValue(false)
     const storage = createFakeStorage(null)
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -306,7 +306,7 @@ describe('AuthSessionProvider', () => {
     const fake = createFakeRuntime({ data: null, isPending: false })
     fake.getSession.mockResolvedValue({ data: null, error: null })
     const storage = createFakeStorage(null)
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -343,7 +343,7 @@ describe('AuthSessionProvider', () => {
       data: validSession('user-1'),
       isPending: false
     })
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -371,7 +371,7 @@ describe('AuthSessionProvider', () => {
       isPending: false
     })
     const storage = createFakeStorage({ version: 1, userId: 'user-1' })
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -395,7 +395,7 @@ describe('AuthSessionProvider', () => {
       isPending: false
     })
     const storage = createFakeStorage({ version: 1, userId: 'user-1' })
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -420,7 +420,7 @@ describe('AuthSessionProvider', () => {
       isPending: false
     })
     const storage = createFakeStorage({ version: 1, userId: 'user-1' })
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 
@@ -450,7 +450,7 @@ describe('AuthSessionProvider', () => {
       data: validSession('fresh-user'),
       isPending: false
     })
-    const { result } = renderHook(() => useAuthSession(), {
+    const { result } = await renderHook(() => useAuthSession(), {
       wrapper: makeWrapper(fake.runtime, storage.storage)
     })
 

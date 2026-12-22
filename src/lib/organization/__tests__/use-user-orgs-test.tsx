@@ -52,7 +52,7 @@ describe('useUserOrgs', () => {
   it('returns empty userOrgs when user is not loaded', async () => {
     useLocalUserId.mockReturnValue('')
 
-    const { result } = renderHook(() => useUserOrgs())
+    const { result } = await renderHook(() => useUserOrgs())
 
     await waitFor(() => {
       expect(result.current.userOrgs).toEqual([])
@@ -63,7 +63,7 @@ describe('useUserOrgs', () => {
     seedBaseScenario(mockDb)
     useLocalUserId.mockReturnValue(IDS.adminUser)
 
-    const { result } = renderHook(() => useUserOrgs())
+    const { result } = await renderHook(() => useUserOrgs())
 
     await waitFor(() => {
       expect(result.current.userOrgs).toHaveLength(1)
@@ -75,7 +75,7 @@ describe('useUserOrgs', () => {
     seedBaseScenario(mockDb)
     useLocalUserId.mockReturnValue(IDS.memberUser)
 
-    const { result } = renderHook(() => useUserOrgs())
+    const { result } = await renderHook(() => useUserOrgs())
 
     await waitFor(() => {
       expect(result.current.userOrgs).toHaveLength(1)
@@ -87,7 +87,7 @@ describe('useUserOrgs', () => {
     seedBaseScenario(mockDb)
     useLocalUserId.mockReturnValue(IDS.outsiderUser)
 
-    const { result } = renderHook(() => useUserOrgs())
+    const { result } = await renderHook(() => useUserOrgs())
 
     await waitFor(() => {
       expect(result.current.userOrgs).toEqual([])
@@ -108,7 +108,7 @@ describe('useUserOrgs', () => {
 
     useLocalUserId.mockReturnValue(IDS.outsiderUser)
 
-    const { result } = renderHook(() => useUserOrgs())
+    const { result } = await renderHook(() => useUserOrgs())
 
     await waitFor(() => {
       expect(result.current.allOrgs).toHaveLength(2)
@@ -120,7 +120,7 @@ describe('useUserOrgs', () => {
     seedBaseScenario(mockDb)
     useLocalUserId.mockReturnValue(IDS.adminUser)
 
-    const { result } = renderHook(() => useUserOrgs())
+    const { result } = await renderHook(() => useUserOrgs())
 
     await waitFor(() => {
       expect(result.current.isAdmin(IDS.org)).toBe(true)
@@ -131,7 +131,7 @@ describe('useUserOrgs', () => {
     seedBaseScenario(mockDb)
     useLocalUserId.mockReturnValue(IDS.memberUser)
 
-    const { result } = renderHook(() => useUserOrgs())
+    const { result } = await renderHook(() => useUserOrgs())
 
     await waitFor(() => {
       expect(result.current.isAdmin(IDS.org)).toBe(false)
@@ -142,7 +142,7 @@ describe('useUserOrgs', () => {
     seedBaseScenario(mockDb)
     useLocalUserId.mockReturnValue(IDS.adminUser)
 
-    const { result } = renderHook(() => useUserOrgs())
+    const { result } = await renderHook(() => useUserOrgs())
 
     await waitFor(() => {
       expect(result.current.isAdmin(null)).toBe(false)

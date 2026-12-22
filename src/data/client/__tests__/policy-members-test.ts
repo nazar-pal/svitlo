@@ -46,8 +46,8 @@ afterAll(() => {
 })
 
 describe('usePolicy(members.removeMember)', () => {
-  it('reports loading when args are null', () => {
-    const { result } = renderHook(() =>
+  it('reports loading when args are null', async () => {
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, null)
     )
     expect(result.current).toEqual({ status: 'loading' })
@@ -55,7 +55,7 @@ describe('usePolicy(members.removeMember)', () => {
 
   it('rejects with MEMBER_NOT_FOUND when the row is missing', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.adminUser,
         memberId: 'does-not-exist'
@@ -72,7 +72,7 @@ describe('usePolicy(members.removeMember)', () => {
 
   it('rejects with ONLY_ADMIN_CAN_REMOVE_MEMBERS for a non-admin caller', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.outsiderUser,
         memberId: IDS.membership
@@ -89,7 +89,7 @@ describe('usePolicy(members.removeMember)', () => {
 
   it('accepts the happy path for the admin', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.adminUser,
         memberId: IDS.membership
@@ -108,7 +108,7 @@ describe('usePolicy(members.removeMember)', () => {
 describe('parity with async members decisions', () => {
   it('removeMember: hook matches async for MEMBER_NOT_FOUND', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.adminUser,
         memberId: 'does-not-exist'
@@ -127,7 +127,7 @@ describe('parity with async members decisions', () => {
 
   it('removeMember: hook matches async for happy path (projected)', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.adminUser,
         memberId: IDS.membership

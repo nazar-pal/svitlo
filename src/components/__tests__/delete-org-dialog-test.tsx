@@ -152,12 +152,12 @@ beforeEach(() => {
 })
 
 describe('DeleteOrgDialog', () => {
-  it('does not delete until the typed text matches the org name', () => {
-    const { getByPlaceholderText, getByText } = render(
+  it('does not delete until the typed text matches the org name', async () => {
+    const { getByPlaceholderText, getByText } = await render(
       <DeleteOrgDialog orgId="org-1" onClose={() => {}} />
     )
-    fireEvent.changeText(getByPlaceholderText(ORG_NAME), 'wrong')
-    fireEvent.press(getByText('Delete'))
+    await fireEvent.changeText(getByPlaceholderText(ORG_NAME), 'wrong')
+    await fireEvent.press(getByText('Delete'))
     expect(runMutationMock).not.toHaveBeenCalled()
     expect(deleteOrganizationMock).not.toHaveBeenCalled()
   })
@@ -165,11 +165,11 @@ describe('DeleteOrgDialog', () => {
   it('deletes with userId and orgId when the name matches, then notifies and closes', async () => {
     const onClose = jest.fn()
     const onDeleted = jest.fn()
-    const { getByPlaceholderText, getByText } = render(
+    const { getByPlaceholderText, getByText } = await render(
       <DeleteOrgDialog orgId="org-1" onClose={onClose} onDeleted={onDeleted} />
     )
-    fireEvent.changeText(getByPlaceholderText(ORG_NAME), ORG_NAME)
-    fireEvent.press(getByText('Delete'))
+    await fireEvent.changeText(getByPlaceholderText(ORG_NAME), ORG_NAME)
+    await fireEvent.press(getByText('Delete'))
     await waitFor(() =>
       expect(deleteOrganizationMock).toHaveBeenCalledWith('user-1', 'org-1')
     )
@@ -182,38 +182,39 @@ describe('DeleteOrgDialog', () => {
       mutation()
       return new Promise(() => {})
     })
-    const { getByPlaceholderText, getByText } = render(
+    const { getByPlaceholderText, getByText } = await render(
       <DeleteOrgDialog orgId="org-1" onClose={() => {}} />
     )
-    fireEvent.changeText(getByPlaceholderText(ORG_NAME), ORG_NAME)
+    await fireEvent.changeText(getByPlaceholderText(ORG_NAME), ORG_NAME)
     const deleteButton = getByText('Delete')
-    fireEvent.press(deleteButton)
-    fireEvent.press(deleteButton)
-    await waitFor(() => expect(runMutationMock).toHaveBeenCalledTimes(1))
+    await fireEvent.press(deleteButton)
+    await fireEvent.press(deleteButton)
+
+    expect(runMutationMock).toHaveBeenCalledTimes(1)
     expect(deleteOrganizationMock).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the dialog open when the delete fails', async () => {
     runMutationMock.mockResolvedValue(false)
     const onClose = jest.fn()
-    const { getByPlaceholderText, getByText } = render(
+    const { getByPlaceholderText, getByText } = await render(
       <DeleteOrgDialog orgId="org-1" onClose={onClose} />
     )
-    fireEvent.changeText(getByPlaceholderText(ORG_NAME), ORG_NAME)
-    fireEvent.press(getByText('Delete'))
+    await fireEvent.changeText(getByPlaceholderText(ORG_NAME), ORG_NAME)
+    await fireEvent.press(getByText('Delete'))
     await waitFor(() => expect(runMutationMock).toHaveBeenCalledTimes(1))
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('resets the typed text when cancelled', () => {
+  it('resets the typed text when cancelled', async () => {
     const onClose = jest.fn()
-    const { getByPlaceholderText, getByText } = render(
+    const { getByPlaceholderText, getByText } = await render(
       <DeleteOrgDialog orgId="org-1" onClose={onClose} />
     )
     const input = getByPlaceholderText(ORG_NAME)
-    fireEvent.changeText(input, ORG_NAME)
+    await fireEvent.changeText(input, ORG_NAME)
     expect(input.props.value).toBe(ORG_NAME)
-    fireEvent.press(getByText('Cancel'))
+    await fireEvent.press(getByText('Cancel'))
     expect(onClose).toHaveBeenCalled()
     expect(getByPlaceholderText(ORG_NAME).props.value).toBe('')
   })

@@ -1,8 +1,7 @@
 import { fail, ok, type MutationResult } from './types'
 
 export type Shielded<TOk> =
-  | { status: 'ok'; data: TOk }
-  | { status: 'consume'; result: MutationResult }
+  { status: 'ok'; data: TOk } | { status: 'consume'; result: MutationResult }
 
 export type CheckResult = { ok: true } | { ok: false; code: string }
 export type OkBranch<T> = Extract<T, { ok: true }>

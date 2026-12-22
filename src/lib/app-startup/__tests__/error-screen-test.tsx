@@ -47,35 +47,35 @@ beforeEach(() => {
 })
 
 describe('StartupErrorScreen', () => {
-  it('renders the provided message', () => {
-    const { getByText } = render(
+  it('renders the provided message', async () => {
+    const { getByText } = await render(
       <StartupErrorScreen message="Disk is corrupted" onRetry={() => {}} />
     )
     expect(getByText('Disk is corrupted')).toBeTruthy()
     expect(getByText('Something went wrong')).toBeTruthy()
   })
 
-  it('falls back to a generic message when message is undefined', () => {
-    const { getByText } = render(
+  it('falls back to a generic message when message is undefined', async () => {
+    const { getByText } = await render(
       <StartupErrorScreen message={undefined} onRetry={() => {}} />
     )
     expect(getByText('Unable to open your local database.')).toBeTruthy()
   })
 
-  it('Try Again calls onRetry', () => {
+  it('Try Again calls onRetry', async () => {
     const onRetry = jest.fn()
-    const { getByText } = render(
+    const { getByText } = await render(
       <StartupErrorScreen message="boom" onRetry={onRetry} />
     )
-    fireEvent.press(getByText('Try Again'))
+    await fireEvent.press(getByText('Try Again'))
     expect(onRetry).toHaveBeenCalledTimes(1)
   })
 
   it('Emergency Sign Out calls emergencySignOut()', async () => {
-    const { getByText } = render(
+    const { getByText } = await render(
       <StartupErrorScreen message="boom" onRetry={() => {}} />
     )
-    fireEvent.press(getByText('Emergency Sign Out'))
+    await fireEvent.press(getByText('Emergency Sign Out'))
 
     await waitFor(() => expect(emergencySignOut).toHaveBeenCalledTimes(1))
   })

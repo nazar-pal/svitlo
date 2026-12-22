@@ -63,8 +63,8 @@ afterAll(() => {
 // ── usePolicy(sessions.startSession) ────────────────────────────────────────
 
 describe('usePolicy(sessions.startSession)', () => {
-  it('reports loading when args are null', () => {
-    const { result } = renderHook(() =>
+  it('reports loading when args are null', async () => {
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.startSession, null)
     )
     expect(result.current).toEqual({ status: 'loading' })
@@ -72,7 +72,7 @@ describe('usePolicy(sessions.startSession)', () => {
 
   it('rejects with GENERATOR_NOT_FOUND when the generator does not exist', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.startSession, {
         userId: IDS.adminUser,
         generatorId: IDS.generator
@@ -90,7 +90,7 @@ describe('usePolicy(sessions.startSession)', () => {
   it('rejects with NOT_AUTHORIZED_FOR_GENERATOR for an outsider', async () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.startSession, {
         userId: IDS.outsiderUser,
         generatorId: IDS.generator
@@ -109,7 +109,7 @@ describe('usePolicy(sessions.startSession)', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedActiveSession(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.startSession, {
         userId: IDS.adminUser,
         generatorId: IDS.generator
@@ -127,7 +127,7 @@ describe('usePolicy(sessions.startSession)', () => {
   it('accepts the happy path for an org admin', async () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.startSession, {
         userId: IDS.adminUser,
         generatorId: IDS.generator
@@ -142,7 +142,7 @@ describe('usePolicy(sessions.startSession)', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedAssignment(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.startSession, {
         userId: IDS.memberUser,
         generatorId: IDS.generator
@@ -157,8 +157,8 @@ describe('usePolicy(sessions.startSession)', () => {
 // ── usePolicy(sessions.stopSession) ─────────────────────────────────────────
 
 describe('usePolicy(sessions.stopSession)', () => {
-  it('reports loading when args are null', () => {
-    const { result } = renderHook(() =>
+  it('reports loading when args are null', async () => {
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.stopSession, null)
     )
     expect(result.current).toEqual({ status: 'loading' })
@@ -167,7 +167,7 @@ describe('usePolicy(sessions.stopSession)', () => {
   it('rejects with SESSION_NOT_FOUND when no row exists', async () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.stopSession, {
         userId: IDS.adminUser,
         sessionId: 'does-not-exist'
@@ -186,7 +186,7 @@ describe('usePolicy(sessions.stopSession)', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedStoppedSession(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.stopSession, {
         userId: IDS.adminUser,
         sessionId: IDS.session.stopped
@@ -205,7 +205,7 @@ describe('usePolicy(sessions.stopSession)', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedActiveSession(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.stopSession, {
         userId: IDS.outsiderUser,
         sessionId: IDS.session.active
@@ -224,7 +224,7 @@ describe('usePolicy(sessions.stopSession)', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedActiveSession(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.stopSession, {
         userId: IDS.adminUser,
         sessionId: IDS.session.active
@@ -239,8 +239,8 @@ describe('usePolicy(sessions.stopSession)', () => {
 // ── usePolicy(sessions.updateSession) ───────────────────────────────────────
 
 describe('usePolicy(sessions.updateSession)', () => {
-  it('reports loading when args are null', () => {
-    const { result } = renderHook(() =>
+  it('reports loading when args are null', async () => {
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.updateSession, null)
     )
     expect(result.current).toEqual({ status: 'loading' })
@@ -249,7 +249,7 @@ describe('usePolicy(sessions.updateSession)', () => {
   it('rejects with SESSION_NOT_FOUND when no row exists', async () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.updateSession, {
         userId: IDS.adminUser,
         sessionId: 'does-not-exist',
@@ -270,7 +270,7 @@ describe('usePolicy(sessions.updateSession)', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedActiveSession(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.updateSession, {
         userId: IDS.adminUser,
         sessionId: IDS.session.active,
@@ -291,7 +291,7 @@ describe('usePolicy(sessions.updateSession)', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedStoppedSession(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.updateSession, {
         userId: IDS.adminUser,
         sessionId: IDS.session.stopped,
@@ -315,7 +315,7 @@ describe('usePolicy(sessions.updateSession)', () => {
     seedStoppedSession(mockDb)
     const now = new Date()
     const futureEnd = new Date(now.getTime() + 60 * 60 * 1000).toISOString()
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.updateSession, {
         userId: IDS.adminUser,
         sessionId: IDS.session.stopped,
@@ -337,7 +337,7 @@ describe('usePolicy(sessions.updateSession)', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedStoppedSession(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.updateSession, {
         userId: IDS.adminUser,
         sessionId: IDS.session.stopped,
@@ -354,8 +354,8 @@ describe('usePolicy(sessions.updateSession)', () => {
 // ── usePolicy(sessions.logManualSession) ────────────────────────────────────
 
 describe('usePolicy(sessions.logManualSession)', () => {
-  it('reports loading when args are null', () => {
-    const { result } = renderHook(() =>
+  it('reports loading when args are null', async () => {
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.logManualSession, null)
     )
     expect(result.current).toEqual({ status: 'loading' })
@@ -363,7 +363,7 @@ describe('usePolicy(sessions.logManualSession)', () => {
 
   it('rejects with GENERATOR_NOT_FOUND when the generator is missing', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.logManualSession, {
         userId: IDS.adminUser,
         generatorId: IDS.generator,
@@ -383,7 +383,7 @@ describe('usePolicy(sessions.logManualSession)', () => {
   it('accepts the happy path', async () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.logManualSession, {
         userId: IDS.adminUser,
         generatorId: IDS.generator,
@@ -408,7 +408,7 @@ describe('parity with async decisions', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedAssignment(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.startSession, {
         userId: IDS.memberUser,
         generatorId: IDS.generator
@@ -429,7 +429,7 @@ describe('parity with async decisions', () => {
     seedBaseScenario(mockDb)
     seedGenerator(mockDb)
     seedActiveSession(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.sessions.stopSession, {
         userId: IDS.adminUser,
         sessionId: IDS.session.active

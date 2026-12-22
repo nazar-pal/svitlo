@@ -4,8 +4,8 @@ import {
   Menu as SwiftMenu
 } from '@expo/ui/swift-ui'
 import { labelStyle } from '@expo/ui/swift-ui/modifiers'
-import type { DrawerContentComponentProps } from '@react-navigation/drawer'
-import { DrawerActions } from '@react-navigation/native'
+import type { DrawerContentComponentProps } from 'expo-router/drawer'
+import { DrawerActions } from 'expo-router/react-navigation'
 import { useRouter } from 'expo-router'
 import { SymbolView } from 'expo-symbols'
 import { ListGroup, Separator, useThemeColor } from 'heroui-native'

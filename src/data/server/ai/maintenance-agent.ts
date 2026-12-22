@@ -1,10 +1,9 @@
 import { Agent } from '@mastra/core/agent'
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createGoogle } from '@ai-sdk/google'
 
-const google = createGoogleGenerativeAI({
-  fetch: (url, options) =>
-    fetch(url, { ...options, connectTimeout: 60_000 } as RequestInit)
-})
+export const MAINTENANCE_MODEL_ID = 'gemini-3.5-flash-lite'
+
+const google = createGoogle()
 
 export const maintenanceAgent = new Agent({
   id: 'maintenance-researcher',
@@ -30,7 +29,7 @@ WHEN TO SET isGeneric:
 - Set isGeneric to true ONLY when your search yields absolutely nothing relevant for the model.
 - Do NOT set isGeneric to true just because you lack an official PDF manual. Any web results with model-specific or manufacturer-line-specific data count as real data.
 - When isGeneric is true, provide a sensible generic maintenance template using conservative industry-standard defaults for portable/standby generators.`,
-  model: google('gemini-2.5-flash'),
+  model: google(MAINTENANCE_MODEL_ID),
   tools: {
     googleSearch: google.tools.googleSearch({})
   }

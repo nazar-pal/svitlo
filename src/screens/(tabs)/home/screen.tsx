@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import Animated, {
   scrollTo,
@@ -74,19 +74,15 @@ export default function HomeScreen() {
   const flatListRef = useAnimatedRef<Animated.FlatList<HeroCardItem>>()
   const scrollX = useSharedValue(initialPage * screenWidth)
   const [currentIndex, setCurrentIndex] = useState(initialPage)
-  const currentIndexRef = useRef(currentIndex)
-  currentIndexRef.current = currentIndex
 
   const [prevCount, setPrevCount] = useState(count)
   if (count !== prevCount) {
     setPrevCount(count)
     setCurrentIndex(initialPage)
-    currentIndexRef.current = initialPage
   }
 
   const updateIndex = (realIndex: number) => {
-    if (realIndex !== currentIndexRef.current) {
-      currentIndexRef.current = realIndex
+    if (realIndex !== currentIndex) {
       setCurrentIndex(realIndex)
       impactLight()
       storage.set('last-home-generator', generators[realIndex]!.id)

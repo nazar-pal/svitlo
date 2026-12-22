@@ -1,4 +1,5 @@
 /* eslint-disable import/no-named-as-default-member -- using the configured i18next singleton intentionally */
+import './polyfills'
 import i18next from 'i18next'
 import { useSyncExternalStore } from 'react'
 import {
@@ -59,7 +60,6 @@ let localeChoice: LocaleChoice = readStoredChoice()
 const choiceListeners = new Set<() => void>()
 
 i18next.use(initReactI18next).init({
-  compatibilityJSON: 'v4',
   resources: {
     en: { translation: en },
     uk: { translation: uk }

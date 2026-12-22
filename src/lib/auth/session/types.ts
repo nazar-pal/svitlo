@@ -4,10 +4,7 @@ import type { BetterAuthSession } from '../session-runtime'
 // Cold-start through authenticated — the single source of truth for what the
 // app should render. Computed from identity + session in reducer.derivePhase.
 export type AuthPhase =
-  | 'loading'
-  | 'anonymous'
-  | 'incomplete-profile'
-  | 'authenticated'
+  'loading' | 'anonymous' | 'incomplete-profile' | 'authenticated'
 
 export type AuthStatus = 'valid' | 'expired' | 'unknown'
 

@@ -129,8 +129,8 @@ beforeEach(() => {
 })
 
 describe('InvitationDialog', () => {
-  it('renders title and description from the first invitation', () => {
-    const { getByText } = render(
+  it('renders title and description from the first invitation', async () => {
+    const { getByText } = await render(
       <InvitationDialog invitations={[invitationOne]} onClose={() => {}} />
     )
     expect(getByText(/Acme/)).toBeTruthy()
@@ -139,10 +139,10 @@ describe('InvitationDialog', () => {
 
   it('calls acceptInvitation with userId, userEmail, invitation id', async () => {
     const onClose = jest.fn()
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <InvitationDialog invitations={[invitationOne]} onClose={onClose} />
     )
-    fireEvent.press(getByTestId('invitation-accept'))
+    await fireEvent.press(getByTestId('invitation-accept'))
     await waitFor(() => {
       expect(acceptInvitationMock).toHaveBeenCalledWith(
         'user-1',
@@ -155,10 +155,10 @@ describe('InvitationDialog', () => {
 
   it('calls declineInvitation with userEmail and invitation id', async () => {
     const onClose = jest.fn()
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <InvitationDialog invitations={[invitationOne]} onClose={onClose} />
     )
-    fireEvent.press(getByTestId('invitation-decline'))
+    await fireEvent.press(getByTestId('invitation-decline'))
     await waitFor(() => {
       expect(declineInvitationMock).toHaveBeenCalledWith(
         'me@example.com',
@@ -169,14 +169,14 @@ describe('InvitationDialog', () => {
   })
 
   it('advances to the next invitation after accept and reads from the prop snapshot', async () => {
-    const { getByText, getByTestId, queryByText } = render(
+    const { getByText, getByTestId, queryByText } = await render(
       <InvitationDialog
         invitations={[invitationOne, invitationTwo]}
         onClose={() => {}}
       />
     )
     expect(getByText(/Acme/)).toBeTruthy()
-    fireEvent.press(getByTestId('invitation-accept'))
+    await fireEvent.press(getByTestId('invitation-accept'))
     await waitFor(() => {
       expect(getByText(/Globex/)).toBeTruthy()
       expect(getByText(/Bob/)).toBeTruthy()
@@ -186,15 +186,15 @@ describe('InvitationDialog', () => {
 
   it('calls onClose after the last invitation is processed', async () => {
     const onClose = jest.fn()
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <InvitationDialog
         invitations={[invitationOne, invitationTwo]}
         onClose={onClose}
       />
     )
-    fireEvent.press(getByTestId('invitation-accept'))
+    await fireEvent.press(getByTestId('invitation-accept'))
     await waitFor(() => expect(acceptInvitationMock).toHaveBeenCalledTimes(1))
-    fireEvent.press(getByTestId('invitation-accept'))
+    await fireEvent.press(getByTestId('invitation-accept'))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
 })

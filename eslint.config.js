@@ -5,10 +5,17 @@ const expoConfig = require('eslint-config-expo/flat')
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*']
+    ignores: [
+      'dist/*',
+      'coverage/*',
+      '.expo/*',
+      '.agents/*',
+      '.claude/*',
+      '.cursor/*'
+    ]
   },
   {
-    files: ['**/__tests__/**/*'],
+    files: ['**/__tests__/**/*', 'jest.setup*.js'],
     languageOptions: {
       globals: {
         describe: 'readonly',

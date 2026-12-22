@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     position: 'absolute'
   },
   backgroundSolidColor: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#000000',
     justifyContent: 'center',
     alignItems: 'center',

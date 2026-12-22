@@ -59,9 +59,9 @@ function useSyncState() {
   const { key, loading } = deriveSyncState({
     connected: status.connected,
     connecting: status.connecting,
-    uploading: status.dataFlowStatus?.uploading ?? false,
-    uploadError: status.dataFlowStatus?.uploadError ?? null,
-    downloadError: status.dataFlowStatus?.downloadError ?? null,
+    uploading: status.uploading,
+    uploadError: status.uploadError ?? null,
+    downloadError: status.downloadError ?? null,
     sessionStatus,
     rejectionsCount: rejections.length
   })
@@ -69,8 +69,8 @@ function useSyncState() {
   const display = stateDisplay[key]
   const label =
     key === 'changesNotSynced'
-      ? t(display.labelKey, { count: rejections.length })
-      : t(display.labelKey)
+      ? t(stateDisplay[key].labelKey, { count: rejections.length })
+      : t(stateDisplay[key].labelKey)
 
   return { label, icon: display.icon, color: display.color, loading }
 }

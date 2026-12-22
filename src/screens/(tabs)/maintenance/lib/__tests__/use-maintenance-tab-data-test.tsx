@@ -88,7 +88,7 @@ describe('useMaintenanceTabData', () => {
     seedGenerator(mockDb)
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.isEmpty).toBe(true)
@@ -119,7 +119,7 @@ describe('useMaintenanceTabData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.overdue).toHaveLength(1)
@@ -153,7 +153,7 @@ describe('useMaintenanceTabData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.dueSoon).toHaveLength(1)
@@ -172,7 +172,7 @@ describe('useMaintenanceTabData', () => {
     seedMaintenanceTemplate(mockDb) // hours trigger, 100h interval, created 2026-01-15
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       // No sessions → 100h remaining → ok urgency with hoursRemaining set
@@ -193,7 +193,7 @@ describe('useMaintenanceTabData', () => {
     seedMaintenanceTemplate(mockDb)
     setupMocks({ visibleGeneratorIds: new Set(['gen-other']) })
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.isEmpty).toBe(true)
@@ -207,7 +207,7 @@ describe('useMaintenanceTabData', () => {
     seedGenerator(mockDb)
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.generatorsById.get(IDS.generator)).toBeDefined()
@@ -250,7 +250,7 @@ describe('useMaintenanceTabData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       // One-time template already performed → urgency 'ok' with null remaining
@@ -286,7 +286,7 @@ describe('useMaintenanceTabData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       // 120h of session time > 100h interval → overdue
@@ -310,7 +310,7 @@ describe('useMaintenanceTabData', () => {
       setGeneratorScope: setScope
     })
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.admin).toBe(true)

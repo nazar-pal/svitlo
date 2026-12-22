@@ -52,8 +52,8 @@ afterAll(() => {
 })
 
 describe('usePolicy(invitations.createInvitation)', () => {
-  it('reports loading when args are null', () => {
-    const { result } = renderHook(() =>
+  it('reports loading when args are null', async () => {
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.createInvitation, null)
     )
     expect(result.current).toEqual({ status: 'loading' })
@@ -61,7 +61,7 @@ describe('usePolicy(invitations.createInvitation)', () => {
 
   it('rejects with ONLY_ADMIN_CAN_INVITE for a non-admin caller', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.createInvitation, {
         callerUserId: IDS.memberUser,
         organizationId: IDS.org,
@@ -79,7 +79,7 @@ describe('usePolicy(invitations.createInvitation)', () => {
 
   it('accepts the admin when no email is provided (affordance gating)', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.createInvitation, {
         callerUserId: IDS.adminUser,
         organizationId: IDS.org,
@@ -94,7 +94,7 @@ describe('usePolicy(invitations.createInvitation)', () => {
   it('rejects with INVITATION_ALREADY_SENT when one exists for the email', async () => {
     seedBaseScenario(mockDb)
     seedInvitation(mockDb, INVITEE_EMAIL)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.createInvitation, {
         callerUserId: IDS.adminUser,
         organizationId: IDS.org,
@@ -113,7 +113,7 @@ describe('usePolicy(invitations.createInvitation)', () => {
   it('rejects with INVITATION_ALREADY_SENT when caller email is mixed-case', async () => {
     seedBaseScenario(mockDb)
     seedInvitation(mockDb, INVITEE_EMAIL)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.createInvitation, {
         callerUserId: IDS.adminUser,
         organizationId: IDS.org,
@@ -131,8 +131,8 @@ describe('usePolicy(invitations.createInvitation)', () => {
 })
 
 describe('usePolicy(invitations.cancelInvitation)', () => {
-  it('reports loading when args are null', () => {
-    const { result } = renderHook(() =>
+  it('reports loading when args are null', async () => {
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.cancelInvitation, null)
     )
     expect(result.current).toEqual({ status: 'loading' })
@@ -140,7 +140,7 @@ describe('usePolicy(invitations.cancelInvitation)', () => {
 
   it('rejects with INVITATION_NOT_FOUND when the row is missing', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.cancelInvitation, {
         callerUserId: IDS.adminUser,
         invitationId: 'does-not-exist'
@@ -158,7 +158,7 @@ describe('usePolicy(invitations.cancelInvitation)', () => {
   it('rejects with ONLY_ADMIN_CAN_CANCEL_INVITATIONS for a non-admin caller', async () => {
     seedBaseScenario(mockDb)
     seedInvitation(mockDb, INVITEE_EMAIL)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.cancelInvitation, {
         callerUserId: IDS.memberUser,
         invitationId: IDS.invitation
@@ -176,7 +176,7 @@ describe('usePolicy(invitations.cancelInvitation)', () => {
   it('accepts the happy path for the admin', async () => {
     seedBaseScenario(mockDb)
     seedInvitation(mockDb, INVITEE_EMAIL)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.cancelInvitation, {
         callerUserId: IDS.adminUser,
         invitationId: IDS.invitation
@@ -191,7 +191,7 @@ describe('usePolicy(invitations.cancelInvitation)', () => {
 describe('parity with async invitations decisions', () => {
   it('createInvitation: hook matches async for happy path', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.createInvitation, {
         callerUserId: IDS.adminUser,
         organizationId: IDS.org,
@@ -216,7 +216,7 @@ describe('parity with async invitations decisions', () => {
   it('cancelInvitation: hook matches async for non-admin caller', async () => {
     seedBaseScenario(mockDb)
     seedInvitation(mockDb, INVITEE_EMAIL)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.invitations.cancelInvitation, {
         callerUserId: IDS.memberUser,
         invitationId: IDS.invitation

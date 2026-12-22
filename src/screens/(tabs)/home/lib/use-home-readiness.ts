@@ -15,19 +15,17 @@ export function useHomeReadiness(input: HomeReadinessInput): boolean {
   const readiness = computeHomeReadiness(input)
   const [ready, setReady] = useState(false)
 
+  if (
+    !ready &&
+    (readiness.kind === 'ready-generators-loaded' ||
+      readiness.kind === 'ready-no-orgs')
+  )
+    setReady(true)
+
   useEffect(() => {
-    if (ready) return
-    if (
-      readiness.kind === 'ready-generators-loaded' ||
-      readiness.kind === 'ready-no-orgs'
-    ) {
-      setReady(true)
-      return
-    }
-    if (readiness.kind === 'waiting-for-generators-settle') {
-      const timer = setTimeout(() => setReady(true), HOME_SETTLE_DELAY_MS)
-      return () => clearTimeout(timer)
-    }
+    if (ready || readiness.kind !== 'waiting-for-generators-settle') return
+    const timer = setTimeout(() => setReady(true), HOME_SETTLE_DELAY_MS)
+    return () => clearTimeout(timer)
   }, [readiness.kind, ready])
 
   return ready

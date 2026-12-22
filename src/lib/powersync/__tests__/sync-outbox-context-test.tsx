@@ -15,21 +15,21 @@ function wrap(outbox: ReturnType<typeof createSyncOutbox>) {
 }
 
 describe('useSyncOutbox', () => {
-  it('throws when used outside a SyncOutboxProvider', () => {
+  it('throws when used outside a SyncOutboxProvider', async () => {
     const consoleErrorSpy = jest
       .spyOn(console, 'error')
       .mockImplementation(() => {})
 
-    expect(() => renderHook(() => useSyncOutbox())).toThrow(
+    await expect(renderHook(() => useSyncOutbox())).rejects.toThrow(
       'useSyncOutbox must be used inside SyncOutboxProvider'
     )
 
     consoleErrorSpy.mockRestore()
   })
 
-  it('returns the outbox instance provided to the provider', () => {
+  it('returns the outbox instance provided to the provider', async () => {
     const outbox = createSyncOutbox({ now: () => 1 })
-    const { result } = renderHook(() => useSyncOutbox(), {
+    const { result } = await renderHook(() => useSyncOutbox(), {
       wrapper: wrap(outbox)
     })
     expect(result.current).toBe(outbox)
@@ -37,15 +37,15 @@ describe('useSyncOutbox', () => {
 })
 
 describe('useSyncRejections', () => {
-  it('re-renders with the latest rejections after recordRejection', () => {
+  it('re-renders with the latest rejections after recordRejection', async () => {
     const outbox = createSyncOutbox({ now: () => 42 })
-    const { result } = renderHook(() => useSyncRejections(), {
+    const { result } = await renderHook(() => useSyncRejections(), {
       wrapper: wrap(outbox)
     })
 
     expect(result.current).toEqual([])
 
-    act(() =>
+    await act(() =>
       outbox.recordRejection({
         table: 'generator',
         op: 'insert',
@@ -65,23 +65,23 @@ describe('useSyncRejections', () => {
     ])
   })
 
-  it('returns a stable reference across renders when nothing changed', () => {
+  it('returns a stable reference across renders when nothing changed', async () => {
     const outbox = createSyncOutbox({ now: () => 1 })
-    const { result, rerender } = renderHook(() => useSyncRejections(), {
+    const { result, rerender } = await renderHook(() => useSyncRejections(), {
       wrapper: wrap(outbox)
     })
     const first = result.current
-    rerender({})
+    await rerender({})
     expect(result.current).toBe(first)
   })
 
-  it('returns a new reference after clear()', () => {
+  it('returns a new reference after clear()', async () => {
     const outbox = createSyncOutbox({ now: () => 1 })
-    const { result } = renderHook(() => useSyncRejections(), {
+    const { result } = await renderHook(() => useSyncRejections(), {
       wrapper: wrap(outbox)
     })
 
-    act(() =>
+    await act(() =>
       outbox.recordRejection({
         table: 'generator',
         op: 'insert',
@@ -91,7 +91,7 @@ describe('useSyncRejections', () => {
     )
     const populated = result.current
 
-    act(() => outbox.clear())
+    await act(() => outbox.clear())
     expect(result.current).not.toBe(populated)
     expect(result.current).toEqual([])
   })

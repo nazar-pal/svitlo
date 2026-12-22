@@ -1,6 +1,6 @@
 import {
   UpdateType,
-  type AbstractPowerSyncDatabase,
+  type CommonPowerSyncDatabase,
   type CrudEntry,
   type PowerSyncBackendConnector,
   type PowerSyncCredentials
@@ -80,9 +80,7 @@ export function createPowerSyncConnector(opts: {
     }
   }
 
-  async function uploadData(
-    database: AbstractPowerSyncDatabase
-  ): Promise<void> {
+  async function uploadData(database: CommonPowerSyncDatabase): Promise<void> {
     const transaction = await database.getNextCrudTransaction()
     if (!transaction) return
 

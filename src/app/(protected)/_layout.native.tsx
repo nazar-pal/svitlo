@@ -1,5 +1,5 @@
 import { isLiquidGlassAvailable } from 'expo-glass-effect'
-import { Stack, type StackScreenProps } from 'expo-router'
+import { Stack, type NativeStackNavigationOptions } from 'expo-router'
 import React from 'react'
 
 import { ModalCloseButton } from '@/components/navigation/modal-close-button'
@@ -19,13 +19,13 @@ const formSheetOptions = {
     ? { headerTransparent: true }
     : { headerBlurEffect: 'systemMaterial' }),
   headerLeft: () => <ModalCloseButton />
-} satisfies StackScreenProps['options']
+} satisfies NativeStackNavigationOptions
 
 const compactSheetOptions = {
   ...formSheetOptions,
   sheetAllowedDetents: [0.5, 1.0],
   sheetExpandsWhenScrolledToEdge: true
-} satisfies StackScreenProps['options']
+} satisfies NativeStackNavigationOptions
 
 const halfSheetOptions = {
   presentation: 'formSheet',
@@ -36,7 +36,7 @@ const halfSheetOptions = {
   ...(glassAvailable
     ? { headerTransparent: true }
     : { headerBlurEffect: 'systemMaterial' })
-} satisfies StackScreenProps['options']
+} satisfies NativeStackNavigationOptions
 
 export default function ProtectedLayout() {
   const { identity } = useAuthSession()

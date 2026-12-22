@@ -107,12 +107,12 @@ export function StartupCoordinator({
     <StartupStateContext.Provider value={state}>
       {children}
       {state.phase === 'first-sync' ? (
-        <View style={StyleSheet.absoluteFillObject}>
+        <View style={StyleSheet.absoluteFill}>
           <InitialSyncScreen progress={downloadProgress} />
         </View>
       ) : null}
       {state.phase === 'db-failed' ? (
-        <View style={StyleSheet.absoluteFillObject}>
+        <View style={StyleSheet.absoluteFill}>
           <StartupErrorScreen message={state.error?.message} onRetry={retry} />
         </View>
       ) : null}

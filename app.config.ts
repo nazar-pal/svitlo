@@ -29,7 +29,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   owner: EAS_APP_OWNER,
   name: getAppName(),
   slug: 'svitlo',
-  version: '1.0.7',
+  version: '1.1.0',
   orientation: 'portrait',
   platforms: ['ios', 'web'],
   icon: './assets/images/icon.png',
@@ -48,11 +48,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   web: {
     bundler: 'metro',
-    output: 'server',
+    output: 'static',
     favicon: './assets/images/favicon.png'
   },
   plugins: [
-    'expo-router',
+    ['expo-router', { apiRoutes: true }],
     [
       'expo-splash-screen',
       {
@@ -76,8 +76,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     reactCompiler: true
   },
   updates: {
-    url: 'https://u.expo.dev/b2d90d72-b3bf-4519-a298-bca139cf9ce9',
-    enableBsdiffPatchSupport: true
+    url: 'https://u.expo.dev/b2d90d72-b3bf-4519-a298-bca139cf9ce9'
   },
   runtimeVersion: {
     policy: 'appVersion'
