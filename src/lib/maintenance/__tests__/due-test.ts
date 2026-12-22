@@ -552,6 +552,14 @@ describe('formatMaintenanceLabel', () => {
 // ── formatScheduleLabel ────────────────────────────────────────────────────
 
 describe('formatScheduleLabel', () => {
+  it('formats the hours for the language of the given t', () => {
+    const everyFewHours = template({ triggerHoursInterval: 2.5 })
+    expect(formatScheduleLabel(everyFewHours, t)).toBe('Every 2.5h')
+    expect(formatScheduleLabel(everyFewHours, getFixedT('uk'))).toBe(
+      'Кожні 2,5\u00a0год'
+    )
+  })
+
   describe('recurring', () => {
     it('formats an hours trigger', () => {
       expect(

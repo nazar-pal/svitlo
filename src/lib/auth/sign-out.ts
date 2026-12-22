@@ -36,10 +36,18 @@ export async function disconnectAndSignOut(): Promise<SignOutResult> {
  * Better Auth removes the stored cookie before it sends the request, so the
  * device is signed out even when the server never hears about it. That server
  * session then simply expires.
+ *
+ * The request is aborted, not just abandoned: a late response would make Better
+ * Auth clear the cookie of whoever has signed in since.
  */
 export async function signOutFromServer() {
   try {
-    await withTimeout(authClient.signOut(), SERVER_TIMEOUT_MS)
+    await withTimeout(
+      authClient.signOut({
+        fetchOptions: { signal: AbortSignal.timeout(SERVER_TIMEOUT_MS) }
+      }),
+      SERVER_TIMEOUT_MS
+    )
   } catch (error) {
     console.warn('[sign-out] could not revoke the server session', error)
   }

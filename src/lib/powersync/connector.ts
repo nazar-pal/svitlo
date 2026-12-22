@@ -115,9 +115,7 @@ export function createPowerSyncConnector(opts: {
 // ── Internal ────────────────────────────────────────────────────────────────
 
 function isAuthExpired(error: unknown): boolean {
-  if (error instanceof ORPCError) return error.code === 'UNAUTHORIZED'
-  const message = String(error).toLowerCase()
-  return message.includes('401') || message.includes('unauthorized')
+  return error instanceof ORPCError && error.code === 'UNAUTHORIZED'
 }
 
 function rejectionReason(result: Exclude<ApplyWriteResult, { ok: true }>) {

@@ -403,30 +403,6 @@ describe('createPowerSyncConnector — uploadData', () => {
     expect(tx.complete).not.toHaveBeenCalled()
   })
 
-  it('fires onAuthExpired on a plain Error whose message contains 401', async () => {
-    // Covers the string-matching branch of auth classification — real
-    // HTTP 401s come back as plain Errors, not ORPCError instances.
-    const onAuthExpired = jest.fn()
-    const transport = fakeTransport({
-      applyWrite: async () => {
-        throw new Error('Request failed with status 401')
-      }
-    })
-    const connector = createPowerSyncConnector({
-      transport,
-      outbox,
-      onAuthExpired
-    })
-    const tx = fakeCrudTransaction([
-      { op: UpdateType.PUT, table: 'session', id: 's1', opData: {} }
-    ])
-
-    await expect(connector.uploadData(fakeDatabase(tx))).rejects.toThrow('401')
-
-    expect(onAuthExpired).toHaveBeenCalledTimes(1)
-    expect(tx.complete).not.toHaveBeenCalled()
-  })
-
   it('keeps the whole transaction queued on a 403, which our own API never sends', async () => {
     // A firewall or proxy block is temporary. Dropping on it lost every op of
     // the transaction while recording only one.

@@ -5,7 +5,7 @@ export const signInSchema = z.object({
     .string()
     .trim()
     .min(1, { error: 'ENTER_EMAIL' })
-    .email({ error: 'VALID_EMAIL' }),
+    .pipe(z.email({ error: 'VALID_EMAIL' })),
   password: z.string().min(1, { error: 'ENTER_PASSWORD' })
 })
 
@@ -20,7 +20,7 @@ export const signUpSchema = z
       .string()
       .trim()
       .min(1, { error: 'ENTER_EMAIL' })
-      .email({ error: 'VALID_EMAIL' }),
+      .pipe(z.email({ error: 'VALID_EMAIL' })),
     password: z.string().min(8, { error: 'PASSWORD_MIN_LENGTH' }),
     confirmPassword: z.string()
   })

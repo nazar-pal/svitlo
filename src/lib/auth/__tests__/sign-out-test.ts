@@ -71,6 +71,13 @@ describe('disconnectAndSignOut', () => {
   })
 })
 
+it('aborts a sign-out request that takes too long', async () => {
+  await signOutFromServer()
+  expect(signOutMock).toHaveBeenCalledWith({
+    fetchOptions: { signal: expect.any(AbortSignal) }
+  })
+})
+
 it('signOutFromServer never rejects', async () => {
   signOutMock.mockRejectedValueOnce(new TypeError('Network request failed'))
   await expect(signOutFromServer()).resolves.toBeUndefined()

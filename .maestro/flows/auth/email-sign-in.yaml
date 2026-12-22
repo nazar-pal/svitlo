@@ -10,21 +10,7 @@ tags:
 
 - runFlow: ../../subflows/setup-signed-in-user.yaml
 
-# Open drawer and sign out
-- tapOn:
-    id: 'drawer-toggle'
-- extendedWaitUntil:
-    visible:
-      id: 'drawer-sign-out'
-    timeout: 30000
-- tapOn:
-    id: 'drawer-sign-out'
-
-# Wait for sign-in screen to reappear
-- extendedWaitUntil:
-    visible:
-      id: 'sign-in-email-link'
-    timeout: 30000
+- runFlow: ../../subflows/sign-out.yaml
 
 # Sign back in using the same credentials (output.email was set during sign-up)
 - runFlow: ../../subflows/sign-in-existing-user.yaml

@@ -108,9 +108,6 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     maxPasswordLength: 128
   },
-  account: {
-    skipStateCookieCheck: true
-  },
   socialProviders: {
     apple: {
       clientId: APPLE_CLIENT_IDS[0],
