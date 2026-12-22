@@ -45,6 +45,7 @@ function Title({
         animatedStyle
       ]}
       numberOfLines={1}
+      maxFontSizeMultiplier={1.2}
     >
       {title}
     </Animated.Text>
