@@ -47,6 +47,11 @@ bun run e2e:scenarios     # checks that need a fault in the backend, see below
 bun run e2e:backend:down  # stop the backend and erase its data
 ```
 
+The stub answers from fixtures, which is what the flows expect. To try an answer
+of your own by hand, start it with `bun run ai:stub --queue .expo/ai-queue`: it
+writes each prompt to that folder and waits for you to put an answer next to it
+(see the comment at the top of `scripts/ai-stub-server.ts`).
+
 `bun run e2e:app` builds the development app only when the native code of the
 checkout has changed since the last build: a new native package, a patch or a
 change to `app.config.ts`. Such a build regenerates the `ios` folder. The flows
