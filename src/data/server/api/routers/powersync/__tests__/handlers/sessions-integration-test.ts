@@ -182,6 +182,11 @@ describe('handleGeneratorSessions', () => {
       fixture.makeCtx({ op: 'delete', id: IDS.session })
     )
     expect(result.ok).toBe(true)
+
+    const row = await fixture.testDb.db.query.generatorSessions.findFirst({
+      where: eq(generatorSessions.id, IDS.session)
+    })
+    expect(row).toBeUndefined()
   })
 
   it('delete: non-admin can delete own stopped session', async () => {
@@ -197,6 +202,11 @@ describe('handleGeneratorSessions', () => {
       })
     )
     expect(result.ok).toBe(true)
+
+    const row = await fixture.testDb.db.query.generatorSessions.findFirst({
+      where: eq(generatorSessions.id, IDS.session)
+    })
+    expect(row).toBeUndefined()
   })
 
   it("delete: non-admin cannot delete other's stopped session", async () => {

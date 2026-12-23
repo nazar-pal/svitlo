@@ -29,7 +29,7 @@ beforeEach(() => {
 // Boundary-only tests for the PowerSync SQLite adapter layer. Full
 // enumeration of rule branches (missing generator, already stopped, time
 // ordering, future end time, etc.) lives in
-// `src/data/shared/sessions/__tests__/policy-test.ts` and runs against the
+// `src/data/shared/sessions/__tests__/sessions-test.ts` and runs against the
 // pure policy. These tests verify the two things the pure policy cannot:
 //   1. The happy path writes the expected row through the real SQLite
 //      adapter + mutation helpers (newId, nowISO, column mapping).

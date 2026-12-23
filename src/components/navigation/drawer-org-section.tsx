@@ -60,6 +60,7 @@ export function DrawerOrgSection({ navigation }: DrawerOrgSectionProps) {
                 <ListGroup.Item
                   testID={`drawer-org-${org.name}`}
                   accessibilityLabel={org.name}
+                  accessibilityState={{ selected: org.id === selectedOrgId }}
                   className="flex-1"
                   onPress={() => {
                     selection()

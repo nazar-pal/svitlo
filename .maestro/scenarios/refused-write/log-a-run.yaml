@@ -26,3 +26,5 @@ appId: com.devnazar.svitlo.dev
     visible: '.*Run: Test Generator.*'
     timeout: 20000
 - assertVisible: '.*Not added.*'
+# When the run took place. Only this line has a dash between two times.
+- assertVisible: '.*:\d\d – .*:\d\d.*'

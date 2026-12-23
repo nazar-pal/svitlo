@@ -12,10 +12,8 @@ import {
   updateSessionPolicy
 } from './index'
 
-// Decision-style bindings for the session lifecycle policy. Same pure rules
-// as the async orchestrator in `./index.ts`; the plan + rule split here is
-// what lets `asyncAdapter` and `reactiveAdapter` drive the facts layer
-// uniformly.
+// Decision-style bindings for the pure rules in `./index.ts`. The plan + rule
+// split lets `runDecisionAsync` and `useDecision` run the same decision.
 //
 // Each plan entry names a resolver key registered in the side-specific
 // FactRegistry. `authz.generator` returns the shared `GeneratorAuthzFact`

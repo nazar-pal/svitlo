@@ -67,7 +67,7 @@ export default function CompleteNameScreen() {
           <Button
             testID="complete-name-submit-button"
             variant="primary"
-            isDisabled={isSubmitting}
+            isDisabled={isSubmitting || isSigningOut}
             onPress={submit}
           >
             {t('common.continue')}

@@ -573,6 +573,37 @@ describe('AuthSessionProvider', () => {
     expect(result.current.status).toBe('unknown')
   })
 
+  it('stays on the name screen while signing out from it', async () => {
+    const fake = createFakeRuntime({
+      data: validSession('user-1', ''),
+      isPending: false
+    })
+    const storage = createFakeStorage({ version: 1, userId: 'user-1' })
+    const { result } = await renderHook(() => useAuthSession(), {
+      wrapper: makeWrapper(fake.runtime, storage.storage)
+    })
+    await waitFor(() => expect(result.current.phase).toBe('incomplete-profile'))
+    let finishSignOut!: () => void
+    disconnectAndSignOutMock.mockReturnValueOnce(
+      new Promise(resolve => {
+        finishSignOut = () => resolve({ databaseCleared: true })
+      })
+    )
+
+    let signOut!: Promise<void>
+    await act(async () => {
+      signOut = result.current.signOut()
+    })
+    await act(async () => fake.setSession({ data: null, isPending: false }))
+    expect(result.current.phase).toBe('incomplete-profile')
+
+    await act(async () => {
+      finishSignOut()
+      await signOut
+    })
+    expect(result.current.phase).toBe('anonymous')
+  })
+
   it('ignores a session check that was in flight during sign-out', async () => {
     const { result, fake, storage } = await renderSignedIn()
     let answerCheck!: (result: SessionFetchResult) => void

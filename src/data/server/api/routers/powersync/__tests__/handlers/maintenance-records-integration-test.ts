@@ -397,6 +397,11 @@ describe('handleMaintenanceRecords', () => {
       fixture.makeCtx({ op: 'delete', id: IDS.record })
     )
     expect(result.ok).toBe(true)
+
+    const row = await fixture.testDb.db.query.maintenanceRecords.findFirst({
+      where: eq(maintenanceRecords.id, IDS.record)
+    })
+    expect(row).toBeUndefined()
   })
 
   it('delete: non-admin can delete own record', async () => {
@@ -410,6 +415,11 @@ describe('handleMaintenanceRecords', () => {
       })
     )
     expect(result.ok).toBe(true)
+
+    const row = await fixture.testDb.db.query.maintenanceRecords.findFirst({
+      where: eq(maintenanceRecords.id, IDS.record)
+    })
+    expect(row).toBeUndefined()
   })
 
   it("delete: non-admin cannot delete other's record", async () => {

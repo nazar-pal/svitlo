@@ -30,7 +30,9 @@ export async function callAuth<T>(
 ): Promise<AuthCallResult<T>> {
   try {
     const { data, error } = await request()
-    if (data !== null) return { ok: true, data }
+    // Better Auth answers some failures with a redirect to an HTML page, which
+    // the client follows and returns as a string.
+    if (typeof data === 'object' && data !== null) return { ok: true, data }
     console.warn('[auth] request refused', error)
     return {
       ok: false,
@@ -44,7 +46,12 @@ export async function callAuth<T>(
 }
 
 function describeAuthError(error: AuthServerError | null) {
-  if (error?.code === 'OAUTH_LINK_ERROR') return t('auth.accountNotLinked')
+  // Failed database writes share this code, so only the message tells them apart.
+  if (
+    error?.code === 'OAUTH_LINK_ERROR' &&
+    error.message === 'account not linked'
+  )
+    return t('auth.accountNotLinked')
   if (error?.status === 429) return t('auth.tooManyAttempts')
   return t('auth.somethingWentWrong')
 }

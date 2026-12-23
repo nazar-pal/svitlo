@@ -55,7 +55,10 @@ jest.mock('@/components/leave-org-dialog', () => ({
 }))
 jest.mock('@/lib/haptics', () => ({ selection: jest.fn() }))
 jest.mock('@/lib/organization/use-selected-org', () => ({
-  useSelectedOrg: () => ({ selectedOrgId: null, setSelectedOrgId: jest.fn() })
+  useSelectedOrg: () => ({
+    selectedOrgId: 'org-1',
+    setSelectedOrgId: jest.fn()
+  })
 }))
 jest.mock('@/lib/organization/use-user-orgs', () => ({
   useUserOrgs: jest.fn()
@@ -71,26 +74,36 @@ const navigation = { dispatch: jest.fn() } as unknown as ComponentProps<
 
 function renderSection(admin: boolean) {
   ;(useUserOrgs as jest.Mock).mockReturnValue({
-    userOrgs: [{ id: 'org-1', name: 'Workshop' }],
+    userOrgs: [
+      { id: 'org-1', name: 'Workshop' },
+      { id: 'org-2', name: 'Office' }
+    ],
     isAdmin: () => admin
   })
   return render(<DrawerOrgSection navigation={navigation} />)
 }
 
+it('tells a screen reader which organization is selected', async () => {
+  await renderSection(true)
+
+  expect(screen.getByTestId('drawer-org-Workshop')).toBeSelected()
+  expect(screen.getByTestId('drawer-org-Office')).not.toBeSelected()
+})
+
 it('lets an admin rename or delete the organization, but not leave it', async () => {
   await renderSection(true)
 
-  expect(screen.getByText('Delete')).toBeOnTheScreen()
+  expect(screen.getAllByText('Delete')).toHaveLength(2)
   expect(screen.queryByText('Leave')).toBeNull()
 
-  await fireEvent.press(screen.getByText('Rename'))
+  await fireEvent.press(screen.getAllByText('Rename')[0])
   expect(mockPush).toHaveBeenCalledWith('/organization/org-1/rename')
 })
 
 it('lets a member only leave the organization', async () => {
   await renderSection(false)
 
-  expect(screen.getByText('Leave')).toBeOnTheScreen()
+  expect(screen.getAllByText('Leave')).toHaveLength(2)
   expect(screen.queryByText('Rename')).toBeNull()
   expect(screen.queryByText('Delete')).toBeNull()
 })

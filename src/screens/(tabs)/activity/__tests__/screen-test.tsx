@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent
+} from '@testing-library/react-native'
 
 import type { ActivityItem } from '../lib/use-activity-data'
 
@@ -33,11 +38,12 @@ jest.mock('react-native-reanimated', () => {
   }
 })
 jest.mock('heroui-native', () => {
-  const { Text, View } = jest.requireActual('react-native')
+  const { Pressable, Text, View } = jest.requireActual('react-native')
   return {
     Chip: Text,
     ListGroup: {
-      Item: View,
+      // Like the real one, takes the touch from a Pressable around it.
+      Item: Pressable,
       ItemPrefix: View,
       ItemContent: View,
       ItemTitle: Text,
@@ -148,11 +154,11 @@ it('reads out everything a row shows, so similar rows can be told apart', async 
 it('opens the edit screen that matches the row', async () => {
   await setup([record, run])
 
-  await fireEvent.press(screen.getByText('Run'))
+  await userEvent.press(screen.getByText('Run'))
   expect(mockPush).toHaveBeenLastCalledWith(
     '/activity/edit-session?sessionId=run-1'
   )
-  await fireEvent.press(screen.getByText('Maintenance'))
+  await userEvent.press(screen.getByText('Maintenance'))
   expect(mockPush).toHaveBeenLastCalledWith(
     '/activity/edit-maintenance?recordId=record-1'
   )
@@ -177,7 +183,7 @@ it('offers no actions on rows the viewer may not edit', async () => {
   ])
 
   for (const kind of ['Run', 'Maintenance'])
-    await fireEvent.press(screen.getByText(kind))
+    await userEvent.press(screen.getByText(kind))
   for (const label of [RUN_LABEL, RECORD_LABEL])
     await fireEvent(screen.getByLabelText(label), 'delete')
 

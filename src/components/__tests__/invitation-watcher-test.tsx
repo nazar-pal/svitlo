@@ -39,9 +39,10 @@ function setInvitations(ids: string[], isLoading = false) {
 // Mirrors a cold start: the user row, then the invitations, load after mount.
 async function launchApp(ids: string[]) {
   useLocalUserMock.mockReturnValue(null)
-  setInvitations([], true)
+  setInvitations([]) // a deferred query is not loading
   const screen = await render(<InvitationWatcher />)
   useLocalUserMock.mockReturnValue({ email: 'Me@example.com' })
+  setInvitations([], true)
   await screen.rerender(<InvitationWatcher />)
   setInvitations(ids)
   await screen.rerender(<InvitationWatcher />)

@@ -173,6 +173,7 @@ Currently set by subflows:
 | `create-test-generator.yaml`    | `output.genTitle`, `output.genModel`          |
 | `start-ai-prefill.yaml`         | `output.genTitle`, `output.genModel`          |
 | `create-test-template.yaml`     | `output.templateName`, `output.templateHours` |
+| `record-test-maintenance.yaml`  | `output.recordNotes`                          |
 | `create-test-organization.yaml` | `output.orgName`                              |
 
 `output.*` keys persist through chained `runFlow:` calls within the same

@@ -53,6 +53,10 @@ tags:
       id: 'drawer-content'
     timeout: 30000
 
-# Close drawer by tapping outside
+# Close drawer by tapping outside. It leaves only 56 points free on most iPhones.
 - tapOn:
-    point: '85%,50%'
+    point: '90%,50%'
+- extendedWaitUntil:
+    notVisible:
+      id: 'drawer-content'
+    timeout: 30000

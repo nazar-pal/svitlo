@@ -28,7 +28,7 @@ app=$builds/$fingerprint/SvitloDev.app
 is_installed() {
   local installed
   installed=$(xcrun simctl get_app_container "$device" "$bundle_id" app 2>/dev/null) &&
-    cmp -s "$installed/SvitloDev.debug.dylib" "$app/SvitloDev.debug.dylib"
+    diff -rq "$installed" "$app" >/dev/null 2>&1
 }
 
 if [ "${1:-}" = --check ]; then

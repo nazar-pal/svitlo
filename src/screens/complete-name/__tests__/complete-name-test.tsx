@@ -63,4 +63,14 @@ describe('CompleteNameScreen', () => {
 
     expect(mockSignOut).toHaveBeenCalledTimes(1)
   })
+
+  it('does not save a name while signing out', async () => {
+    mockSignOut.mockReturnValueOnce(new Promise(() => {}))
+    await render(<CompleteNameScreen />)
+    await fireEvent.changeText(screen.getByTestId('Name'), 'Olena')
+    await fireEvent.press(screen.getByText('Sign Out'))
+    await fireEvent.press(screen.getByText('Continue'))
+
+    expect(updateUserMock).not.toHaveBeenCalled()
+  })
 })

@@ -108,7 +108,8 @@ describe('useAISuggestions', () => {
       model: 'M',
       sources: ['https://example.com'],
       modelInfo: 'Honda XYZ',
-      isGeneric: true
+      isGeneric: true,
+      hasAllLimits: true
     })
     expect(view.items).toHaveLength(1)
     expect(view.items[0]).toMatchObject({ taskName: 'Oil', selected: true })

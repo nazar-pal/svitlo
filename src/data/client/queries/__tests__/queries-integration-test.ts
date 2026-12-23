@@ -29,8 +29,16 @@ jest.mock('@/lib/powersync/database', () => ({
 
 import { eq } from 'drizzle-orm'
 
-import { generators, organizations } from '@/data/client/db-schema'
-import { getAllOrganizations, getGeneratorsByOrg } from '@/data/client/queries'
+import {
+  generators,
+  maintenanceTemplates,
+  organizations
+} from '@/data/client/db-schema'
+import {
+  getAllOrganizations,
+  getGeneratorsByOrg,
+  getMaintenanceTemplates
+} from '@/data/client/queries'
 import { clientLookup } from '@/data/client/registry'
 import type { FactKey } from '@/data/shared/facts/contracts'
 
@@ -95,6 +103,33 @@ describe('getGeneratorsByOrg', () => {
 
     const ids = (await getGeneratorsByOrg(IDS.org)).map(gen => gen.id)
     expect(ids).toEqual([IDS.generator, 'gen-newer'])
+  })
+})
+
+describe('getMaintenanceTemplates', () => {
+  it('keeps the order when a synced row is rewritten', async () => {
+    const { db, sqlite } = mockTestDb
+    seedMaintenanceTemplate(db)
+    db.insert(maintenanceTemplates)
+      .values({
+        id: 'template-newer',
+        generatorId: IDS.generator,
+        taskName: 'Newer',
+        triggerType: 'hours',
+        triggerHoursInterval: 100,
+        isOneTime: 0,
+        createdAt: '2026-02-01T00:00:00Z'
+      })
+      .run()
+    sqlite.exec(
+      `REPLACE INTO maintenance_templates SELECT * FROM maintenance_templates WHERE id = '${IDS.template}'`
+    )
+
+    const templates = await getMaintenanceTemplates(IDS.generator)
+    expect(templates.map(template => template.id)).toEqual([
+      IDS.template,
+      'template-newer'
+    ])
   })
 })
 

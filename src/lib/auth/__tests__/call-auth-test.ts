@@ -11,8 +11,17 @@ const refuse = (error: { code?: string; message?: string; status: number }) =>
 describe('callAuth', () => {
   it('returns the data on success', async () => {
     await expect(
-      callAuth(async () => ({ data: 'value', error: null }))
-    ).resolves.toEqual({ ok: true, data: 'value' })
+      callAuth(async () => ({ data: { id: '1' }, error: null }))
+    ).resolves.toEqual({ ok: true, data: { id: '1' } })
+  })
+
+  it('treats the HTML page of a redirected failure as a failure', async () => {
+    await expect(
+      callAuth(async () => ({ data: '<!DOCTYPE html>', error: null }))
+    ).resolves.toMatchObject({
+      ok: false,
+      message: expect.stringContaining('Something went wrong')
+    })
   })
 
   it('turns an unreachable server into a message instead of rejecting', async () => {
@@ -26,9 +35,25 @@ describe('callAuth', () => {
 
   it('explains an email that belongs to an unlinked account', async () => {
     await expect(
-      refuse({ status: 401, code: 'OAUTH_LINK_ERROR' })
+      refuse({
+        status: 401,
+        code: 'OAUTH_LINK_ERROR',
+        message: 'account not linked'
+      })
     ).resolves.toMatchObject({
       message: expect.stringContaining('already exists')
+    })
+  })
+
+  it('does not blame the email when the server could not save the account', async () => {
+    await expect(
+      refuse({
+        status: 401,
+        code: 'OAUTH_LINK_ERROR',
+        message: 'unable to create user'
+      })
+    ).resolves.toMatchObject({
+      message: expect.stringContaining('Something went wrong')
     })
   })
 

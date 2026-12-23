@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm'
+import { asc, desc, eq } from 'drizzle-orm'
 
 import { maintenanceRecords, maintenanceTemplates } from '../db-schema'
 import { db } from '@/lib/powersync/database'
@@ -20,6 +20,7 @@ export function getMaintenanceTemplates(generatorId: string) {
     .select()
     .from(maintenanceTemplates)
     .where(eq(maintenanceTemplates.generatorId, generatorId))
+    .orderBy(asc(maintenanceTemplates.createdAt), asc(maintenanceTemplates.id))
 }
 
 export function getMaintenanceTemplateSummaries(generatorId: string) {

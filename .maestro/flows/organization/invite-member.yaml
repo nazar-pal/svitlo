@@ -37,9 +37,8 @@ tags:
       SHEET_INPUT_ID: 'invite-email-input'
 
 # Verify the invitation appears in the Pending Invitations section.
-# HeroUI's ListGroup.Item rolls its children into a single iOS accessibility
-# label like "get mail, teammate@example.com, Cancel", so we match with a
-# substring regex (assertVisible anchors the regex).
+# The row's text is one accessibility element that also holds the description,
+# so we match with a substring regex (assertVisible anchors the regex).
 - extendedWaitUntil:
     visible: '.*teammate@example\.com.*'
     timeout: 30000

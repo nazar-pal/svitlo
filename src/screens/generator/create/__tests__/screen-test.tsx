@@ -219,8 +219,8 @@ async function openDetails() {
   await fireEvent.press(submitButton())
 }
 
-async function acceptPlan() {
-  mockPort.requestPlan.mockResolvedValue(plan)
+async function acceptPlan(overrides?: Partial<SuggestionPlan>) {
+  mockPort.requestPlan.mockResolvedValue({ ...plan, ...overrides })
   await fireEvent.press(screen.getByText('Auto-fill with AI'))
   await screen.findByDisplayValue('Oil change')
 }
@@ -257,6 +257,38 @@ it('saves only once the limits and tasks are on screen', async () => {
   expect(tasks).toMatchObject([
     { taskName: 'Oil change', triggerHoursInterval: 100 }
   ])
+})
+
+const LIMITS_NOTE = /filled in with default values/
+const GENERIC_WARNING = /generic maintenance template/
+
+it.each([
+  [
+    'both limits are',
+    { maxConsecutiveRunHours: null, requiredRestHours: null }
+  ],
+  ['one limit is', { requiredRestHours: null }]
+])('says so when %s missing from the plan', async (_, missing) => {
+  await openDetails()
+  await acceptPlan(missing)
+
+  expect(screen.getByDisplayValue('4')).toBeTruthy()
+  expect(screen.getByText(LIMITS_NOTE)).toBeTruthy()
+})
+
+it('does not mention default limits when the plan has both', async () => {
+  await openDetails()
+  await acceptPlan()
+
+  expect(screen.queryByText(LIMITS_NOTE)).toBeNull()
+})
+
+it('shows only the generic warning for a generic plan without limits', async () => {
+  await openDetails()
+  await acceptPlan({ isGeneric: true, requiredRestHours: null })
+
+  expect(screen.getByText(GENERIC_WARNING)).toBeTruthy()
+  expect(screen.queryByText(LIMITS_NOTE)).toBeNull()
 })
 
 it('accepts a decimal comma in the limits and in a task', async () => {

@@ -569,7 +569,15 @@ describe('formatScheduleLabel', () => {
     ['uk', 2, 0, 'calendar', 'Раз на 2\u00a0дні'],
     ['uk', 30, 0, 'calendar', 'Раз на 30\u00a0днів'],
     ['uk', 1, 1, 'calendar', 'Одноразово через 1\u00a0день'],
-    ['uk', 1, 0, 'whichever_first', '8\u00a0год або 1\u00a0день']
+    ['uk', 1, 0, 'whichever_first', '8\u00a0год або 1\u00a0день'],
+    ['uk', 1, 1, 'hours', 'Одноразово після 8\u00a0год роботи'],
+    [
+      'uk',
+      1,
+      1,
+      'whichever_first',
+      'Одноразово після 8\u00a0год роботи або через 1\u00a0день'
+    ]
   ] as const)(
     'declines the days in %s for %i (one-time: %i, %s)',
     (language, triggerCalendarDays, isOneTime, triggerType, label) => {

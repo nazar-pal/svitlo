@@ -29,6 +29,8 @@ export interface AIPlanInfo {
   sources: string[]
   modelInfo: string
   isGeneric: boolean
+  /** False when a limit was not found, so its field keeps the app's default. */
+  hasAllLimits: boolean
 }
 
 type State =
@@ -73,7 +75,10 @@ function reducer(state: State, action: Action): State {
           model,
           sources: plan.sources,
           modelInfo: plan.modelInfo,
-          isGeneric: plan.isGeneric
+          isGeneric: plan.isGeneric,
+          hasAllLimits:
+            plan.maxConsecutiveRunHours !== null &&
+            plan.requiredRestHours !== null
         }
       }
     }

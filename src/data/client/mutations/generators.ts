@@ -94,9 +94,12 @@ export function createGeneratorMutations(ctx: MutationContext) {
           createdAt: now
         })
 
-        for (const template of templates) {
+        // The tasks share one createdAt, and lists break that tie by id, so
+        // sorted ids keep them in the order the user saw.
+        const templateIds = templates.map(() => c.newId()).sort()
+        for (const [index, template] of templates.entries()) {
           await db.insert(maintenanceTemplates).values({
-            id: c.newId(),
+            id: templateIds[index],
             generatorId,
             taskName: template.taskName,
             description: template.description ?? null,

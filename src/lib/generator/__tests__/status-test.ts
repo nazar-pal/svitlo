@@ -180,7 +180,7 @@ describe('computeGeneratorStatus with overlapping sessions', () => {
     const sessions = [
       session('2026-01-15T12:00:00Z', null),
       session('2026-01-15T10:00:00Z', '2026-01-15T13:00:00Z'), // 2h before it
-      session('2026-01-15T12:10:00Z', '2026-01-15T12:40:00Z') // fully inside
+      session('2026-01-15T13:10:00Z', '2026-01-15T13:40:00Z') // fully inside
     ]
     const result = computeGeneratorStatus(
       gen(8, 4),

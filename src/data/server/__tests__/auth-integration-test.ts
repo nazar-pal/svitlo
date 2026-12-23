@@ -201,7 +201,11 @@ describe('Sign in with Apple', () => {
     const response = await signInWithApple(auth, credentials.email)
 
     expect(response.status).toBe(401)
-    expect(await response.json()).toMatchObject({ code: 'OAUTH_LINK_ERROR' })
+    // `describeAuthError` in the app compares both.
+    expect(await response.json()).toMatchObject({
+      code: 'OAUTH_LINK_ERROR',
+      message: 'account not linked'
+    })
     const accounts = await db.select().from(account)
     expect(accounts.map(row => row.providerId)).toEqual(['credential'])
   })

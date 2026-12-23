@@ -413,6 +413,12 @@ function EditingBlock({
             />
           </View>
         </View>
+        {/* A generic plan has its own warning to check the values. */}
+        {ai && !ai.isGeneric && !ai.hasAllLimits ? (
+          <Text className="text-muted text-xs">
+            {t('aiSuggestions.limitsNotFound')}
+          </Text>
+        ) : null}
 
         <FormField
           binding={warnBinding}

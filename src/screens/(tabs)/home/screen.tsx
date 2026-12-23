@@ -22,7 +22,6 @@ export default function HomeScreen() {
   const { userId, userOrgs, selectedOrgId, isOrgsLoading, admin, items } =
     useHomeData()
 
-  // Signal app readiness once data has settled so the splash overlay can fade out.
   const dataReady = useHomeReadiness({
     hasUserId: !!userId,
     hasGenerators: items.length > 0,
@@ -52,7 +51,8 @@ export default function HomeScreen() {
     impactLight()
   }
 
-  // Don't render content until data is settled — splash overlay covers this
+  // Render nothing until the data has settled, so an empty state does not flash
+  // before the generators load.
   if (!dataReady) return null
 
   if (userOrgs.length === 0)

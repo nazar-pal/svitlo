@@ -241,6 +241,8 @@ export default function MembersScreen() {
   )
 }
 
+// `ListGroup.Item` is one element to VoiceOver, which would hide the button
+// inside it. The rows below therefore expose their text and button separately.
 function MemberRow({
   person,
   userId,
@@ -261,11 +263,11 @@ function MemberRow({
   const canRemove = isPolicyAllowed(policy)
 
   return (
-    <ListGroup.Item>
+    <ListGroup.Item accessible={false}>
       <ListGroup.ItemPrefix>
         <SymbolView name="person.fill" size={18} tintColor={foregroundColor} />
       </ListGroup.ItemPrefix>
-      <ListGroup.ItemContent>
+      <ListGroup.ItemContent accessible>
         <ListGroup.ItemTitle>{person.info.name}</ListGroup.ItemTitle>
         <ListGroup.ItemDescription>
           {person.info.email}
@@ -289,6 +291,7 @@ function MemberRow({
         <Button
           size="sm"
           variant="danger-soft"
+          accessibilityLabel={`${t('common.remove')}, ${person.info.name}`}
           onPress={() => onRemove(memberId)}
         >
           {t('common.remove')}
@@ -319,7 +322,7 @@ function PendingInvitationRow({
   const canCancel = isPolicyAllowed(policy)
 
   return (
-    <ListGroup.Item>
+    <ListGroup.Item accessible={false}>
       <ListGroup.ItemPrefix>
         <SymbolView
           name="envelope.fill"
@@ -327,7 +330,7 @@ function PendingInvitationRow({
           tintColor={foregroundColor}
         />
       </ListGroup.ItemPrefix>
-      <ListGroup.ItemContent>
+      <ListGroup.ItemContent accessible>
         <ListGroup.ItemTitle>{invitation.inviteeEmail}</ListGroup.ItemTitle>
         <ListGroup.ItemDescription>
           {t('members.invitationWaitingToAccept')}
@@ -337,6 +340,7 @@ function PendingInvitationRow({
         <Button
           size="sm"
           variant="danger-soft"
+          accessibilityLabel={`${t('common.cancel')}, ${invitation.inviteeEmail}`}
           onPress={() => onCancel(invitation.id)}
         >
           {t('common.cancel')}

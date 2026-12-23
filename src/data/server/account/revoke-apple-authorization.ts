@@ -16,9 +16,9 @@ interface AppleAuthorization {
 }
 
 /**
- * Removes the app from the user's "Sign in with Apple" list. Sign-in keeps no
- * Apple token, so the client sends a fresh authorization code, which is
- * exchanged for a token that can be revoked.
+ * Removes the app from the user's "Sign in with Apple" list. Sign-in stores
+ * only Apple's ID token, which cannot be revoked, so the client sends a fresh
+ * authorization code, which is exchanged for a token that can be.
  *
  * Resolves to false when the server has no Apple key configured.
  */

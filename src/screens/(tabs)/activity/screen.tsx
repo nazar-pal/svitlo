@@ -261,6 +261,8 @@ export default function ActivityScreen() {
   )
 }
 
+// The rows ignore touches: ListGroup.Item is a Pressable and, before iOS 26,
+// would take the tap from the NativeTapOverlay around it.
 function SessionItem({
   item,
   kind,
@@ -275,7 +277,7 @@ function SessionItem({
   successColor: string
 }) {
   return (
-    <Animated.View entering={FadeIn.duration(200)}>
+    <Animated.View entering={FadeIn.duration(200)} pointerEvents="none">
       <ListGroup.Item>
         <ListGroup.ItemPrefix>
           <SymbolView
@@ -312,7 +314,7 @@ function MaintenanceItem({
   warningColor: string
 }) {
   return (
-    <Animated.View entering={FadeIn.duration(200)}>
+    <Animated.View entering={FadeIn.duration(200)} pointerEvents="none">
       <ListGroup.Item>
         <ListGroup.ItemPrefix>
           <SymbolView name="wrench.fill" size={16} tintColor={warningColor} />

@@ -50,6 +50,7 @@ export function reduce(state: InternalState, action: Action): InternalState {
         ...state,
         identity: null,
         identityBootstrapped: true,
+        session: null,
         status: 'unknown'
       }
     default:

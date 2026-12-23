@@ -131,8 +131,11 @@ export function AuthSessionProvider({
   }, [runtime])
 
   // Mirror Better Auth's session snapshot into the reducer so derivePhase
-  // sees the same state that drove the revalidation effect.
+  // sees the same state that drove the revalidation effect. Better Auth drops
+  // the session before it sends the sign-out request, but the screen must not
+  // change until CLEARED.
   useEffect(() => {
+    if (discardInFlightRef.current) return
     dispatch({ type: 'SESSION_SNAPSHOT', session, isPending })
   }, [session, isPending])
 

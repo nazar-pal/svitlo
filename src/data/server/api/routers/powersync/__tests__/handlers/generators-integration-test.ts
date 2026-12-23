@@ -13,11 +13,12 @@ import { setupServerHandlersFixture } from './fixture'
 
 const fixture = setupServerHandlersFixture()
 
-// Authz branches (admin vs. non-admin) and field-level validation are covered
-// by `src/data/shared/generators/__tests__/policy-test.ts` and the shared
-// `checks-test.ts`. The tests below focus on what's unique to the server
-// handler: SQL-write verification, the Zod whitelist regression, and the
-// replay-handling edge case for delete.
+// Authz branches (admin vs. non-admin) are covered by
+// `src/data/client/mutations/__tests__/generators-integration-test.ts`, which
+// runs the same shared decisions, and field-level validation by
+// `src/data/shared/validation/__tests__/generators-test.ts`. The tests below
+// focus on what's unique to the server handler: SQL-write verification, the Zod
+// whitelist regression, and the replay-handling edge case for delete.
 
 describe('handleGenerators', () => {
   it('insert: admin creates', async () => {
