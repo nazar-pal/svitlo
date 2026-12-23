@@ -287,6 +287,32 @@ it('points at a task without a name instead of dropping it', async () => {
   expect(screen.getByText(/Some maintenance tasks are incomplete/)).toBeTruthy()
 })
 
+it('says to check the limits, whose fields may be scrolled out of view', async () => {
+  await openDetails()
+  await acceptPlan()
+
+  await fireEvent.changeText(screen.getByDisplayValue('3'), '0')
+  await fireEvent.press(submitButton())
+
+  expect(createMock).not.toHaveBeenCalled()
+  expect(screen.getByText('Must be greater than 0')).toBeTruthy()
+  expect(Alert.alert).toHaveBeenCalledTimes(1)
+  expect(Alert.alert).toHaveBeenCalledWith(
+    'Check the Limits',
+    'Fix the marked fields at the top of this step to save the generator.'
+  )
+})
+
+it('marks an invalid limit without an alert when there are no tasks', async () => {
+  await openDetails()
+  await fireEvent.press(screen.getByTestId('create-gen-manual-mode'))
+  await fireEvent.changeText(screen.getByDisplayValue('4'), '0')
+  await fireEvent.press(submitButton())
+  expect(createMock).not.toHaveBeenCalled()
+  expect(screen.getByText('Must be greater than 0')).toBeTruthy()
+  expect(Alert.alert).not.toHaveBeenCalled()
+})
+
 it('stops asking to sign in again once Sign In is pressed', async () => {
   const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
   mockPort.requestPlan.mockRejectedValue(new ORPCError('UNAUTHORIZED'))
@@ -331,6 +357,37 @@ it('offers to start over when the model changes after a plan was made', async ()
   await pressAlertButton('Start Over')
 
   expect(screen.getByText('Auto-fill with AI')).toBeTruthy()
+})
+
+it('asks about a changed model once, until the model changes again', async () => {
+  async function goBackAndNext(model?: string) {
+    await fireEvent.press(screen.getByText('Back'))
+    if (model)
+      await fireEvent.changeText(
+        screen.getByTestId('create-gen-model-input'),
+        model
+      )
+    await fireEvent.press(submitButton())
+  }
+  await openDetails()
+  await acceptPlan()
+
+  await goBackAndNext('Honda EU7000is')
+  expect(Alert.alert).toHaveBeenCalledTimes(1)
+  await pressAlertButton('Keep Plan')
+  expect(screen.getByDisplayValue('Oil change')).toBeTruthy()
+
+  await goBackAndNext()
+  expect(Alert.alert).toHaveBeenCalledTimes(1)
+
+  await goBackAndNext('Honda EU3000is')
+  expect(Alert.alert).toHaveBeenCalledTimes(2)
+  await pressAlertButton('Start Over')
+
+  // The answer belonged to the plan that was dropped.
+  await acceptPlan()
+  await goBackAndNext('Honda EU7000is')
+  expect(Alert.alert).toHaveBeenCalledTimes(3)
 })
 
 it('shows the close button again after going back to the first step', async () => {

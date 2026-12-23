@@ -1,4 +1,3 @@
-import { useQuery } from '@powersync/react-native'
 import { useRouter } from 'expo-router'
 import { Alert, Button } from 'heroui-native'
 import { useState } from 'react'
@@ -7,13 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useAuthSession } from '@/lib/auth/session'
 import { useTranslation } from '@/lib/i18n'
-
-function usePendingChangesCount(): number {
-  const { data } = useQuery<{ count: number }>(
-    'SELECT COUNT(*) as count FROM ps_crud'
-  )
-  return data[0]?.count ?? 0
-}
+import { usePendingChangesCount } from '@/lib/powersync/use-pending-changes-count'
 
 export function ReAuthBanner() {
   const { t } = useTranslation()

@@ -1,10 +1,13 @@
 import { eq } from 'drizzle-orm'
 
-import { maintenanceTemplates } from '@/data/server/db-schema'
+import {
+  maintenanceTemplates,
+  organizationMembers
+} from '@/data/server/db-schema'
 
 import { powersyncRouter } from '../index'
 import { setupServerHandlersFixture } from './handlers/fixture'
-import { IDS } from './seed-server'
+import { IDS, seedInvitation } from './seed-server'
 
 // The real handlers against a real Postgres, so errors arrive the way drizzle
 // throws them. See apply-write-integration-test.ts for why these are mocked.
@@ -37,11 +40,19 @@ const applyWriteHandler = powersyncRouter.applyWrite as unknown as (args: {
 
 const fixture = setupServerHandlersFixture()
 
-const applyWrite = (input: Write) =>
+interface Caller {
+  id: string
+  email: string
+}
+
+const ADMIN: Caller = { id: IDS.admin, email: 'admin@test.com' }
+const OUTSIDER: Caller = { id: IDS.outsider, email: 'outsider@test.com' }
+
+const applyWrite = (input: Write, user = ADMIN) =>
   applyWriteHandler({
     context: {
       db: fixture.testDb.db,
-      session: { user: { id: IDS.admin, email: 'admin@test.com' } }
+      session: { user }
     },
     input
   })
@@ -90,5 +101,69 @@ describe('applyWrite against Postgres', () => {
         id: 'not-a-uuid'
       })
     ).toMatchObject({ ok: false, rejection: { code: '22P02' } })
+  })
+
+  describe('writes that run as a batch', () => {
+    const accept: Write = {
+      table: 'organization_members',
+      op: 'insert',
+      id: '00000000-0000-0000-0000-000000000009',
+      data: {
+        organization_id: IDS.org,
+        user_id: IDS.outsider,
+        joined_at: '2026-01-15T12:00:00Z'
+      }
+    }
+    const remove: Write = {
+      table: 'organization_members',
+      op: 'delete',
+      id: IDS.membership
+    }
+
+    beforeEach(async () => {
+      await seedInvitation(fixture.testDb.db, OUTSIDER.email)
+      jest.spyOn(console, 'error').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    // The neon driver throws a bare TypeError when the connection is cut
+    // mid-response, whether or not the transaction was committed.
+    it.each([
+      { name: 'accept', write: accept, user: OUTSIDER, committed: false },
+      { name: 'accept', write: accept, user: OUTSIDER, committed: true },
+      { name: 'remove', write: remove, user: ADMIN, committed: false },
+      { name: 'remove', write: remove, user: ADMIN, committed: true }
+    ])(
+      'keeps $name queued when the response is cut (committed: $committed)',
+      async ({ write, user, committed }) => {
+        const { db } = fixture.testDb
+        const runForReal = db.batch
+        jest.spyOn(db, 'batch').mockImplementationOnce(async queries => {
+          if (committed) await runForReal(queries)
+          throw new TypeError('terminated')
+        })
+
+        await expect(applyWrite(write, user)).rejects.toMatchObject({
+          code: 'SERVICE_UNAVAILABLE'
+        })
+        expect(await applyWrite(write, user)).toEqual({ ok: true })
+      }
+    )
+
+    it('rejects a query that cannot be built for good', async () => {
+      jest
+        .spyOn(organizationMembers.joinedAt, 'mapToDriverValue')
+        .mockImplementation(() => {
+          throw new TypeError('unexpected bug')
+        })
+
+      expect(await applyWrite(accept, OUTSIDER)).toEqual({
+        ok: false,
+        error: 'Unexpected server error'
+      })
+    })
   })
 })

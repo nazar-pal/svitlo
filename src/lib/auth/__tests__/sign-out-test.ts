@@ -5,12 +5,14 @@ jest.mock('@/lib/powersync/database', () => ({
     disconnectAndClear: jest.fn(async () => {})
   }
 }))
+jest.mock('@/lib/powersync/connector', () => ({ abortSyncRequests: jest.fn() }))
 jest.mock('../auth-client', () => ({
   authClient: { signOut: jest.fn(async () => ({ data: null, error: null })) }
 }))
 
 import { open } from '@op-engineering/op-sqlite'
 
+import { abortSyncRequests } from '@/lib/powersync/connector'
 import { powersync } from '@/lib/powersync/database'
 
 import { authClient } from '../auth-client'
@@ -37,6 +39,15 @@ describe('disconnectAndSignOut', () => {
     expect(clearMock.mock.invocationCallOrder[0]).toBeLessThan(
       signOutMock.mock.invocationCallOrder[0]
     )
+  })
+
+  it('cancels the sync requests that clearing the database would wait for', async () => {
+    await disconnectAndSignOut()
+
+    expect(abortSyncRequests).toHaveBeenCalledTimes(1)
+    expect(
+      jest.mocked(abortSyncRequests).mock.invocationCallOrder[0]
+    ).toBeLessThan(clearMock.mock.invocationCallOrder[0])
   })
 
   it('finishes offline, when the sign-out request rejects', async () => {

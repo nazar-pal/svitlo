@@ -40,7 +40,8 @@ const clientSchema = {
   EXPO_PUBLIC_API_URL: z.string().trim().min(1).optional(),
   EXPO_PUBLIC_APP_VARIANT: z
     .enum(['development', 'preview', 'production'])
-    .optional()
+    .optional(),
+  EXPO_PUBLIC_HIDE_LOGBOX: z.enum(['true', 'false']).optional()
 }
 
 export const env = createEnv({
@@ -62,7 +63,8 @@ export const env = createEnv({
     APPLE_KEY_ID: process.env.APPLE_KEY_ID,
     APPLE_PRIVATE_KEY: process.env.APPLE_PRIVATE_KEY,
     EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
-    EXPO_PUBLIC_APP_VARIANT: process.env.EXPO_PUBLIC_APP_VARIANT
+    EXPO_PUBLIC_APP_VARIANT: process.env.EXPO_PUBLIC_APP_VARIANT,
+    EXPO_PUBLIC_HIDE_LOGBOX: process.env.EXPO_PUBLIC_HIDE_LOGBOX
   },
   emptyStringAsUndefined: true
 })

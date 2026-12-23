@@ -1,4 +1,5 @@
-import { and, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, DrizzleQueryError, eq, inArray, ne, sql } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 
 import {
   generatorUserAssignments,
@@ -16,6 +17,32 @@ import type { MemberRef } from '@/data/shared/members'
 import { replayShieldNotFound } from './replay'
 import { transformSyncRow } from '../transform'
 import { fail, ok, type Db, type Insert, type TableHandler } from './types'
+
+interface BatchQuery extends BatchItem<'pg'> {
+  toSQL(): unknown
+}
+
+// Drizzle wraps the errors of a single query but not those of `db.batch`, where
+// a connection cut mid-response throws a bare TypeError. applyWrite would take
+// that for a bug and drop the write instead of keeping it queued.
+async function runBatch(
+  db: Db,
+  queries: readonly [BatchQuery, ...BatchQuery[]]
+) {
+  // `db.batch` also builds the SQL. Building it here first lets an error in a
+  // query itself, which no retry can fix, still count as a bug.
+  for (const query of queries) query.toSQL()
+
+  try {
+    await db.batch(queries)
+  } catch (error) {
+    throw new DrizzleQueryError(
+      'batch',
+      [],
+      error instanceof Error ? error : undefined
+    )
+  }
+}
 
 // One transaction, so an interrupted request cannot leave generators without
 // an assignee or a member with half of their assignments.
@@ -38,7 +65,7 @@ async function transferAssignmentsAndRemoveMember(
     )
   )
 
-  await db.batch([
+  await runBatch(db, [
     db
       .insert(generatorUserAssignments)
       .select(
@@ -102,7 +129,7 @@ export const handleOrganizationMembers: TableHandler = async ctx => {
       where: eq(user.id, userId),
       columns: { emailVerified: true }
     })
-    if (!canClaimInvitations(caller)) return fail('Email not verified')
+    if (!canClaimInvitations(caller)) return fail('EMAIL_NOT_VERIFIED')
 
     const invitation = await db.query.invitations.findFirst({
       where: ownInvitations,
@@ -110,7 +137,7 @@ export const handleOrganizationMembers: TableHandler = async ctx => {
     })
     if (!invitation) return fail('INVITATION_NOT_FOUND')
 
-    await db.batch([
+    await runBatch(db, [
       db
         .insert(organizationMembers)
         .values({ ...values, id } as Insert<typeof organizationMembers>)

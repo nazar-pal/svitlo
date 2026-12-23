@@ -590,7 +590,7 @@ describe('handleGeneratorSessions', () => {
     // Both requests read "no open session" before either insert committed.
     jest
       .spyOn(ctx.checks.sessions, 'startSession')
-      .mockResolvedValue({ ok: true, facts: { generator: null } })
+      .mockResolvedValue({ ok: true })
 
     await expect(handleGeneratorSessions(ctx)).rejects.toMatchObject({
       cause: { constraint: 'generator_sessions_one_active_per_generator' }
@@ -663,7 +663,7 @@ describe('handleGeneratorSessions', () => {
       .spyOn(ctx.checks.sessions, 'stopSession')
       .mockImplementation(async () => {
         await stop('2026-01-15T14:00:00Z')
-        return { ok: true, facts: { session: null } }
+        return { ok: true }
       })
 
     expect(await handleGeneratorSessions(ctx)).toEqual({

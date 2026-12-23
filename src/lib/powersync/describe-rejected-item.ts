@@ -2,6 +2,7 @@ import type {
   CommonPowerSyncDatabase,
   CrudEntry
 } from '@powersync/react-native'
+import { parseISO } from 'date-fns'
 
 const OWN_NAME_COLUMN: Record<string, string> = {
   organizations: 'name',
@@ -23,9 +24,10 @@ const RELATED_NAME: Record<string, { idColumn: string; sql: string }> = {
     idColumn: 'user_id',
     sql: 'SELECT name FROM user WHERE id = ?'
   },
+  // A refused row is the user's own: they tried to join or leave.
   organization_members: {
-    idColumn: 'user_id',
-    sql: 'SELECT name FROM user WHERE id = ?'
+    idColumn: 'organization_id',
+    sql: 'SELECT name FROM organizations WHERE id = ?'
   }
 }
 
@@ -51,3 +53,22 @@ export async function describeRejectedItem(
   ])
   return row?.name
 }
+
+/**
+ * When a rejected run or maintenance record took place, so that the user can
+ * find it or enter it again. `data` is the uploaded data, which for a new run
+ * includes its queued stop. A refused stop keeps the time that was not saved.
+ */
+export function rejectedItemTimes(
+  op: CrudEntry,
+  data: Record<string, unknown> | undefined
+) {
+  const values = { ...data, ...op.previousValues }
+  return {
+    occurredAt: toTimestamp(values.started_at ?? values.performed_at),
+    endedAt: toTimestamp(values.stopped_at ?? data?.stopped_at)
+  }
+}
+
+const toTimestamp = (value: unknown) =>
+  typeof value === 'string' ? parseISO(value).getTime() || undefined : undefined

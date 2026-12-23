@@ -192,11 +192,11 @@ describe('handleInvitations', () => {
   })
 
   it.each([
-    { dev: false, declined: false },
-    { dev: true, declined: true }
+    { dev: false, expected: { ok: false, error: 'EMAIL_NOT_VERIFIED' } },
+    { dev: true, expected: { ok: true } }
   ])(
-    'delete: unverified invitee when __DEV__ is $dev → declined: $declined',
-    async ({ dev, declined }) => {
+    'delete: unverified invitee when __DEV__ is $dev → declined: $expected.ok',
+    async ({ dev, expected }) => {
       Object.assign(globalThis, { __DEV__: dev })
       await seedInvitation(fixture.testDb.db, 'outsider@test.com')
       await fixture.testDb.db
@@ -212,7 +212,7 @@ describe('handleInvitations', () => {
           userEmail: 'outsider@test.com'
         })
       )
-      expect(result.ok).toBe(declined)
+      expect(result).toEqual(expected)
     }
   )
 })

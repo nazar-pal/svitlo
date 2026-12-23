@@ -42,8 +42,10 @@ export function DrawerOrgSection({ navigation }: DrawerOrgSectionProps) {
   const [isCreateOrgOpen, setIsCreateOrgOpen] = useState(false)
   const { t } = useTranslation()
 
+  // One view, because each closed dialog is an empty view that would otherwise
+  // take a gap of its own in the drawer.
   return (
-    <>
+    <View>
       <View className="gap-2">
         <SectionHeader title={t('drawer.organization')} />
         <ListGroup>
@@ -146,7 +148,7 @@ export function DrawerOrgSection({ navigation }: DrawerOrgSectionProps) {
           navigation.dispatch(DrawerActions.closeDrawer())
         }}
       />
-    </>
+    </View>
   )
 }
 
@@ -170,6 +172,7 @@ function OrgActionsMenu({
   return (
     <Host matchContents>
       <SwiftMenu
+        testID={`drawer-org-menu-${orgName}`}
         label={
           <SwiftImage
             systemName="ellipsis"
@@ -184,11 +187,13 @@ function OrgActionsMenu({
         {isAdmin ? (
           <>
             <SwiftButton
+              testID="drawer-org-action-rename"
               label={t('drawer.rename')}
               systemImage="pencil"
               onPress={onRename}
             />
             <SwiftButton
+              testID="drawer-org-action-delete"
               label={t('drawer.delete')}
               systemImage="trash"
               role="destructive"
@@ -197,6 +202,7 @@ function OrgActionsMenu({
           </>
         ) : (
           <SwiftButton
+            testID="drawer-org-action-leave"
             label={t('drawer.leave')}
             systemImage="rectangle.portrait.and.arrow.right"
             role="destructive"

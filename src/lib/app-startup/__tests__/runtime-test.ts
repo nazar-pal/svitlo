@@ -15,12 +15,16 @@ jest.mock('@/lib/powersync/database', () => ({
 }))
 
 jest.mock('@/lib/powersync/connector', () => ({
+  abortSyncRequests: jest.fn(),
   createPowerSyncConnector: jest.fn(() => ({ marker: 'connector' }))
 }))
 
 import { reloadAppAsync } from 'expo'
 
-import { createPowerSyncConnector } from '@/lib/powersync/connector'
+import {
+  abortSyncRequests,
+  createPowerSyncConnector
+} from '@/lib/powersync/connector'
 import { powersync } from '@/lib/powersync/database'
 import { createSyncOutbox, type SyncOutbox } from '@/lib/powersync/sync-outbox'
 
@@ -113,6 +117,19 @@ describe('createDefaultPowerSyncRuntime', () => {
 
     expect(disconnectMock).toHaveBeenCalledTimes(1)
     expect(outbox.getRejections()).toHaveLength(1)
+  })
+
+  it('disconnect() cancels the running requests, which PowerSync would wait for', () => {
+    const runtime = createDefaultPowerSyncRuntime({
+      onAuthExpired: jest.fn(),
+      outbox
+    })
+
+    runtime.connect()
+    expect(abortSyncRequests).not.toHaveBeenCalled()
+    runtime.disconnect()
+
+    expect(abortSyncRequests).toHaveBeenCalledTimes(1)
   })
 
   it('disconnect() is a no-op when not connected', () => {

@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { db } from '@/data/server'
 import { callerNetwork } from '@/data/server/caller-address'
+import { describeServerError } from '@/data/server/describe-server-error'
 import { consumeRateLimit } from '@/data/server/rate-limit'
 import { env } from '@/env'
 
@@ -45,9 +46,18 @@ export async function POST(req: Request) {
   if (!parsed.success)
     return Response.json({ error: 'Invalid email' }, { status: 400 })
 
-  // Set by EAS Hosting. Callers that arrive without it share one bucket.
-  if (!(await isAllowed(req.headers.get('x-real-ip') ?? 'unknown')))
-    return Response.json({ error: 'Too many requests' }, { status: 429 })
+  try {
+    // Set by EAS Hosting. Callers that arrive without it share one bucket.
+    if (!(await isAllowed(req.headers.get('x-real-ip') ?? 'unknown')))
+      return Response.json({ error: 'Too many requests' }, { status: 429 })
+  } catch (error) {
+    // Left uncaught, the host would record the caller's address with the error.
+    console.error(
+      '[waitlist] rate limit check failed:',
+      describeServerError(error)
+    )
+    return Response.json({ error: 'Internal server error' }, { status: 500 })
+  }
 
   const { email, locale } = parsed.data
   const resend = new Resend(RESEND_API_KEY)

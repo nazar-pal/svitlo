@@ -8,7 +8,7 @@ import {
   createTestDatabase,
   resetDatabase
 } from '@/data/client/mutations/__tests__/test-db'
-import { stripFacts } from './strip-facts'
+import { toPolicyView } from './to-policy-view'
 
 let mockDb: ReturnType<typeof drizzle>
 let mockSqlite: Database.Database
@@ -102,9 +102,8 @@ describe('usePolicy(members.removeMember)', () => {
 })
 
 // Parity: reactive `PolicyView` is the `ok/code` projection of the async
-// `CheckResult<Facts>`. Strip facts before comparing — `removeMember`
-// carries `member` + `authzOrg` on success, which the reactive view
-// deliberately drops.
+// result. `removeMember` carries `member` + `adminUserId` on success, which
+// the reactive view deliberately drops.
 describe('parity with async members decisions', () => {
   it('removeMember: hook matches async for MEMBER_NOT_FOUND', async () => {
     seedBaseScenario(mockDb)
@@ -122,7 +121,7 @@ describe('parity with async members decisions', () => {
       { callerUserId: IDS.adminUser, memberId: 'does-not-exist' },
       clientLookup(mockDb)
     )
-    expect(result.current).toEqual(stripFacts(check))
+    expect(result.current).toEqual(toPolicyView(check))
   })
 
   it('removeMember: hook matches async for happy path (projected)', async () => {

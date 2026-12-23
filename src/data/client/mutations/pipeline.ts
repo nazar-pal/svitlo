@@ -15,15 +15,12 @@ type OkBranch<T> = Extract<T, { ok: true }>
 // Fail-branch codes must come from the `MutationError` union so a decision
 // whose code is outside it (e.g. the authz decisions' `NOT_AUTHORIZED`)
 // cannot compile into a client mutation and surface untranslatable.
-// Decision-facade checks also carry `facts` on both branches (the async
-// adapter attaches the rows it looked up) — the ok branch keeps an open
-// index signature so `checkOk` extras survive, while the param-free fail
-// branch admits only `facts`, guaranteeing that only parameterized codes can
-// carry `params` into the `'params' in result` dispatch below. Parameterized
-// codes must still supply their typed `params`.
+// The ok branch keeps an open index signature so `checkOk` extras survive.
+// Parameterized codes must supply their typed `params`, which the
+// `'params' in result` dispatch below relies on.
 type CheckOutcome =
   | { ok: true; [k: string]: unknown }
-  | { ok: false; code: ParamFreeMutationErrorCode; facts?: unknown }
+  | { ok: false; code: ParamFreeMutationErrorCode }
   | ({ ok: false } & Extract<MutationError, { params: unknown }>)
 
 type ValidateOutcome<TVali> =
@@ -98,9 +95,6 @@ export function defineMutation<
     if (def.check) {
       const result = await def.check(ctx, args, parsed)
       if (!result.ok) {
-        // Decision-facade checks carry `facts` on every branch; rebuild the
-        // error from `code`/`params` alone so the wire shape stays
-        // `{ code, params? }` exactly as the discriminated union allows.
         return {
           ok: false,
           error: ('params' in result

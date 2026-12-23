@@ -6,6 +6,7 @@ function makeInput(overrides?: Partial<SyncStateInput>): SyncStateInput {
     connected: true,
     connecting: false,
     uploading: false,
+    pendingChanges: 0,
     uploadError: null,
     downloadError: null,
     sessionStatus: 'valid',
@@ -15,10 +16,20 @@ function makeInput(overrides?: Partial<SyncStateInput>): SyncStateInput {
 
 describe('deriveSyncState', () => {
   describe('individual states', () => {
-    it('returns syncError on uploadError', () => {
+    it('returns syncError on uploadError while changes are waiting', () => {
+      expect(
+        deriveSyncState(
+          makeInput({ uploadError: new Error('fail'), pendingChanges: 1 })
+        )
+      ).toEqual({ key: 'syncError', loading: false })
+    })
+
+    // The SDK keeps the error of a failed write checkpoint after its retry
+    // succeeds, until the next upload.
+    it('ignores an uploadError left behind once nothing waits to upload', () => {
       expect(
         deriveSyncState(makeInput({ uploadError: new Error('fail') }))
-      ).toEqual({ key: 'syncError', loading: false })
+      ).toEqual({ key: 'allSynced', loading: false })
     })
 
     it('returns syncError on downloadError', () => {
@@ -112,7 +123,11 @@ describe('deriveSyncState', () => {
     it('upload error wins over uploading', () => {
       expect(
         deriveSyncState(
-          makeInput({ uploadError: new Error('x'), uploading: true })
+          makeInput({
+            uploadError: new Error('x'),
+            uploading: true,
+            pendingChanges: 1
+          })
         ).key
       ).toBe('syncError')
     })

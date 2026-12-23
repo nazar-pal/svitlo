@@ -12,14 +12,10 @@ import {
 
 import { protectedProcedure } from '../orpc'
 
-const rawSuggestionSchema = z.object({
-  maxConsecutiveRunHours: z.number().nullable(),
-  requiredRestHours: z.number().nullable(),
-  tasks: z.array(rawTaskSchema),
-  sources: z.array(z.string()),
-  modelInfo: z.string(),
-  isGeneric: z.boolean()
-})
+// Derived, so that the descriptions of the shared schema reach the AI.
+const rawSuggestionSchema = maintenanceSuggestionSchema
+  .omit({ unavailable: true })
+  .extend({ tasks: z.array(rawTaskSchema) })
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const DAILY_PLANS_PER_USER = 10

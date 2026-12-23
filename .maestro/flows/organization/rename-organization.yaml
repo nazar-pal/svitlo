@@ -17,15 +17,15 @@ tags:
       id: 'drawer-org-Default'
     timeout: 30000
 
-# Tap the ellipsis menu next to the Default org.
-# The menu has no testID, so we tap it by point: it sits at the right edge of
-# the only org row visible on a fresh sign-up. Then we tap the item by text.
+# Rename it from the ellipsis menu next to its row
 - tapOn:
-    point: '75%,38%'
+    id: 'drawer-org-menu-Default'
 - extendedWaitUntil:
-    visible: 'Rename'
+    visible:
+      id: 'drawer-org-action-rename'
     timeout: 30000
-- tapOn: 'Rename'
+- tapOn:
+    id: 'drawer-org-action-rename'
 
 # Clear old name and type new one
 - extendedWaitUntil:

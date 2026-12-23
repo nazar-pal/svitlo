@@ -32,7 +32,6 @@ jest.mock('expo-router', () => ({
     }
   },
   useIsFocused: () => mockIsFocused,
-  useLocalSearchParams: () => ({}),
   useRouter: () => ({ push: jest.fn() })
 }))
 jest.mock('@expo/ui/swift-ui', () => ({}))

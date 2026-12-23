@@ -119,6 +119,8 @@ describe('deleteAccount', () => {
       .update(user)
       .set({ emailVerified: false })
       .where(eq(user.id, IDS.outsider))
+    // Version 1.0.7 linked invitations to any account with the same address.
+    await db.update(invitations).set({ inviteeUserId: IDS.outsider })
 
     await deleteAccount(fixture.makeCtx().db, IDS.outsider)
 

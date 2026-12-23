@@ -30,40 +30,17 @@ jest.mock('@/components/form-error', () => {
       message ? <Text>{message}</Text> : null
   }
 })
-jest.mock('@/components/form/form-field', () => {
-  const { TextInput } = jest.requireActual('react-native')
-  return {
-    FormField: ({
-      binding,
-      label
-    }: {
-      binding: { value: string; onChangeText: (text: string) => void }
-      label: string
-    }) => (
-      <TextInput
-        accessibilityLabel={label}
-        value={binding.value}
-        onChangeText={binding.onChangeText}
-      />
-    )
-  }
-})
-jest.mock('heroui-native', () => {
-  const { Pressable, Text } = jest.requireActual('react-native')
-  return {
-    Button: ({
-      children,
-      onPress
-    }: {
-      children: React.ReactNode
-      onPress?: () => void
-    }) => (
-      <Pressable onPress={onPress}>
-        <Text>{children}</Text>
-      </Pressable>
-    )
-  }
-})
+jest.mock(
+  '@/components/form/form-field',
+  () =>
+    jest.requireActual('@/components/form/__tests__/mock-form')
+      .mockFormFieldModule
+)
+jest.mock(
+  'heroui-native',
+  () =>
+    jest.requireActual('@/components/__tests__/mock-dialog').mockDialogModule
+)
 
 import { authClient } from '@/lib/auth/auth-client'
 import { signOutFromServer } from '@/lib/auth/sign-out'
@@ -109,8 +86,8 @@ describe('ReAuthScreen', () => {
     await render(<ReAuthScreen />)
 
     await fireEvent.press(screen.getByText(/email/))
-    await fireEvent.changeText(screen.getByLabelText('Email'), 'a@test.com')
-    await fireEvent.changeText(screen.getByLabelText('Password'), 'password1')
+    await fireEvent.changeText(screen.getByTestId('Email'), 'a@test.com')
+    await fireEvent.changeText(screen.getByTestId('Password'), 'password1')
     await fireEvent.press(screen.getByText('Sign in'))
 
     expect(

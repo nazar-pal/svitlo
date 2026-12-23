@@ -1,6 +1,6 @@
 import { Host, Button as SwiftButton } from '@expo/ui/swift-ui'
 import { labelStyle } from '@expo/ui/swift-ui/modifiers'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -19,9 +19,6 @@ const LAST_GENERATOR_KEY = 'last-home-generator'
 export default function HomeScreen() {
   const router = useRouter()
   const { t } = useTranslation()
-  const { generator: generatorParam } = useLocalSearchParams<{
-    generator?: string
-  }>()
   const { userId, userOrgs, selectedOrgId, isOrgsLoading, admin, items } =
     useHomeData()
 
@@ -34,26 +31,23 @@ export default function HomeScreen() {
     hasSelectedOrg: !!selectedOrgId
   })
 
-  const [selected, setSelected] = useState({
-    param: generatorParam,
-    id: generatorParam ?? storage.getString(LAST_GENERATOR_KEY)
-  })
-  if (generatorParam !== selected.param)
-    setSelected({ param: generatorParam, id: generatorParam ?? selected.id })
-  else if (
+  const [selectedId, setSelectedId] = useState(() =>
+    storage.getString(LAST_GENERATOR_KEY)
+  )
+  if (
     items.length > 0 &&
-    !items.some(item => item.generator.id === selected.id)
+    !items.some(item => item.generator.id === selectedId)
   ) {
     // Pin what the carousel shows, or a generator that sorts before it later
     // would take its place under the user's finger. The last one swiped to
     // comes first, so switching organizations and back returns to it.
     const storedId = storage.getString(LAST_GENERATOR_KEY)
     const shown = items.find(item => item.generator.id === storedId) ?? items[0]
-    setSelected({ param: generatorParam, id: shown.generator.id })
+    setSelectedId(shown.generator.id)
   }
 
   function handleSelect(generatorId: string) {
-    setSelected({ param: generatorParam, id: generatorId })
+    setSelectedId(generatorId)
     storage.set(LAST_GENERATOR_KEY, generatorId)
     impactLight()
   }
@@ -79,9 +73,9 @@ export default function HomeScreen() {
   if (items.length > 0)
     return (
       <GeneratorCarousel
-        key={[selected.param, ...items.map(i => i.generator.id)].join()}
+        key={items.map(i => i.generator.id).join()}
         items={items}
-        initialGeneratorId={selected.id}
+        initialGeneratorId={selectedId}
         onSelect={handleSelect}
         userId={userId}
         admin={admin}

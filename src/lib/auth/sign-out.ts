@@ -1,5 +1,6 @@
 import { open } from '@op-engineering/op-sqlite'
 
+import { abortSyncRequests } from '@/lib/powersync/connector'
 import { powersync } from '@/lib/powersync/database'
 
 import { authClient } from './auth-client'
@@ -23,6 +24,7 @@ interface SignOutResult {
 export async function disconnectAndSignOut(): Promise<SignOutResult> {
   let databaseCleared = true
   try {
+    abortSyncRequests()
     await withTimeout(powersync.disconnectAndClear(), DATABASE_TIMEOUT_MS)
   } catch (error) {
     console.error('[sign-out] could not clear the local database', error)

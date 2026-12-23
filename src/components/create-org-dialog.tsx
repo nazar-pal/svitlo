@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto'
 import { Button, Dialog, useToast } from 'heroui-native'
 import { View } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
@@ -7,7 +8,6 @@ import { FormError } from '@/components/form-error'
 import { FormField } from '@/components/form/form-field'
 
 import { createOrganization } from '@/data/client/mutations'
-import { getAllOrganizations } from '@/data/client/queries'
 import { insertOrganizationSchema } from '@/data/shared/validation'
 import { useForm, validateWithZod } from '@/lib/hooks/forms'
 import { useTranslation } from '@/lib/i18n'
@@ -70,15 +70,9 @@ function DialogBody({
     initial: { name: '' },
     build: values => validateWithZod(insertOrganizationSchema, values),
     mutate: async input => {
-      // The mutation does not return the new id, so find the row it added.
-      const knownOrgIds = new Set((await getAllOrganizations()).map(o => o.id))
-      const result = await createOrganization(userId, input)
-      if (!result.ok) return result
-
-      const created = (await getAllOrganizations()).find(
-        org => org.adminUserId === userId && !knownOrgIds.has(org.id)
-      )
-      if (created) onCreated(created)
+      const id = randomUUID()
+      const result = await createOrganization(userId, id, input)
+      if (result.ok) onCreated({ id, name: input.name })
       return result
     },
     onSuccess: () => close()

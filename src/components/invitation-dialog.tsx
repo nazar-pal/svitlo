@@ -51,7 +51,6 @@ export function InvitationDialog({
   const pendingInvitations = usePendingInvitations()
   const { run, isPending } = useSingleFlight()
   const [answeredIds, setAnsweredIds] = useState<string[]>([])
-  const [lastShown, setLastShown] = useState<InvitationDetails>()
 
   const queue = pendingInvitations
     .filter(
@@ -59,19 +58,8 @@ export function InvitationDialog({
     )
     .sort((a, b) => invitationIds.indexOf(a.id) - invitationIds.indexOf(b.id))
   const current = queue.at(0)
-
-  if (
-    current &&
-    (current.id !== lastShown?.id ||
-      current.orgName !== lastShown.orgName ||
-      current.inviterName !== lastShown.inviterName)
-  )
-    setLastShown(current)
-
-  // Keeps the text in place while the dialog fades out.
-  const shown = current ?? lastShown
   const total = invitationIds.length
-  const position = shown ? invitationIds.indexOf(shown.id) : 0
+  const position = current ? invitationIds.indexOf(current.id) : 0
 
   function close() {
     setAnsweredIds([])
@@ -122,7 +110,7 @@ export function InvitationDialog({
           <Dialog.Close variant="ghost" className="self-end" />
           <View className="overflow-hidden">
             <Animated.View
-              key={shown?.id}
+              key={current?.id}
               entering={
                 total > 1 && position > 0 ? slideInFromRight : undefined
               }
@@ -130,11 +118,11 @@ export function InvitationDialog({
             >
               <View className="mb-5 gap-1.5">
                 <Dialog.Title>{t('organization.orgInvitation')}</Dialog.Title>
-                {shown && (
+                {current && (
                   <Dialog.Description>
                     {t('organization.invitedToJoin', {
-                      inviter: shown.inviterName,
-                      org: shown.orgName
+                      inviter: current.inviterName,
+                      org: current.orgName
                     })}
                   </Dialog.Description>
                 )}

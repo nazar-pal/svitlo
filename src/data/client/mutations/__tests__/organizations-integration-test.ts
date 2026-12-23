@@ -39,7 +39,7 @@ beforeEach(() => {
 
 describe('createOrganization', () => {
   it('creates an organization', async () => {
-    const result = await createOrganization(IDS.adminUser, {
+    const result = await createOrganization(IDS.adminUser, 'org-new', {
       name: 'New Org'
     })
     expect(result.ok).toBe(true)
@@ -47,19 +47,24 @@ describe('createOrganization', () => {
     const rows = h.db
       .select()
       .from(organizations)
-      .where(eq(organizations.name, 'New Org'))
+      .where(eq(organizations.id, 'org-new'))
       .all()
     expect(rows).toHaveLength(1)
+    expect(rows[0].name).toBe('New Org')
     expect(rows[0].adminUserId).toBe(IDS.adminUser)
   })
 
   it('fails with empty name', async () => {
-    const result = await createOrganization(IDS.adminUser, { name: '' })
+    const result = await createOrganization(IDS.adminUser, 'org-new', {
+      name: ''
+    })
     expect(result.ok).toBe(false)
   })
 
   it('fails with whitespace-only name', async () => {
-    const result = await createOrganization(IDS.adminUser, { name: '   ' })
+    const result = await createOrganization(IDS.adminUser, 'org-new', {
+      name: '   '
+    })
     expect(result.ok).toBe(false)
   })
 })

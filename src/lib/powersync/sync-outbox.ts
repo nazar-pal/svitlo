@@ -9,6 +9,10 @@ const rejectionSchema = z.object({
   reason: z.string(),
   /** Name of the affected item, when it could be resolved. */
   item: z.string().optional(),
+  /** When the refused run or maintenance took place. */
+  occurredAt: z.number().optional(),
+  endedAt: z.number().optional(),
+  /** When the server refused the change. */
   timestamp: z.number()
 })
 

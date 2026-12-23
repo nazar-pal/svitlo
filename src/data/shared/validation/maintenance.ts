@@ -69,6 +69,14 @@ export type UpdateMaintenanceTemplateInput = z.input<
   typeof updateMaintenanceTemplateSchema
 >
 
+/**
+ * For a form that submits the trigger type together with its intervals. A
+ * partial update may omit an interval that is already stored, so it is checked
+ * against the stored template instead.
+ */
+export const editMaintenanceTemplateSchema =
+  updateMaintenanceTemplateSchema.superRefine(refineTriggerFields)
+
 export const insertMaintenanceRecordSchema = z.object({
   templateId: z.string(),
   generatorId: z.string(),

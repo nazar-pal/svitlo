@@ -34,7 +34,7 @@ This is an Expo project with two completely separate platform targets:
 
 3-layer validation for offline-first correctness:
 
-1. **Client Zod schemas** (`src/data/client/validation/`) — field-level constraints, immediate UX feedback
+1. **Client Zod schemas** (`src/data/shared/validation/`) — field-level constraints, immediate UX feedback
 2. **Client mutations** (`src/data/client/mutations/`) — authorization, FK existence checks, cross-table business rules
 3. **PostgreSQL constraints + triggers** (`src/data/server/db-schema/`, migrations) — final safety net, enforced even if client validation is bypassed
 

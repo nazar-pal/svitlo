@@ -142,6 +142,9 @@ export const en = {
     keepPlan: 'Keep Plan',
     checkTasks:
       'Some maintenance tasks are incomplete. Fix the marked fields or clear the checkbox next to a task to skip it.',
+    checkLimits: 'Check the Limits',
+    checkLimitsDesc:
+      'Fix the marked fields at the top of this step to save the generator.',
     maxRunHours: 'Max Run Hours',
     restHours: 'Rest Hours',
     warningThresholdPct: 'Warning Threshold %',
@@ -210,11 +213,11 @@ export const en = {
     noTemplates: 'No maintenance templates',
     neverPerformed: 'Never performed',
     onceAtHours: 'Once at {{hours, number}}h',
-    onceAtDays: 'Once at {{days}} days',
-    onceAtBoth: 'Once at {{hours, number}}h or {{days}} days',
+    onceAtDays: 'Once at {{days}}',
+    onceAtBoth: 'Once at {{hours, number}}h or {{days}}',
     everyHours: 'Every {{hours, number}}h',
-    everyDays: 'Every {{days}} days',
-    everyBoth: '{{hours, number}}h or {{days}} days',
+    everyDays: 'Every {{days}}',
+    everyBoth: '{{hours, number}}h or {{days}}',
     last: 'Last: {{date}}',
     schedule: 'Schedule',
     nextDue: 'Next Due',
@@ -380,7 +383,7 @@ export const en = {
     rejectedOpUpdate: 'Edit not saved',
     rejectedOpDelete: 'Not deleted',
     rejectedItemOrganization: 'Organization',
-    rejectedItemMember: 'Member',
+    rejectedItemMembership: 'Membership',
     rejectedItemInvitation: 'Invitation',
     rejectedItemGenerator: 'Generator',
     rejectedItemAssignment: 'Generator assignment',
@@ -467,9 +470,12 @@ export const en = {
   signOut: {
     unsyncedChanges: 'Unsynced changes',
     unsyncedDesc_one:
-      "You have 1 change that hasn't been synced yet. Signing out will permanently delete it. Sign in again first to sync your data.",
+      "You have 1 change that hasn't been synced yet. Signing out will permanently delete it.",
     unsyncedDesc_other:
-      "You have {{count}} changes that haven't been synced yet. Signing out will permanently delete them. Sign in again first to sync your data.",
+      "You have {{count}} changes that haven't been synced yet. Signing out will permanently delete them.",
+    signInFirst: 'Sign in again first to sync your data.',
+    syncFirst:
+      'To keep your data, connect to the internet and wait for syncing to finish.',
     unknownChangesDesc:
       "The app couldn't check for changes that haven't been synced yet. If there are any, signing out will permanently delete them.",
     signOutAnyway: 'Sign out anyway'
@@ -477,7 +483,7 @@ export const en = {
 
   errors: {
     generatorNotFound: 'Generator not found',
-    sessionNotFound: 'Session not found',
+    sessionNotFound: 'Run not found',
     memberNotFound: 'Member not found',
     organizationNotFound: 'Organization not found',
     templateNotFound: 'Template not found',
@@ -503,10 +509,10 @@ export const en = {
     onlyOwnerOrAdminCanModify:
       'Only the person who logged this or the admin can change it',
 
-    generatorAlreadyActive: 'Generator already has an active session',
-    cannotDeleteActiveSession: 'Cannot delete an in-progress session',
-    sessionAlreadyStopped: 'Session is already stopped',
-    cannotEditActiveSession: 'Cannot edit an in-progress session',
+    generatorAlreadyActive: 'Generator is already running',
+    cannotDeleteActiveSession: 'Cannot delete an in-progress run',
+    sessionAlreadyStopped: 'Run is already stopped',
+    cannotEditActiveSession: 'Cannot edit an in-progress run',
     startBeforeEnd: 'Start time must be before end time',
     endTimeInFuture: 'End time cannot be in the future',
     performedTimeInFuture: 'Performed time cannot be in the future',
@@ -514,6 +520,8 @@ export const en = {
     notMemberOfOrg: 'Not a member of this organization',
     invitationAlreadySent: 'Invitation already sent to this email',
     invitationNotForYou: 'This invitation is not for you',
+    emailNotVerified:
+      'Your email address is not verified, so you cannot accept or decline invitations',
     alreadyMember: 'Already a member of this organization',
 
     templateNotForGenerator: 'Template does not belong to this generator',
@@ -535,7 +543,7 @@ export const en = {
       'Svitlo (\u201Cwe\u201D, \u201Cour\u201D, \u201Cthe app\u201D) is a mobile application for tracking power generator usage and maintenance. This policy explains what data the app and its website collect and how we use it.',
     whatWeCollectTitle: 'What We Collect',
     whatWeCollectBody:
-      'Account: when you sign in with Apple, we receive your name, your email address (or Apple\u2019s private relay address if you choose to hide yours) and an identifier for your Apple account. We use them to create and identify your account.\n\nGenerator and run data: the app stores what you and your team enter. This includes organizations and their members, the email addresses of people you invite, generators, runs (start and stop times and who recorded them), maintenance tasks, and maintenance records with their notes.\n\nSign-in sessions: when you sign in, our server records the IP address and device information (user agent) sent with the request. We also use IP addresses and account identifiers to limit abusive requests.\n\nAI suggestions: if you ask for them, the generator model and description you entered are processed as described under \u201CAI Suggestions\u201D.\n\nApp updates: when the app checks for updates, it sends its version, your device platform and a random installation identifier to Expo.\n\nWebsite: if you join the waitlist on our website, we collect your email address and language.',
+      'Account: when you sign in with Apple, we receive your name, your email address (or Apple\u2019s private relay address if you choose to hide yours) and an identifier for your Apple account. We use them to create and identify your account.\n\nGenerator and run data: the app stores what you and your team enter. This includes organizations and their members, the email addresses of people you invite, generators, runs (start and stop times and who recorded them), maintenance tasks, and maintenance records with their notes.\n\nSign-in sessions: when you sign in, our server records the IP address and device information (user agent) sent with the request.\n\nAI suggestions: if you ask for them, the generator model and description you entered are processed as described under \u201CAI Suggestions\u201D.\n\nApp updates: when the app checks for updates, it sends its version, your device platform and a random installation identifier to Expo.\n\nWebsite: if you join the waitlist on our website, we collect your email address and language.\n\nAbuse protection: to limit abusive requests in the app and on the website, our server counts requests for a short time. It stores each count with your IP address or, for AI suggestions, with a hashed form of your email address, and normally deletes it after about two days.',
     whatWeDoNotCollectTitle: 'What We Do NOT Collect',
     whatWeDoNotCollectBody:
       'We do not collect advertising identifiers, location data, or device sensor data. We do not use analytics or tracking SDKs. We do not display advertisements.',
@@ -550,7 +558,7 @@ export const en = {
       'Your data is stored on your device in a local SQLite database and synchronized through PowerSync to a PostgreSQL database hosted by Neon. This makes it available offline, on your other devices and to other members of your organization. Data in transit is encrypted via HTTPS/TLS. Our server verifies your identity with Sign in with Apple.',
     dataDeletionTitle: 'Data Deletion',
     dataDeletionBody:
-      'You can delete your account in the app at any time: open the menu and choose \u201CDelete Account\u201D. This requires an internet connection and cannot be undone. It deletes your name, email address, sign-in sessions, memberships and invitations, as well as every organization you administer together with its generators, runs and maintenance data, for all of its members. Runs and maintenance records you added in organizations administered by someone else stay with those organizations, but no longer show your name or email address.\n\nYou can also email us at {{email}} to delete your account or to remove your address from the website waitlist. We will do so within 30 days of your request.',
+      'You can delete your account in the app at any time: open the menu and choose \u201CDelete Account\u201D. This requires an internet connection and cannot be undone. It deletes your name, email address, sign-in sessions, memberships and invitations, as well as every organization you administer together with its generators, runs and maintenance data, for all of its members. Runs and maintenance records you added in organizations administered by someone else stay with those organizations, but no longer show your name or email address. If you recently used AI suggestions, the hashed form of your email address described under \u201CAbuse protection\u201D is not deleted at once, but normally after about two days.\n\nYou can also email us at {{email}} to delete your account or to remove your address from the website waitlist. We will do so within 30 days of your request.',
     childrenTitle: "Children's Privacy",
     childrenBody:
       'Svitlo is not directed at children under 13. We do not knowingly collect data from children.',
@@ -655,7 +663,9 @@ export const en = {
 
   time: {
     hours: '{{value, number}}h',
-    minutes: '{{value, number}}m'
+    minutes: '{{value, number}}m',
+    days_one: '{{count}} day',
+    days_other: '{{count}} days'
   },
 
   formats: {

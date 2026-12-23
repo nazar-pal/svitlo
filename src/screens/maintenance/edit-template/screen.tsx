@@ -7,7 +7,7 @@ import { FormScreen } from '@/components/form/form-screen'
 import { updateMaintenanceTemplate } from '@/data/client/mutations'
 import type { MaintenanceTemplate } from '@/data/client/db-schema/maintenance'
 import { getMaintenanceTemplate } from '@/data/client/queries'
-import { updateMaintenanceTemplateSchema } from '@/data/shared/validation'
+import { editMaintenanceTemplateSchema } from '@/data/shared/validation'
 import { selection } from '@/lib/haptics'
 import { useAuthedEntity } from '@/lib/hooks/use-authed-entity'
 import { useSheetForm, validateWithZod } from '@/lib/hooks/forms'
@@ -51,16 +51,19 @@ function EditForm({ userId, template }: EditFormProps) {
     },
     shortCircuit: state => !state.isDirty,
     build: values =>
-      validateWithZod(updateMaintenanceTemplateSchema, {
+      validateWithZod(editMaintenanceTemplateSchema, {
         taskName: values.taskName,
         description: values.description || null,
         triggerType: values.triggerType,
-        triggerHoursInterval: usesHours(values.triggerType)
-          ? parseDecimal(values.triggerHoursInterval)
-          : null,
-        triggerCalendarDays: usesCalendar(values.triggerType)
-          ? parseDecimal(values.triggerCalendarDays)
-          : null
+        // A blank becomes null, so that it is reported as required.
+        triggerHoursInterval:
+          usesHours(values.triggerType) && values.triggerHoursInterval.trim()
+            ? parseDecimal(values.triggerHoursInterval)
+            : null,
+        triggerCalendarDays:
+          usesCalendar(values.triggerType) && values.triggerCalendarDays.trim()
+            ? parseDecimal(values.triggerCalendarDays)
+            : null
       }),
     mutate: input => updateMaintenanceTemplate(userId, template.id, input)
   })

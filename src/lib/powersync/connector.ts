@@ -9,7 +9,10 @@ import { ORPCError } from '@orpc/client'
 
 import { rpcClient } from '@/data/client/rpc-client'
 
-import { describeRejectedItem } from './describe-rejected-item'
+import {
+  describeRejectedItem,
+  rejectedItemTimes
+} from './describe-rejected-item'
 import type { SyncOutbox, SyncRejectionEntry } from './sync-outbox'
 import { withQueuedSessionEdits, withoutCascadedDeletes } from './upload-ops'
 
@@ -33,8 +36,23 @@ export type ApplyWriteResult =
  * dependency of the connector.
  */
 export interface SyncTransport {
-  fetchToken(): Promise<PowerSyncCredentials>
-  applyWrite(write: CrudWrite): Promise<ApplyWriteResult>
+  fetchToken(signal: AbortSignal): Promise<PowerSyncCredentials>
+  applyWrite(write: CrudWrite, signal: AbortSignal): Promise<ApplyWriteResult>
+}
+
+// ── Requests of the current connection ──────────────────────────────────────
+
+let currentRequests = new AbortController()
+
+/**
+ * Cancels the requests of every connector built so far. Call it right before
+ * disconnecting: PowerSync waits for a running token request or upload and
+ * cannot cancel either, so a stalled one would hold up sign-out and the next
+ * connection. Interrupted writes stay queued.
+ */
+export function abortSyncRequests() {
+  currentRequests.abort()
+  currentRequests = new AbortController()
 }
 
 // ── Factory ─────────────────────────────────────────────────────────────────
@@ -55,12 +73,13 @@ export function createPowerSyncConnector(opts: {
 }): PowerSyncBackendConnector {
   const transport = opts.transport ?? defaultTransport()
   const { outbox, onAuthExpired } = opts
+  const { signal } = currentRequests
 
   // Not cached here: the SDK keeps the token while connected and asks for a new
   // one shortly before it expires or when it is rejected.
   async function fetchCredentials(): Promise<PowerSyncCredentials> {
     try {
-      return await transport.fetchToken()
+      return await transport.fetchToken(signal)
     } catch (error) {
       if (isAuthExpired(error)) onAuthExpired?.()
       throw error
@@ -88,13 +107,14 @@ export function createPowerSyncConnector(opts: {
         if (write.op === 'update' && Object.keys(write.data ?? {}).length === 0)
           continue
 
-        const result = await transport.applyWrite(write)
+        const result = await transport.applyWrite(write, signal)
         if (result.ok) continue
 
         rejections.push({
           ...lastOp,
           reason: rejectionReason(result),
-          item: await describeRejectedItem(database, op)
+          item: await describeRejectedItem(database, op),
+          ...rejectedItemTimes(op, write.data)
         })
       }
     } catch (error) {
@@ -132,21 +152,24 @@ function writeOp(op: CrudEntry): CrudWrite['op'] {
 
 function defaultTransport(): SyncTransport {
   return {
-    async fetchToken() {
-      const result = await rpcClient.powersync.token()
+    async fetchToken(signal) {
+      const result = await rpcClient.powersync.token(undefined, { signal })
       return {
         endpoint: result.endpoint,
         token: result.token,
         expiresAt: new Date(result.expiresAt)
       }
     },
-    async applyWrite(write) {
-      return rpcClient.powersync.applyWrite({
-        table: write.table,
-        op: write.op,
-        id: write.id,
-        data: write.data
-      })
+    async applyWrite(write, signal) {
+      return rpcClient.powersync.applyWrite(
+        {
+          table: write.table,
+          op: write.op,
+          id: write.id,
+          data: write.data
+        },
+        { signal }
+      )
     }
   }
 }

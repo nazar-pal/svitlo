@@ -1,3 +1,4 @@
+import { isSameDay } from 'date-fns'
 import { SymbolView } from 'expo-symbols'
 import { Button, Dialog, useThemeColor, useToast } from 'heroui-native'
 import { useEffect, useRef, useState } from 'react'
@@ -18,7 +19,7 @@ import {
 
 const itemLabelKeys = {
   organizations: 'sync.rejectedItemOrganization',
-  organization_members: 'sync.rejectedItemMember',
+  organization_members: 'sync.rejectedItemMembership',
   invitations: 'sync.rejectedItemInvitation',
   generators: 'sync.rejectedItemGenerator',
   generator_user_assignments: 'sync.rejectedItemAssignment',
@@ -135,6 +136,7 @@ export function SyncRejections() {
 
 function RejectionItem({ entry }: { entry: SyncRejectionEntry }) {
   const { t } = useTranslation()
+  const dateTimeFormat = t('formats.dateTimeShort')
 
   const itemLabel = t(
     isKnownTable(entry.table)
@@ -151,11 +153,27 @@ function RejectionItem({ entry }: { entry: SyncRejectionEntry }) {
       <Text className="text-foreground text-sm font-medium">
         {entry.item ? `${itemLabel}: ${entry.item}` : itemLabel}
       </Text>
+      {entry.occurredAt ? (
+        <Text className="text-foreground text-sm">
+          {formatPeriod(entry.occurredAt, entry.endedAt, dateTimeFormat)}
+        </Text>
+      ) : null}
       <Text className="text-foreground text-sm">{reason}</Text>
       <Text className="text-muted text-xs">
         {t(opLabelKeys[entry.op])} ·{' '}
-        {formatDate(entry.timestamp, t('formats.dateTimeShort'))}
+        {formatDate(entry.timestamp, dateTimeFormat)}
       </Text>
     </View>
   )
+}
+
+function formatPeriod(
+  start: number,
+  end: number | undefined,
+  dateTimeFormat: string
+) {
+  const startText = formatDate(start, dateTimeFormat)
+  if (!end) return startText
+  const endFormat = isSameDay(start, end) ? 'HH:mm' : dateTimeFormat
+  return `${startText} \u2013 ${formatDate(end, endFormat)}`
 }

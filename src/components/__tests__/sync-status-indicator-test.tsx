@@ -1,4 +1,4 @@
-import { useStatus } from '@powersync/react-native'
+import { useQuery, useStatus } from '@powersync/react-native'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import { useNetworkState } from 'expo-network'
 import { useToast } from 'heroui-native'
@@ -10,7 +10,10 @@ import { SyncOutboxProvider } from '@/lib/powersync/sync-outbox-context'
 
 import { SyncStatusIndicator } from '../sync-status-indicator'
 
-jest.mock('@powersync/react-native', () => ({ useStatus: jest.fn() }))
+jest.mock('@powersync/react-native', () => ({
+  useQuery: jest.fn(),
+  useStatus: jest.fn()
+}))
 jest.mock('expo-network', () => ({ useNetworkState: jest.fn() }))
 jest.mock('@/lib/auth/session', () => ({ useAuthSession: jest.fn() }))
 jest.mock('@/components/blur-dialog-overlay', () => ({
@@ -25,6 +28,7 @@ jest.mock('heroui-native', () => ({
 }))
 
 const useStatusMock = useStatus as jest.Mock
+const useQueryMock = useQuery as jest.Mock
 const useNetworkStateMock = useNetworkState as jest.Mock
 const showToast = jest.fn()
 const toast = { show: showToast }
@@ -46,6 +50,7 @@ beforeEach(() => {
   })
   useNetworkStateMock.mockReturnValue({ isConnected: true })
   useStatusMock.mockReturnValue({ connected: true, connecting: false })
+  useQueryMock.mockReturnValue({ data: [{ count: 0 }] })
 })
 
 const renderIndicator = (outbox: SyncOutbox = createSyncOutbox()) =>
@@ -70,6 +75,21 @@ describe('SyncStatusIndicator', () => {
     expect(queryByText('Sync error')).toBeNull()
   })
 
+  it('reports an upload error only while changes wait to upload', async () => {
+    useStatusMock.mockReturnValue({
+      connected: true,
+      connecting: false,
+      uploadError: new Error('Network request failed')
+    })
+    useQueryMock.mockReturnValue({ data: [{ count: 1 }] })
+    const { getByText, rerender } = await renderIndicator()
+    getByText('Sync error')
+
+    useQueryMock.mockReturnValue({ data: [{ count: 0 }] })
+    await rerender(<SyncStatusIndicator />)
+    getByText('All changes synced')
+  })
+
   it('lists rejected changes with item and reason until they are cleared', async () => {
     const outbox = createSyncOutbox()
     outbox.recordRejection(rejectedRun)
@@ -88,7 +108,7 @@ describe('SyncStatusIndicator', () => {
 
     await fireEvent.press(getByTestId('sync-rejections'))
     getByText('Run: Honda')
-    getByText('Generator already has an active session')
+    getByText('Generator is already running')
     getByText('Generator')
     getByText('The server did not accept this change.')
     expect(queryByText(/check constraint/)).toBeNull()
@@ -96,6 +116,29 @@ describe('SyncStatusIndicator', () => {
     await fireEvent.press(getByText('Clear list'))
     expect(outbox.getRejections()).toEqual([])
     expect(queryByTestId('sync-rejections')).toBeNull()
+  })
+
+  it('shows when a rejected run took place', async () => {
+    const outbox = createSyncOutbox()
+    const occurredAt = new Date(2026, 6, 4, 18, 5).getTime()
+    outbox.recordRejection({
+      ...rejectedRun,
+      occurredAt,
+      endedAt: new Date(2026, 6, 4, 19, 40).getTime()
+    })
+    outbox.recordRejection({
+      ...rejectedRun,
+      id: 's2',
+      occurredAt,
+      endedAt: new Date(2026, 6, 5, 0, 30).getTime()
+    })
+    outbox.recordRejection({ ...rejectedRun, id: 's3', occurredAt })
+    const { getByText, getByTestId } = await renderIndicator(outbox)
+
+    await fireEvent.press(getByTestId('sync-rejections'))
+    getByText('Jul 4, 18:05 – 19:40')
+    getByText('Jul 4, 18:05 – Jul 5, 00:30')
+    getByText('Jul 4, 18:05')
   })
 
   it('announces a new rejection, but not the ones restored at launch', async () => {

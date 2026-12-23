@@ -89,10 +89,11 @@ Exceptions:
   dialog) — these follow the simulator language, not the app language, and
   the launch arguments above do not reach them. Run the suite on an English
   simulator.
-- The org row ellipsis menu — it has no `testID`, so
-  `flows/organization/rename-organization.yaml` taps it by point and its items
-  by text. Other `@expo/ui` menus can be tapped by `testID`, like
-  `home-actions-menu`.
+- The tabs. `NativeTabs.Trigger` accepts a `testID`, but react-native-screens
+  has an open bug on iOS 26 where it does not reach the tab buttons when the
+  tabs mount after the first render, as they do here after signing in
+  ([react-native-screens#4748](https://github.com/software-mansion/react-native-screens/issues/4748)).
+  Tap them by label; the labels follow the forced English locale.
 
 ### testID naming
 
@@ -106,6 +107,7 @@ Examples actually used in this app:
 - `header-submit`, `drawer-toggle`, `drawer-sign-out`
 - `home-actions-menu`, `home-action-settings`, `home-action-maintenance`
 - `drawer-org-${name}`, `drawer-create-org`
+- `drawer-org-menu-${name}`, `drawer-org-action-rename`
 - `email-auth-name-input`, `email-auth-email-input`, `email-auth-toggle-mode`
 - `create-gen-title-input`, `create-gen-manual-mode`, `create-gen-ai-mode`
 - `home-start-stop-button`, `home-status-label` (only on the current card)
@@ -148,6 +150,9 @@ editing:
   password that swallows typed text.
 - **Dev menu** — `launch-dev-app.yaml` opens the app with `disableAutoLaunch`
   and `disableFab`, so the Expo dev menu never covers the app.
+- **LogBox** — `bun run e2e:dev` turns the error toasts off, because they cover
+  the tab bar and take the next tab tap. When a flow fails, look for errors in
+  the terminal of the app server. A crash still opens LogBox full screen.
 - **ListGroup accessibility labels** — HeroUI Native's `ListGroup.Item`
   rolls children into a single iOS accessibility label like
   `"icon, Title, Description"`. Use a regex when matching by text:

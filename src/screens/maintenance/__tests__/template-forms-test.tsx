@@ -134,11 +134,15 @@ describe('edit maintenance template', () => {
     )
   })
 
-  it.each(['', '1,2,3'])('refuses %p as an hours interval', async text => {
+  it.each([
+    ['', 'Required for the selected trigger type'],
+    ['1,2,3', 'Must be greater than 0']
+  ])('refuses %p as an hours interval', async (text, message) => {
     await render(<EditTemplateScreen />)
     await fireEvent.changeText(screen.getByTestId(HOURS), text)
     await fireEvent.press(screen.getByTestId('submit'))
 
+    expect(screen.getByText(message)).toBeOnTheScreen()
     expect(updateMock).not.toHaveBeenCalled()
     expect(mockBack).not.toHaveBeenCalled()
   })

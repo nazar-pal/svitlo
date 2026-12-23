@@ -41,7 +41,7 @@ const SQL_STATE = /^[0-9A-Z]{5}$/
  * Finds the driver error behind `error`, or null when the database was not
  * involved. Drizzle wraps driver errors in `.cause` and puts the SQL and its
  * parameters in its own message, so only the innermost error may be logged or
- * returned; `db.batch` throws the driver error bare.
+ * returned. It does not wrap the errors of `db.batch`; handlers must do that.
  */
 function findDatabaseFailure(error: unknown): DatabaseFailure | null {
   let isDatabaseError = false

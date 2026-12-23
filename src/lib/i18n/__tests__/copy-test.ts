@@ -53,7 +53,7 @@ describe('copy', () => {
 
   it('keeps Ukrainian units beside their numbers', () => {
     const copy = Object.values(uk).flatMap(section => Object.values(section))
-    expect(copy.filter(text => /\}\} (год|хв|дн)/.test(text))).toEqual([])
+    expect(copy.filter(text => /\}\} (год|хв|д[ен])/.test(text))).toEqual([])
   })
 
   it.each([

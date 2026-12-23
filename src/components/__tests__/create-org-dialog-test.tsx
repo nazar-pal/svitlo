@@ -17,6 +17,8 @@ jest.mock(
 
 jest.mock('expo-blur', () => ({ BlurView: 'BlurView' }))
 
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'org-new' }))
+
 jest.mock('@/components/form/form-field', () => {
   const { TextInput } = jest.requireActual('react-native')
   return {
@@ -40,8 +42,6 @@ jest.mock('@/components/form-error', () => ({ FormError: () => null }))
 
 jest.mock('@/data/client/mutations', () => ({ createOrganization: jest.fn() }))
 
-jest.mock('@/data/client/queries', () => ({ getAllOrganizations: jest.fn() }))
-
 jest.mock('@/lib/haptics', () => ({ notifySuccess: jest.fn() }))
 
 jest.mock('@/lib/organization/use-selected-org', () => ({
@@ -51,36 +51,51 @@ jest.mock('@/lib/organization/use-selected-org', () => ({
 jest.mock('@/lib/powersync', () => ({ useLocalUser: () => ({ id: 'user-1' }) }))
 
 import { createOrganization } from '@/data/client/mutations'
-import { getAllOrganizations } from '@/data/client/queries'
 import { useSelectedOrg } from '@/lib/organization/use-selected-org'
 
 import { CreateOrgDialog } from '../create-org-dialog'
 
 const createOrganizationMock = createOrganization as jest.Mock
-const getAllOrganizationsMock = getAllOrganizations as jest.Mock
 const useSelectedOrgMock = useSelectedOrg as jest.Mock
 
+const setSelectedOrgId = jest.fn()
+
+async function submitName(name: string, onClose: () => void) {
+  const { getByTestId } = await render(
+    <CreateOrgDialog isOpen onClose={onClose} />
+  )
+  await fireEvent.changeText(getByTestId('create-org-name-input'), name)
+  await fireEvent.press(getByTestId('create-org-submit'))
+}
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  useSelectedOrgMock.mockReturnValue({ setSelectedOrgId })
+})
+
 describe('CreateOrgDialog', () => {
-  it('selects the organization it created, not an older one of the same name', async () => {
-    const setSelectedOrgId = jest.fn()
-    useSelectedOrgMock.mockReturnValue({ setSelectedOrgId })
-
-    const orgs = [{ id: 'org-old', name: 'Workshop', adminUserId: 'user-1' }]
-    getAllOrganizationsMock.mockImplementation(async () => [...orgs])
-    createOrganizationMock.mockImplementation(async (userId, { name }) => {
-      orgs.push({ id: 'org-new', name, adminUserId: userId })
-      return { ok: true }
-    })
-
+  it('selects the organization it created', async () => {
+    createOrganizationMock.mockResolvedValue({ ok: true })
     const onClose = jest.fn()
-    const { getByTestId } = await render(
-      <CreateOrgDialog isOpen onClose={onClose} />
-    )
-    await fireEvent.changeText(getByTestId('create-org-name-input'), 'Workshop')
-    await fireEvent.press(getByTestId('create-org-submit'))
+    await submitName('Workshop', onClose)
 
     await waitFor(() => expect(onClose).toHaveBeenCalled())
-    expect(setSelectedOrgId).toHaveBeenCalledTimes(1)
+    expect(createOrganizationMock).toHaveBeenCalledWith('user-1', 'org-new', {
+      name: 'Workshop'
+    })
     expect(setSelectedOrgId).toHaveBeenCalledWith('org-new')
+  })
+
+  it('stays open and keeps the selection when the organization is refused', async () => {
+    createOrganizationMock.mockResolvedValue({
+      ok: false,
+      error: { code: 'ORGANIZATION_NOT_FOUND' }
+    })
+    const onClose = jest.fn()
+    await submitName('Workshop', onClose)
+
+    await waitFor(() => expect(createOrganizationMock).toHaveBeenCalled())
+    expect(setSelectedOrgId).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

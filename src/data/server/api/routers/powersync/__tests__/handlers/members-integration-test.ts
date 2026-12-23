@@ -79,11 +79,11 @@ describe('handleOrganizationMembers', () => {
   })
 
   it.each([
-    { dev: false, accepted: false },
-    { dev: true, accepted: true }
+    { dev: false, result: { ok: false, error: 'EMAIL_NOT_VERIFIED' } },
+    { dev: true, result: { ok: true } }
   ])(
-    'insert: unverified email when __DEV__ is $dev → accepted: $accepted',
-    async ({ dev, accepted }) => {
+    'insert: unverified email when __DEV__ is $dev → accepted: $result.ok',
+    async ({ dev, result }) => {
       Object.assign(globalThis, { __DEV__: dev })
       await seedInvitation(fixture.testDb.db, 'outsider@test.com')
       await fixture.testDb.db
@@ -91,8 +91,8 @@ describe('handleOrganizationMembers', () => {
         .set({ emailVerified: false })
         .where(eq(user.id, IDS.outsider))
 
-      expect((await acceptAsOutsider()).ok).toBe(accepted)
-      expect(await outsiderMemberships()).toHaveLength(accepted ? 1 : 0)
+      expect(await acceptAsOutsider()).toEqual(result)
+      expect(await outsiderMemberships()).toHaveLength(result.ok ? 1 : 0)
     }
   )
 

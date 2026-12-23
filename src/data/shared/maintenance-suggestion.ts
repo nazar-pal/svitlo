@@ -78,7 +78,7 @@ export const maintenanceSuggestionSchema = z.object({
   isGeneric: z
     .boolean()
     .describe(
-      'True if no specific manufacturer data was found and the plan uses generic industry defaults'
+      'True only if the search found nothing relevant for the model, so the plan uses generic industry defaults'
     ),
   unavailable: z
     .boolean()

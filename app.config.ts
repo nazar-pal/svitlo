@@ -46,6 +46,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: getAppIdentifier(),
     usesAppleSignIn: true,
     // Keep in step with the privacy policy and the App Store privacy answers.
+    // Data collected by SDKs, such as the installation id that expo-updates sends
+    // to Expo, is left out: Apple asks for it in the App Store answers, not here.
     // `pod install` merges the required-reason API entries into the same file.
     privacyManifests: {
       NSPrivacyTracking: false,

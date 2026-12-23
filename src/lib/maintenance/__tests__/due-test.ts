@@ -556,9 +556,36 @@ describe('formatScheduleLabel', () => {
     const everyFewHours = template({ triggerHoursInterval: 2.5 })
     expect(formatScheduleLabel(everyFewHours, t)).toBe('Every 2.5h')
     expect(formatScheduleLabel(everyFewHours, getFixedT('uk'))).toBe(
-      'Кожні 2,5\u00a0год'
+      'Раз на 2,5\u00a0год'
     )
   })
+
+  it.each([
+    ['en', 1, 0, 'calendar', 'Every 1 day'],
+    ['en', 1, 1, 'calendar', 'Once at 1 day'],
+    ['en', 1, 0, 'whichever_first', '8h or 1 day'],
+    ['en', 1, 1, 'whichever_first', 'Once at 8h or 1 day'],
+    ['uk', 1, 0, 'calendar', 'Раз на 1\u00a0день'],
+    ['uk', 2, 0, 'calendar', 'Раз на 2\u00a0дні'],
+    ['uk', 30, 0, 'calendar', 'Раз на 30\u00a0днів'],
+    ['uk', 1, 1, 'calendar', 'Одноразово через 1\u00a0день'],
+    ['uk', 1, 0, 'whichever_first', '8\u00a0год або 1\u00a0день']
+  ] as const)(
+    'declines the days in %s for %i (one-time: %i, %s)',
+    (language, triggerCalendarDays, isOneTime, triggerType, label) => {
+      expect(
+        formatScheduleLabel(
+          template({
+            isOneTime,
+            triggerType,
+            triggerHoursInterval: 8,
+            triggerCalendarDays
+          }),
+          getFixedT(language)
+        )
+      ).toBe(label)
+    }
+  )
 
   describe('recurring', () => {
     it('formats an hours trigger', () => {

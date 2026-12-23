@@ -189,9 +189,8 @@ describe('powersyncRouter.applyWrite — rejection categorization', () => {
     })
   })
 
-  // drizzle-orm wraps every driver error and puts the SQL and its parameters
-  // into its own message, so production never sees a bare NeonDbError outside
-  // `db.batch`.
+  // drizzle-orm wraps the errors of single queries and puts the SQL and its
+  // parameters into its own message. Handlers wrap those of `db.batch`.
   it('unwraps the driver error from a DrizzleQueryError', async () => {
     tableHandlers.organizations = async () => {
       throw new DrizzleQueryError(

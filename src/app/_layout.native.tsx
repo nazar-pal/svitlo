@@ -1,8 +1,8 @@
-import '@azure/core-asynciterator-polyfill'
 import * as SplashScreen from 'expo-splash-screen'
 import { setBackgroundColorAsync } from 'expo-system-ui'
 import '../global.css'
 import '@/lib/hide-dev-fab'
+import '@/lib/hide-logbox'
 
 import { PowerSyncContext as NativePowerSyncContext } from '@powersync/react-native'
 

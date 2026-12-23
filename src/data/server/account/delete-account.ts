@@ -40,7 +40,6 @@ export async function deleteAccount(db: typeof serverDb, userId: string) {
       .where(
         or(
           eq(invitations.invitedByUserId, userId),
-          eq(invitations.inviteeUserId, userId),
           ownsAddress
             ? eq(
                 sql`LOWER(${invitations.inviteeEmail})`,

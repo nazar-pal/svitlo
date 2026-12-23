@@ -38,6 +38,14 @@ describe('mapZodIssueToError', () => {
       const issue = firstIssueOf(schema.safeParse(''))
       expect(mapZodIssueToError(issue)).toEqual({ code: 'MUST_NOT_BE_EMPTY' })
     })
+
+    it.each([
+      ['zPositiveReal', zPositiveReal],
+      ['zPositiveInt', zPositiveInt]
+    ])('maps NaN in %s to MUST_BE_POSITIVE', (_name, schema) => {
+      const issue = firstIssueOf(schema.safeParse(NaN))
+      expect(mapZodIssueToError(issue)).toEqual({ code: 'MUST_BE_POSITIVE' })
+    })
   })
 
   describe('structural heuristics', () => {
@@ -56,14 +64,6 @@ describe('mapZodIssueToError', () => {
       expect(mapZodIssueToError(issue)).toEqual({
         code: 'MUST_BE_POSITIVE_INT'
       })
-    })
-
-    it.each([
-      ['zPositiveReal', zPositiveReal],
-      ['zPositiveInt', zPositiveInt]
-    ])('maps NaN in %s to MUST_BE_POSITIVE', (_name, schema) => {
-      const issue = firstIssueOf(schema.safeParse(NaN))
-      expect(mapZodIssueToError(issue)).toEqual({ code: 'MUST_BE_POSITIVE' })
     })
 
     it('maps invalid_format email to MUST_BE_VALID_EMAIL', () => {

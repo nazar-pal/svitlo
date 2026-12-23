@@ -34,11 +34,11 @@ afterAll(() => {
 
 // Smoke-check the async adapter end-to-end: decisions drive the plan, the
 // client registry's builder+project fulfils each fact, the rule runs, and
-// the adapter tags `facts` onto both branches. If this passes, the wiring
+// the adapter returns its result. If this passes, the wiring
 // spine for every sessions rule is sound.
 
 describe('sessions decisions (async adapter)', () => {
-  it('startSession: happy path for admin attaches facts on success', async () => {
+  it('startSession: allows the admin when no run is open', async () => {
     seedBaseScenario(testDb.db)
     seedGenerator(testDb.db)
     const result = await runDecisionAsync(
@@ -46,9 +46,7 @@ describe('sessions decisions (async adapter)', () => {
       { userId: IDS.adminUser, generatorId: IDS.generator },
       clientLookup(testDb.db)
     )
-    expect(result.ok).toBe(true)
-    expect(result.facts.generator).toEqual({ id: IDS.generator })
-    expect(result.facts.openSession).toBe(false)
+    expect(result).toEqual({ ok: true })
   })
 
   it('startSession: outsider rejected with NOT_AUTHORIZED_FOR_GENERATOR', async () => {
@@ -75,7 +73,7 @@ describe('sessions decisions (async adapter)', () => {
     expect(result).toMatchObject({ ok: false, code: 'GENERATOR_NOT_FOUND' })
   })
 
-  it('stopSession: surfaces resolved session in facts on success', async () => {
+  it('stopSession: allows the admin to stop an open run', async () => {
     seedBaseScenario(testDb.db)
     seedGenerator(testDb.db)
     seedActiveSession(testDb.db)
@@ -84,8 +82,7 @@ describe('sessions decisions (async adapter)', () => {
       { userId: IDS.adminUser, sessionId: IDS.session.active },
       clientLookup(testDb.db)
     )
-    expect(result.ok).toBe(true)
-    expect(result.facts.session).toMatchObject({ isStopped: false })
+    expect(result).toEqual({ ok: true })
   })
 
   it('stopSession: denies when the session outlives a deleted generator', async () => {
@@ -106,10 +103,9 @@ describe('sessions decisions (async adapter)', () => {
       ok: false,
       code: 'NOT_AUTHORIZED_FOR_GENERATOR'
     })
-    expect(result.facts.authzGenerator).toBeNull()
   })
 
-  it('deleteSession: surfaces resolved session in facts on success', async () => {
+  it('deleteSession: allows the admin to delete a stopped run', async () => {
     seedBaseScenario(testDb.db)
     seedGenerator(testDb.db)
     seedStoppedSession(testDb.db)
@@ -119,10 +115,6 @@ describe('sessions decisions (async adapter)', () => {
       { userId: IDS.adminUser, sessionId: IDS.session.stopped },
       clientLookup(testDb.db)
     )
-    expect(result.ok).toBe(true)
-    expect(result.facts.session).toMatchObject({
-      generatorId: IDS.generator,
-      isStopped: true
-    })
+    expect(result).toEqual({ ok: true })
   })
 })

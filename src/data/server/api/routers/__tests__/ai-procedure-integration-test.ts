@@ -86,9 +86,8 @@ function suggest(
   return call(aiRouter.suggestMaintenancePlan, input, { context, signal })
 }
 
-function sentPrompt(): string {
-  const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
-  return body.contents[0].parts[0].text
+function sentBody() {
+  return JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
 }
 
 describe('suggestMaintenancePlan', () => {
@@ -113,11 +112,26 @@ describe('suggestMaintenancePlan', () => {
       description: 'D'.repeat(50_000)
     })
 
-    expect(sentPrompt()).toBe(
+    expect(sentBody().contents[0].parts[0].text).toBe(
       `Generator: ${'M'.repeat(200)}\nDescription: ${'D'.repeat(1000)}`
     )
-    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
-    expect(body.generationConfig.maxOutputTokens).toBe(16_384)
+    expect(sentBody().generationConfig.maxOutputTokens).toBe(16_384)
+  })
+
+  it('tells the AI what each field of the answer means', async () => {
+    await suggest({ generatorModel: 'X' })
+
+    const described = expect.objectContaining({
+      description: expect.any(String)
+    })
+    expect(sentBody().generationConfig.responseJsonSchema.properties).toEqual({
+      maxConsecutiveRunHours: described,
+      requiredRestHours: described,
+      tasks: expect.objectContaining({ type: 'array' }),
+      sources: described,
+      modelInfo: described,
+      isGeneric: described
+    })
   })
 
   it('rejects a blank model without calling the AI', async () => {

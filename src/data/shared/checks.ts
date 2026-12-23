@@ -18,9 +18,9 @@ import * as sessionsD from './sessions/decisions'
 // their own side-specific `lookup` — the only thing that differs between
 // sides is the resolver registry, not the decisions.
 //
-// `wrap` preserves each decision's `(args: Args) => Promise<{ ok; facts }>`
+// `wrap` preserves each decision's `(args: Args) => Promise<Result>`
 // signature via generic inference so mutation authors get precise argument
-// + facts types without a hand-written interface. If TypeScript check time
+// + result types without a hand-written interface. If TypeScript check time
 // regresses, replace the return type with a hand-written `Checks` interface.
 
 function wrap<Args, Facts, R extends RuleResult>(

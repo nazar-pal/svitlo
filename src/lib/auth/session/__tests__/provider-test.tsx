@@ -449,6 +449,38 @@ describe('AuthSessionProvider', () => {
     expect(result.current.phase).toBe('authenticated')
   })
 
+  it('advises signing in only when the session has expired', async () => {
+    const fake = createFakeRuntime({ data: null, isPending: false })
+    fake.isOnline.mockResolvedValue(false)
+    const storage = createFakeStorage({ version: 1, userId: 'user-1' })
+    const { result } = await renderHook(() => useAuthSession(), {
+      wrapper: makeWrapper(fake.runtime, storage.storage)
+    })
+    await waitFor(() => expect(result.current.phase).toBe('authenticated'))
+
+    async function expectSignOutAdvice(advice: string) {
+      queueStatsMock.mockResolvedValueOnce({ count: 3, size: null })
+      confirmMock.mockImplementationOnce((_title, _message, options) =>
+        options?.onCancel?.()
+      )
+      await act(() => result.current.signOut())
+      expect(confirmMock.mock.lastCall?.[1]).toMatch(/^You have 3 changes /)
+      expect(confirmMock.mock.lastCall?.[1]).toContain(advice)
+    }
+
+    expect(result.current.status).toBe('unknown')
+    await expectSignOutAdvice('wait for syncing to finish')
+
+    await act(async () =>
+      fake.setSession({ data: validSession('user-1'), isPending: false })
+    )
+    expect(result.current.status).toBe('valid')
+    await expectSignOutAdvice('wait for syncing to finish')
+
+    await act(async () => result.current.markExpired())
+    await expectSignOutAdvice('Sign in again first')
+  })
+
   it('warns, then signs out and resets the database when it cannot be opened', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {})
     queueStatsMock.mockRejectedValueOnce(new Error('database is corrupted'))

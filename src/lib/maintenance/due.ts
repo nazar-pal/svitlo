@@ -246,7 +246,7 @@ export function formatScheduleLabel(
   t: TFunction
 ): string {
   const hours = template.triggerHoursInterval ?? 0
-  const days = String(template.triggerCalendarDays)
+  const days = t('time.days', { count: template.triggerCalendarDays ?? 0 })
   const oneTime = !!template.isOneTime
 
   switch (template.triggerType) {

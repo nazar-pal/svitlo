@@ -38,6 +38,7 @@ beforeEach(async () => {
     RESEND_WAITLIST_SEGMENT_ID: 'segment'
   })
 })
+afterEach(() => jest.restoreAllMocks())
 afterAll(closeServerDatabase)
 
 const join = (headers: Record<string, string> = {}, email = 'a@test.com') =>
@@ -98,6 +99,25 @@ describe('POST /api/waitlist', () => {
     // That was the last shared slot of the day.
     expect((await join({ 'x-real-ip': '203.0.113.9' })).status).toBe(429)
     expect(mockCreateContact).toHaveBeenCalledTimes(1)
+  })
+
+  it('adds nobody and keeps the address out of the logs when the limits cannot be checked', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation()
+    await database.execute(
+      `ALTER TABLE rate_limits ADD CONSTRAINT refuse_counts CHECK (false)`
+    )
+
+    const response = await join({ 'x-real-ip': '203.0.113.7' }).finally(() =>
+      database.execute(`ALTER TABLE rate_limits DROP CONSTRAINT refuse_counts`)
+    )
+    const logged = consoleError.mock.calls.flat().join('\n')
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'Internal server error' })
+    expect(mockCreateContact).not.toHaveBeenCalled()
+    expect(logged).toContain('refuse_counts')
+    expect(logged).not.toContain('params:')
+    expect(logged).not.toContain('203.0.113.7')
   })
 
   it('answers 503 when Resend is not configured', async () => {

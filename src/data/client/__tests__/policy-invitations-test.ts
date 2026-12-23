@@ -12,7 +12,7 @@ import {
   createTestDatabase,
   resetDatabase
 } from '@/data/client/mutations/__tests__/test-db'
-import { stripFacts } from './strip-facts'
+import { toPolicyView } from './to-policy-view'
 
 let mockDb: ReturnType<typeof drizzle>
 let mockSqlite: Database.Database
@@ -210,7 +210,7 @@ describe('parity with async invitations decisions', () => {
       },
       clientLookup(mockDb)
     )
-    expect(result.current).toEqual(stripFacts(check))
+    expect(result.current).toEqual(toPolicyView(check))
   })
 
   it('cancelInvitation: hook matches async for non-admin caller', async () => {
@@ -230,6 +230,6 @@ describe('parity with async invitations decisions', () => {
       { callerUserId: IDS.memberUser, invitationId: IDS.invitation },
       clientLookup(mockDb)
     )
-    expect(result.current).toEqual(stripFacts(check))
+    expect(result.current).toEqual(toPolicyView(check))
   })
 })

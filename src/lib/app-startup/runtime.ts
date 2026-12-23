@@ -1,6 +1,9 @@
 import { reloadAppAsync } from 'expo'
 
-import { createPowerSyncConnector } from '@/lib/powersync/connector'
+import {
+  abortSyncRequests,
+  createPowerSyncConnector
+} from '@/lib/powersync/connector'
 import { powersync } from '@/lib/powersync/database'
 import type { SyncOutbox } from '@/lib/powersync/sync-outbox'
 
@@ -71,6 +74,7 @@ export function createDefaultPowerSyncRuntime(
     },
     disconnect() {
       if (!connected) return
+      abortSyncRequests()
       powersync.disconnect()
       connected = false
     },

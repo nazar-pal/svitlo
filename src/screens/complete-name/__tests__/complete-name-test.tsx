@@ -21,40 +21,17 @@ jest.mock('@/components/form-error', () => {
       message ? <Text>{message}</Text> : null
   }
 })
-jest.mock('@/components/form/form-field', () => {
-  const { TextInput } = jest.requireActual('react-native')
-  return {
-    FormField: ({
-      binding,
-      label
-    }: {
-      binding: { value: string; onChangeText: (text: string) => void }
-      label: string
-    }) => (
-      <TextInput
-        accessibilityLabel={label}
-        value={binding.value}
-        onChangeText={binding.onChangeText}
-      />
-    )
-  }
-})
-jest.mock('heroui-native', () => {
-  const { Pressable, Text } = jest.requireActual('react-native')
-  return {
-    Button: ({
-      children,
-      onPress
-    }: {
-      children: React.ReactNode
-      onPress?: () => void
-    }) => (
-      <Pressable onPress={onPress}>
-        <Text>{children}</Text>
-      </Pressable>
-    )
-  }
-})
+jest.mock(
+  '@/components/form/form-field',
+  () =>
+    jest.requireActual('@/components/form/__tests__/mock-form')
+      .mockFormFieldModule
+)
+jest.mock(
+  'heroui-native',
+  () =>
+    jest.requireActual('@/components/__tests__/mock-dialog').mockDialogModule
+)
 
 import { authClient } from '@/lib/auth/auth-client'
 
@@ -72,7 +49,7 @@ describe('CompleteNameScreen', () => {
     updateUserMock.mockRejectedValue(new TypeError('Network request failed'))
     await render(<CompleteNameScreen />)
 
-    await fireEvent.changeText(screen.getByLabelText('Name'), 'Olena')
+    await fireEvent.changeText(screen.getByTestId('Name'), 'Olena')
     await fireEvent.press(screen.getByText('Continue'))
 
     expect(

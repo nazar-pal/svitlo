@@ -8,6 +8,11 @@ appId: com.devnazar.svitlo.dev
     visible:
       id: 'drawer-sign-out'
     timeout: 30000
+# While a change is still being uploaded, signing out asks for a confirmation
+# first, because it would delete that change.
+- extendedWaitUntil:
+    visible: 'All changes synced'
+    timeout: 60000
 - tapOn:
     id: 'drawer-sign-out'
 - extendedWaitUntil:

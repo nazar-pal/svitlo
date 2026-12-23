@@ -25,7 +25,7 @@ import {
   reduce
 } from './reducer'
 import { defaultIdentityStorage, type IdentityStorage } from './storage'
-import type { AuthSession } from './types'
+import type { AuthSession, AuthStatus } from './types'
 
 const FIRST_RETRY_DELAY_MS = 5_000
 const MAX_RETRY_DELAY_MS = 60_000
@@ -39,7 +39,17 @@ interface AuthSessionProviderProps {
   children: React.ReactNode
 }
 
-function confirmDestructiveSignOut(message: string): Promise<boolean> {
+function confirmDestructiveSignOut(
+  count: number | 'unknown',
+  status: AuthStatus
+): Promise<boolean> {
+  // Waiting syncs the changes only while the session is good.
+  const advice =
+    status === 'expired' ? t('signOut.signInFirst') : t('signOut.syncFirst')
+  const message =
+    count === 'unknown'
+      ? t('signOut.unknownChangesDesc')
+      : `${t('signOut.unsyncedDesc', { count })} ${advice}`
   return new Promise(resolve => {
     confirmDestructive(t('signOut.unsyncedChanges'), message, {
       confirmLabel: t('signOut.signOutAnyway'),
@@ -256,11 +266,7 @@ export function AuthSessionProvider({
         const count = await countPendingChanges()
         if (count === 0) notifyWarning()
         else {
-          const confirmed = await confirmDestructiveSignOut(
-            count === 'unknown'
-              ? t('signOut.unknownChangesDesc')
-              : t('signOut.unsyncedDesc', { count })
-          )
+          const confirmed = await confirmDestructiveSignOut(count, state.status)
           if (!confirmed) return
         }
         await discardLocalAccount()

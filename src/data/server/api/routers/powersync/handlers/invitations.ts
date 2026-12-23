@@ -76,7 +76,7 @@ export const handleInvitations: TableHandler = async ctx => {
       where: eq(user.id, userId),
       columns: { emailVerified: true }
     })
-    if (!canClaimInvitations(caller)) return fail('Email not verified')
+    if (!canClaimInvitations(caller)) return fail('EMAIL_NOT_VERIFIED')
 
     await db.delete(invitations).where(eq(invitations.id, id))
     return ok

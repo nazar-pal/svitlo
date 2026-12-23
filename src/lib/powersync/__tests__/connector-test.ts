@@ -16,7 +16,9 @@ jest.mock('@powersync/react-native', () => ({
   UpdateType: { PUT: 'PUT', PATCH: 'PATCH', DELETE: 'DELETE' }
 }))
 
-jest.mock('@/data/client/rpc-client', () => ({ rpcClient: {} }))
+jest.mock('@/data/client/rpc-client', () => ({
+  rpcClient: { powersync: { token: jest.fn(), applyWrite: jest.fn() } }
+}))
 
 import { ORPCError } from '@orpc/client'
 import Database from 'better-sqlite3'
@@ -27,7 +29,10 @@ import {
   type PowerSyncCredentials
 } from '@powersync/react-native'
 
+import { rpcClient } from '@/data/client/rpc-client'
+
 import {
+  abortSyncRequests,
   createPowerSyncConnector,
   type ApplyWriteResult,
   type CrudWrite,
@@ -605,6 +610,63 @@ describe('createPowerSyncConnector — uploadData', () => {
   })
 })
 
+describe('abortSyncRequests', () => {
+  // Like a request on a dead connection: only its signal can end it.
+  const neverAnswer = (_input: unknown, options?: { signal?: AbortSignal }) =>
+    new Promise<never>((_resolve, reject) => {
+      const fail = () => reject(new Error('Aborted'))
+      if (options?.signal?.aborted) fail()
+      else options?.signal?.addEventListener('abort', fail)
+    })
+  const applyWriteMock = jest.mocked(rpcClient.powersync.applyWrite)
+  const tokenMock = jest.mocked(rpcClient.powersync.token)
+
+  beforeEach(() => {
+    applyWriteMock.mockReset()
+    tokenMock.mockReset()
+  })
+
+  it('ends a stalled upload, keeps it queued and lets the next connector send it', async () => {
+    applyWriteMock.mockImplementationOnce(neverAnswer)
+    const { db, pending } = fakeQueuedDatabase([
+      [
+        { op: UpdateType.PUT, table: 'generators', id: 'g1', opData: {} },
+        { op: UpdateType.PUT, table: 'generators', id: 'g2', opData: {} }
+      ]
+    ])
+
+    const upload = createPowerSyncConnector({ outbox }).uploadData(db)
+    const failure = expect(upload).rejects.toThrow('Aborted')
+    await new Promise(process.nextTick)
+    abortSyncRequests()
+    await failure
+
+    expect(applyWriteMock).toHaveBeenCalledTimes(1)
+    expect(pending()).toBe(1)
+
+    applyWriteMock.mockImplementation(async (_input, options) => {
+      if (options?.signal?.aborted) throw new Error('Aborted')
+      return { ok: true }
+    })
+    await createPowerSyncConnector({ outbox }).uploadData(db)
+    expect(pending()).toBe(0)
+  })
+
+  it('ends a stalled token request', async () => {
+    tokenMock.mockImplementationOnce(neverAnswer)
+    const onAuthExpired = jest.fn()
+
+    const connector = createPowerSyncConnector({ outbox, onAuthExpired })
+    const failure = expect(connector.fetchCredentials()).rejects.toThrow(
+      'Aborted'
+    )
+    abortSyncRequests()
+    await failure
+
+    expect(onAuthExpired).not.toHaveBeenCalled()
+  })
+})
+
 describe('createPowerSyncConnector — cascaded deletes', () => {
   const del = (
     table: string,
@@ -844,7 +906,7 @@ describe('createPowerSyncConnector — rejected item names', () => {
       'task_name'
     ],
     ['generator_user_assignments', 'user_id', 'user', 'name'],
-    ['organization_members', 'user_id', 'user', 'name']
+    ['organization_members', 'organization_id', 'organizations', 'name']
   ])('names %s after the row in %s', async (table, column, source, name) => {
     expect(
       await rejectedItem(
@@ -852,5 +914,131 @@ describe('createPowerSyncConnector — rejected item names', () => {
         { [source]: [{ id: 'y', [name]: 'Label' }] }
       )
     ).toBe('Label')
+  })
+})
+
+describe('createPowerSyncConnector — times of rejected runs and records', () => {
+  async function rejection(transactions: FakeCrudOp[][]) {
+    const transport = fakeTransport({
+      applyWrite: async () => ({ ok: false, error: 'SOME_CODE' })
+    })
+    const connector = createPowerSyncConnector({ transport, outbox })
+    const { db } = sqliteQueueDatabase(transactions, {
+      generators: [{ id: 'g1', title: 'Honda' }],
+      maintenance_templates: [{ id: 't1', task_name: 'Oil change' }]
+    })
+    await connector.uploadData(db)
+    return outbox.getRejections()[0]
+  }
+
+  it('keeps the start and the stop of a run finished offline', async () => {
+    expect(
+      await rejection([
+        [
+          {
+            op: UpdateType.PUT,
+            table: 'generator_sessions',
+            id: 's1',
+            opData: { generator_id: 'g1', started_at: '2026-07-04T18:05:00Z' }
+          }
+        ],
+        [
+          {
+            op: UpdateType.PATCH,
+            table: 'generator_sessions',
+            id: 's1',
+            opData: { stopped_at: '2026-07-04T19:40:00Z' }
+          }
+        ]
+      ])
+    ).toMatchObject({
+      item: 'Honda',
+      occurredAt: Date.UTC(2026, 6, 4, 18, 5),
+      endedAt: Date.UTC(2026, 6, 4, 19, 40)
+    })
+  })
+
+  it('keeps the times a run had before a rejected edit', async () => {
+    expect(
+      await rejection([
+        [
+          {
+            op: UpdateType.PATCH,
+            table: 'generator_sessions',
+            id: 's1',
+            opData: { started_at: '2026-07-04T10:00:00Z' },
+            previousValues: {
+              generator_id: 'g1',
+              started_at: '2026-07-04T18:05:00Z',
+              stopped_at: '2026-07-04T19:40:00Z'
+            }
+          }
+        ]
+      ])
+    ).toMatchObject({
+      occurredAt: Date.UTC(2026, 6, 4, 18, 5),
+      endedAt: Date.UTC(2026, 6, 4, 19, 40)
+    })
+  })
+
+  it('keeps the stop time of a rejected stop', async () => {
+    expect(
+      await rejection([
+        [
+          {
+            op: UpdateType.PATCH,
+            table: 'generator_sessions',
+            id: 's1',
+            opData: {
+              stopped_at: '2026-07-04T19:40:00Z',
+              stopped_by_user_id: 'u1'
+            },
+            previousValues: {
+              generator_id: 'g1',
+              started_at: '2026-07-04T18:05:00.123456Z',
+              stopped_at: null,
+              stopped_by_user_id: null
+            }
+          }
+        ]
+      ])
+    ).toMatchObject({
+      occurredAt: Date.UTC(2026, 6, 4, 18, 5, 0, 123),
+      endedAt: Date.UTC(2026, 6, 4, 19, 40)
+    })
+  })
+
+  it('keeps the time of a maintenance record', async () => {
+    expect(
+      await rejection([
+        [
+          {
+            op: UpdateType.PUT,
+            table: 'maintenance_records',
+            id: 'r1',
+            opData: { template_id: 't1', performed_at: '2026-07-04T18:05:00Z' }
+          }
+        ]
+      ])
+    ).toMatchObject({
+      item: 'Oil change',
+      occurredAt: Date.UTC(2026, 6, 4, 18, 5)
+    })
+  })
+
+  it('leaves out a time that cannot be read, so the stored list stays valid', async () => {
+    await rejection([
+      [
+        {
+          op: UpdateType.PUT,
+          table: 'generator_sessions',
+          id: 's1',
+          opData: { generator_id: 'g1', started_at: 'not-a-date' }
+        }
+      ]
+    ])
+    expect(createSyncOutbox().getRejections()).toMatchObject([
+      { id: 's1', item: 'Honda' }
+    ])
   })
 })

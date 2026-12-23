@@ -12,6 +12,7 @@ export interface SyncStateInput {
   connected: boolean
   connecting: boolean
   uploading: boolean
+  pendingChanges: number
   uploadError: unknown
   downloadError: unknown
   sessionStatus: 'valid' | 'expired' | 'unknown'
@@ -23,9 +24,13 @@ export interface SyncState {
 }
 
 /**
- * PowerSync holds on to an error until a later sync or upload succeeds, also
- * while it retries. An expired session and a lost network explain such an
- * error, so they are checked before it.
+ * PowerSync holds on to a download error until a later sync completes, and to an
+ * upload error until a later upload succeeds. An expired session and a lost
+ * network explain such an error, so they are checked before it.
+ *
+ * The request that follows the last upload also reports its failure as an upload
+ * error, and its successful retry does not clear it. An upload error therefore
+ * only counts while there are changes to upload.
  */
 export function deriveSyncState(input: SyncStateInput): SyncState {
   if (input.sessionStatus === 'expired' && !input.connected)
@@ -34,7 +39,8 @@ export function deriveSyncState(input: SyncStateInput): SyncState {
   if (!input.isOnline && !input.connected)
     return { key: 'offline', loading: false }
 
-  if (input.uploadError || input.downloadError)
+  const isUploadFailing = input.uploadError && input.pendingChanges > 0
+  if (isUploadFailing || input.downloadError)
     return { key: 'syncError', loading: false }
 
   if (input.uploading) return { key: 'syncingChanges', loading: true }

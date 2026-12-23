@@ -15,7 +15,7 @@ import {
   createTestDatabase,
   resetDatabase
 } from '@/data/client/mutations/__tests__/test-db'
-import { stripFacts } from './strip-facts'
+import { toPolicyView } from './to-policy-view'
 
 let mockDb: ReturnType<typeof drizzle>
 let mockSqlite: Database.Database
@@ -403,8 +403,7 @@ describe('usePolicy(sessions.logManualSession)', () => {
 // ── Parity ──────────────────────────────────────────────────────────────────
 // Guardrail against drift between the reactive SQL-to-facts mapping and the
 // async decision path (same plan both sides, but different resolver
-// registries). Strip `facts` from the async result before comparing — the
-// reactive `PolicyView` omits facts by design.
+// registries).
 
 describe('parity with async decisions', () => {
   it('startSession: hook matches async for assigned member', async () => {
@@ -425,7 +424,7 @@ describe('parity with async decisions', () => {
       { userId: IDS.memberUser, generatorId: IDS.generator },
       clientLookup(mockDb)
     )
-    expect(result.current).toEqual(stripFacts(check))
+    expect(result.current).toEqual(toPolicyView(check))
   })
 
   it('stopSession: hook matches async for open session', async () => {
@@ -446,6 +445,6 @@ describe('parity with async decisions', () => {
       { userId: IDS.adminUser, sessionId: IDS.session.active },
       clientLookup(mockDb)
     )
-    expect(result.current).toEqual(stripFacts(check))
+    expect(result.current).toEqual(toPolicyView(check))
   })
 })

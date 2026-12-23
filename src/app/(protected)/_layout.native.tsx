@@ -9,6 +9,12 @@ import { useTranslation } from '@/lib/i18n'
 import { SelectedOrgProvider } from '@/lib/organization/use-selected-org'
 import { PowerSyncProvider } from '@/lib/powersync'
 
+// Puts the home screen behind a sheet that a deep link opens first, so saving,
+// deleting and swiping down have a screen to go back to.
+export const unstable_settings = {
+  anchor: '(drawer)'
+}
+
 const glassAvailable = isLiquidGlassAvailable()
 
 const formSheetOptions = {

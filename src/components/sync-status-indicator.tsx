@@ -6,6 +6,7 @@ import { Text, View } from 'react-native'
 
 import { useAuthSession } from '@/lib/auth/session'
 import { useTranslation } from '@/lib/i18n'
+import { usePendingChangesCount } from '@/lib/powersync/use-pending-changes-count'
 
 import { type SyncStateKey, deriveSyncState } from './derive-sync-state'
 import { SyncRejections } from './sync-rejections'
@@ -51,6 +52,7 @@ function useSyncState() {
   const status = useStatus()
   const { status: sessionStatus } = useAuthSession()
   const network = useNetworkState()
+  const pendingChanges = usePendingChangesCount()
 
   const { key, loading } = deriveSyncState({
     isOnline:
@@ -58,6 +60,7 @@ function useSyncState() {
     connected: status.connected,
     connecting: status.connecting,
     uploading: status.uploading,
+    pendingChanges,
     uploadError: status.uploadError ?? null,
     downloadError: status.downloadError ?? null,
     sessionStatus

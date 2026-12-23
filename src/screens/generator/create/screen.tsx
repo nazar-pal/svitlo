@@ -45,6 +45,7 @@ export default function CreateGeneratorScreen() {
   const userId = useLocalUserId()
   const { selectedOrgId } = useSelectedOrg()
   const [step, setStep] = useState<Step>('basics')
+  const [planKeptForModel, setPlanKeptForModel] = useState<string | null>(null)
 
   const ai = useAISuggestions({ userId, locale })
 
@@ -68,7 +69,15 @@ export default function CreateGeneratorScreen() {
           requiredRestHours: parseDecimal(values.requiredRestHours),
           runWarningThresholdPct: parseDecimal(values.runWarningThresholdPct)
         })
-        if (!validated.ok) return validated
+        if (!validated.ok) {
+          // Task cards can push the marked limits out of view.
+          if (ai.view.kind === 'editing' && ai.view.items.length > 0)
+            RNAlert.alert(
+              t('generator.checkLimits'),
+              t('generator.checkLimitsDesc')
+            )
+          return validated
+        }
         if (!tasks) return { ok: false, formError: t('generator.checkTasks') }
         return { ok: true, data: { generatorInput: validated.data, tasks } }
       },
@@ -94,6 +103,7 @@ export default function CreateGeneratorScreen() {
 
   function startOver() {
     ai.reset()
+    setPlanKeptForModel(null)
     form.patch(DEFAULT_LIMITS)
     form.setFieldErrors({})
     clearFormError()
@@ -111,12 +121,17 @@ export default function CreateGeneratorScreen() {
 
     if (ai.view.kind !== 'editing' || !ai.view.ai) return
     const plannedModel = ai.view.ai.model
-    if (plannedModel.trim() === form.values.model.trim()) return
+    const model = form.values.model.trim()
+    if (model === plannedModel.trim() || model === planKeptForModel) return
     RNAlert.alert(
       t('generator.modelChanged'),
       t('generator.modelChangedDesc', { model: plannedModel }),
       [
-        { text: t('generator.keepPlan'), style: 'cancel' },
+        {
+          text: t('generator.keepPlan'),
+          style: 'cancel',
+          onPress: () => setPlanKeptForModel(model)
+        },
         {
           text: t('generator.startOver'),
           style: 'destructive',
