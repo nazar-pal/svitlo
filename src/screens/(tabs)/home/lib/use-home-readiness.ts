@@ -5,10 +5,10 @@ import {
   type HomeReadinessInput
 } from './compute-home-readiness'
 
-// When selectedOrgId first appears the generators query switches from a
-// no-op to a real SQLite query, but the hook still returns the old empty
-// result for a few renders. This timer lets that query settle; if
-// generators arrive first, the effect re-runs and clears the timer.
+// The generators query's loading state is not passed in here, so an
+// organization without generators looks the same as one whose query is still
+// running. This timer gives the query time to finish; if generators arrive
+// first, the effect re-runs and clears the timer.
 const HOME_SETTLE_DELAY_MS = 150
 
 export function useHomeReadiness(input: HomeReadinessInput): boolean {

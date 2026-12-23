@@ -31,9 +31,10 @@ tags:
     id: 'invite-email-input'
 - inputText: 'teammate@example.com'
 
-# Submit (paperplane icon)
-- tapOn:
-    id: 'header-submit'
+- runFlow:
+    file: ../../subflows/submit-sheet.yaml
+    env:
+      SHEET_INPUT_ID: 'invite-email-input'
 
 # Verify the invitation appears in the Pending Invitations section.
 # HeroUI's ListGroup.Item rolls its children into a single iOS accessibility

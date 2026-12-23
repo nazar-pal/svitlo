@@ -82,11 +82,9 @@ export default function ActivityScreen() {
 
   const renderItem = ({ item }: { item: ActivityItem }) => {
     const isSession = item.type === 'session'
-    const kind = !isSession
-      ? t('activity.maintenance')
-      : item.isInProgress
-        ? t('activity.active')
-        : t('activity.run')
+    let kind: string = t('activity.maintenance')
+    if (isSession)
+      kind = item.isInProgress ? t('activity.active') : t('activity.run')
     const description = [
       item.userName,
       formatDate(parseISO(item.timestamp), t('formats.dateTimeShort')),

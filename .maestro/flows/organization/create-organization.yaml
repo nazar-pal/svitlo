@@ -14,12 +14,16 @@ tags:
 - evalScript: ${output.orgName = 'My Workshop'}
 - runFlow: ../../subflows/create-test-organization.yaml
 
-# Open drawer again to verify both orgs are in the list
-- tapOn:
-    id: 'drawer-toggle'
-- extendedWaitUntil:
-    visible:
-      id: 'drawer-org-My Workshop'
-    timeout: 30000
+# Open drawer again to verify both orgs are in the list. The toast that
+# confirms the new organization covers the menu button for a few seconds.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'drawer-toggle'
+      - extendedWaitUntil:
+          visible:
+            id: 'drawer-org-My Workshop'
+          timeout: 20000
 - assertVisible:
     id: 'drawer-org-Default'

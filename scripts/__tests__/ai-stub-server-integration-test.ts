@@ -56,9 +56,12 @@ describe('fixtures', () => {
     expect(await ask('Honda EU2200i')).toMatchObject({ isGeneric: false })
     expect(await ask('Generic 3000')).toMatchObject({ isGeneric: true })
     await expect(ask('Error 500')).rejects.toThrow('Requested by the model')
-    expect(
-      await ask('Slow 100', AbortSignal.timeout(200)).catch(() => undefined)
-    ).toBeUndefined()
+
+    const giveUp = AbortSignal.timeout(200)
+    const answer = await ask('Slow 100', giveUp).catch(() => undefined)
+    expect(answer).toBeUndefined()
+    // The stub was still waiting when the caller gave up.
+    expect(giveUp.aborted).toBe(true)
   })
 })
 
@@ -73,14 +76,22 @@ describe('queue', () => {
     const ask = await startStub({ queueDir: directory })
     const pending = ask('Honda EU2200i')
 
-    let files: string[] = []
-    while (files.length === 0) {
-      await new Promise(resolve => setTimeout(resolve, 20))
-      files = await readdir(directory)
+    const readQuestion = async () => {
+      const [file] = await readdir(directory)
+      return JSON.parse(await readFile(join(directory, file), 'utf8'))
     }
-    const question = JSON.parse(
-      await readFile(join(directory, files[0]), 'utf8')
-    )
+    let question:
+      | {
+          prompt: string
+          responseSchema: { required: string[] }
+          answerPath: string
+        }
+      | undefined
+    while (!question) {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      // Not there yet, or still being written.
+      question = await readQuestion().catch(() => undefined)
+    }
     expect(question.prompt).toContain('Generator: Honda EU2200i')
     expect(question.responseSchema.required).toContain('modelInfo')
 

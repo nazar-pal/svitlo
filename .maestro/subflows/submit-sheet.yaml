@@ -1,0 +1,17 @@
+appId: com.devnazar.svitlo.dev
+---
+# Reusable subflow: submit a form sheet and wait until it has closed.
+# Expects: SHEET_INPUT_ID, the testID of an input on the sheet.
+
+# A half-height sheet grows when the keyboard opens, and for a moment iOS still
+# reports the submit button at its old place. A tap there misses, so the tap is
+# tried again for as long as the sheet stays open.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'header-submit'
+      - extendedWaitUntil:
+          notVisible:
+            id: ${SHEET_INPUT_ID}
+          timeout: 10000

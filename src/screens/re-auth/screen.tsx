@@ -112,49 +112,51 @@ export default function ReAuthScreen() {
           onPress={signIn}
         />
 
-        {showEmailForm ? (
-          <View className="gap-4">
-            <FormField
-              binding={emailBinding}
-              label={t('auth.email')}
-              placeholder={t('auth.emailPlaceholder')}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              textContentType="emailAddress"
-              returnKeyType="next"
-              onSubmitEditing={() => passwordRef.current?.focus()}
-            />
+        {/* The server accepts passwords only in development. */}
+        {__DEV__ &&
+          (showEmailForm ? (
+            <View className="gap-4">
+              <FormField
+                binding={emailBinding}
+                label={t('auth.email')}
+                placeholder={t('auth.emailPlaceholder')}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                textContentType="emailAddress"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordRef.current?.focus()}
+              />
 
-            <FormField
-              binding={passwordBinding}
-              label={t('auth.password')}
-              ref={passwordRef}
-              placeholder={t('auth.enterPassword')}
-              secureTextEntry
-              autoCapitalize="none"
-              textContentType="password"
-              returnKeyType="done"
-              onSubmitEditing={submit}
-            />
+              <FormField
+                binding={passwordBinding}
+                label={t('auth.password')}
+                ref={passwordRef}
+                placeholder={t('auth.enterPassword')}
+                secureTextEntry
+                autoCapitalize="none"
+                textContentType="password"
+                returnKeyType="done"
+                onSubmitEditing={submit}
+              />
 
-            <FormError message={formError} />
+              <FormError message={formError} />
 
-            <Button
-              variant="primary"
-              isDisabled={isSubmitting}
-              onPress={submit}
-            >
-              {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
-            </Button>
-          </View>
-        ) : __DEV__ ? (
-          <Pressable onPress={() => setShowEmailForm(true)}>
-            <Text className="text-muted text-center text-xs">
-              {t('auth.signedInWithEmail')}
-            </Text>
-          </Pressable>
-        ) : null}
+              <Button
+                variant="primary"
+                isDisabled={isSubmitting}
+                onPress={submit}
+              >
+                {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
+              </Button>
+            </View>
+          ) : (
+            <Pressable onPress={() => setShowEmailForm(true)}>
+              <Text className="text-muted text-center text-xs">
+                {t('auth.signedInWithEmail')}
+              </Text>
+            </Pressable>
+          ))}
 
         <Button variant="ghost" onPress={() => router.back()}>
           {t('auth.notNow')}

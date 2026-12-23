@@ -27,7 +27,6 @@ export function createMemberMutations(ctx: MutationContext) {
       check: (c, [callerUserId, memberId]) =>
         c.checks.members.removeMember({ callerUserId, memberId }),
       tx: true,
-      // Each assignment moves to the admin before the membership is deleted.
       apply: async ({ ctx: c, db, checkOk: { member, adminUserId } }) => {
         const assignedAt = c.now().toISOString()
         const memberAssignments = await db

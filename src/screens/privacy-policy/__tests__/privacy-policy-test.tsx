@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native'
+import { act, render, screen } from '@testing-library/react-native'
 import React from 'react'
 
 import { type AppLocale, setLocaleChoice } from '@/lib/i18n'
@@ -8,7 +8,9 @@ import PrivacyPolicyPage from '../screen'
 const LOCALES: AppLocale[] = ['en', 'uk']
 
 describe('PrivacyPolicyPage', () => {
-  afterEach(() => setLocaleChoice('auto'))
+  afterEach(async () => {
+    await act(async () => setLocaleChoice('auto'))
+  })
 
   it.each(LOCALES)('names every service that receives data (%s)', async lng => {
     setLocaleChoice(lng)

@@ -70,9 +70,9 @@ export interface MutationErrorParamMap {
 
   // Parameterized
   MAINTENANCE_TASK_VALIDATION_FAILED: { taskName: string }
-  // Wraps a pre-translated error string from an external auth provider
-  // (e.g. Better Auth). The message is already localized by the provider
-  // and is surfaced verbatim — see translate-mutation-error.ts.
+  // Shown verbatim, so pass text that is already translated, such as
+  // `callAuth`'s `message`. Only the development email sign-in passes the
+  // server's English text.
   AUTH_FAILED: { message: string }
 }
 

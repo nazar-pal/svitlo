@@ -26,7 +26,7 @@ everything matching `flows/**` (see `config.yaml`).
 
 Install [Maestro](https://docs.maestro.dev/getting-started/installing-maestro)
 2.14 or later and Docker, boot an English iOS simulator, and install the dev
-build on it once with `bun run ios`. Then, in separate terminals:
+build on it once with `bun run ios --no-bundler`. Then, in separate terminals:
 
 ```bash
 bun run e2e:backend       # throwaway Postgres + PowerSync in Docker
@@ -53,8 +53,9 @@ Every flow signs up its own user, so flows do not depend on each other.
 ## Environment isolation — IMPORTANT
 
 `bun run e2e:dev` takes its settings from `e2e/backend/local.env`, which wins
-over `.env.local`. Do not run the flows against `bun run dev`: that server uses
-the database in `.env.local`, and the flows create users and delete accounts.
+over `.env.local`. Do not run the flows against `bun run dev` or the server that
+a plain `bun run ios` starts: they use the database in `.env.local`, and the
+flows create users and delete accounts.
 
 ## Authoring conventions
 
@@ -120,7 +121,7 @@ write it to `output.*` so the parent flow can reference the same value
 later. Always **default** the value with `||` so callers can override:
 
 ```yaml
-- evalScript: ${output.email = output.email || 'e2e-' + Date.now() + '@test.svitlo.app'}
+- evalScript: ${output.orgName = output.orgName || 'Test Org ' + Date.now()}
 ```
 
 Currently set by subflows:
@@ -151,11 +152,15 @@ editing:
   rolls children into a single iOS accessibility label like
   `"icon, Title, Description"`. Use a regex when matching by text:
   `tapOn: { text: '.*${output.templateName}.*' }`.
-- **`hideKeyboard` reliability** — Maestro's iOS implementation does
-  swipes in the middle of the screen, which can fire other gestures. The
-  Maestro docs explicitly recommend tapping a non-interactive label as the
-  workaround. `subflows/create-test-template.yaml` does this with the
-  "Trigger Type" label.
+- **Closing the keyboard** — Maestro's `hideKeyboard` swipes in the middle of
+  the screen on iOS, which can fire other gestures. The forms show a keyboard
+  toolbar, so tap its Done button instead, as
+  `subflows/create-test-template.yaml` does:
+  `tapOn: { id: 'keyboard.toolbar.done' }`.
+- **Submit buttons that move** — a half-height sheet grows when the keyboard
+  opens, and for a moment iOS still reports its submit button at the old
+  place, so a tap right after typing can miss. `subflows/submit-sheet.yaml`
+  taps until the sheet has closed; use it after typing in such a sheet.
 
 ## Tags
 

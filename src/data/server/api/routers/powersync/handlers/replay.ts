@@ -19,7 +19,7 @@ export type OkBranch<T> = Extract<T, { ok: true }>
  *
  * ```
  * const shielded = replayShieldNotFound(
- *   await checks.deleteSession(userId, id),
+ *   await checks.sessions.deleteSession({ userId, sessionId: id }),
  *   'SESSION_NOT_FOUND'
  * )
  * if (shielded.status === 'consume') return shielded.result

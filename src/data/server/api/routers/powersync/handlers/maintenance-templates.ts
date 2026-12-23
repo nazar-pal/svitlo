@@ -4,7 +4,7 @@ import { updateMaintenanceTemplateSchema } from '@/data/shared/validation'
 import { maintenanceTemplates } from '@/data/server/db-schema'
 
 import { defineTableHandler } from './pipeline'
-import type { Insert } from './types'
+import { earlierOf, type Insert } from './types'
 
 export const handleMaintenanceTemplates = defineTableHandler({
   table: maintenanceTemplates,
@@ -19,11 +19,19 @@ export const handleMaintenanceTemplates = defineTableHandler({
         userId,
         generatorId: parsed.generatorId as string
       }),
-    apply: async ({ db, id }, parsed) => {
+    apply: async ({ db, id, now }, parsed) => {
       const values = parsed as Insert<typeof maintenanceTemplates>
       await db
         .insert(maintenanceTemplates)
-        .values({ ...values, id })
+        .values({
+          ...values,
+          id,
+          // Due dates count from here, so a date in the future would hide
+          // overdue maintenance.
+          ...(values.createdAt && {
+            createdAt: earlierOf(values.createdAt, now())
+          })
+        })
         .onConflictDoNothing()
     }
   },

@@ -30,7 +30,7 @@ function Title({
   isFirst: boolean
 }) {
   const animatedStyle = useAnimatedStyle(() => {
-    const dist = circularDistance(scrollX.value, index, count, pageWidth)
+    const dist = circularDistance(scrollX.get(), index, count, pageWidth)
     const input = [-pageWidth, 0, pageWidth]
     return {
       opacity: interpolate(dist, input, [0, 1, 0], 'clamp')

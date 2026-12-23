@@ -76,11 +76,12 @@ function findDatabaseFailure(error: unknown): DatabaseFailure | null {
 
 /**
  * 22xxx = data exception, 23xxx = integrity constraint violation,
+ * 54xxx = program limit exceeded (a value too long for its index),
  * P0001 = raise_exception (triggers). Sending the same write again would fail
  * the same way; any other database failure may pass on retry.
  */
 const isPermanentSqlState = (sqlState: string): boolean =>
-  /^(22|23|P0001$)/.test(sqlState)
+  /^(22|23|54|P0001$)/.test(sqlState)
 
 export const powersyncRouter = {
   token: protectedProcedure.handler(async ({ context }) => {
@@ -127,7 +128,7 @@ export const powersyncRouter = {
       try {
         const handler = tableHandlers[input.table]
         if (!handler) return fail(`Unhandled table: ${input.table}`)
-        // PowerSync queues an empty PATCH when an update changed nothing.
+        // Older app versions upload an empty PATCH when nothing changed.
         if (input.op === 'update' && Object.keys(wctx.data).length === 0)
           return ok
 

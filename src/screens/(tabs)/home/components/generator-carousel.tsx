@@ -68,9 +68,9 @@ export function GeneratorCarousel({
       scheduleOnRN(handleDragStart)
     },
     onScroll: e => {
-      scrollX.value = looped
-        ? e.contentOffset.x % (count * screenWidth)
-        : e.contentOffset.x
+      scrollX.set(
+        looped ? e.contentOffset.x % (count * screenWidth) : e.contentOffset.x
+      )
     },
     onMomentumEnd: e => {
       const flatIndex = Math.round(e.contentOffset.x / screenWidth)

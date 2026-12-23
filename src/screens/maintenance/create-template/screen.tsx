@@ -99,10 +99,7 @@ function CreateForm({ userId, generatorId }: CreateFormProps) {
         />
 
         <View className="gap-2">
-          <Text
-            testID="create-template-trigger-type-label"
-            className="text-foreground text-sm font-medium"
-          >
+          <Text className="text-foreground text-sm font-medium">
             {t('maintenanceTemplate.triggerType')}
           </Text>
           <Tabs

@@ -29,11 +29,11 @@ import { db as drizzleDb } from '../powersync/database'
  * ```ts
  * import { toCompilableQuery } from '@powersync/drizzle-driver'
  * import { useQuery } from '@powersync/react-native'
- * import { db } from '@/system/powersync'
- * import { accounts } from '@/data/client/db-schema'
+ * import { db } from '@/lib/powersync/database'
+ * import { generators } from '@/data/client/db-schema'
  * import { eq } from 'drizzle-orm'
  *
- * const query = db.query.accounts.findMany({ where: eq(accounts.userId, userId) })
+ * const query = db.query.generators.findMany({ where: eq(generators.organizationId, organizationId) })
  * const { data, isLoading } = useQuery(toCompilableQuery(query))
  * ```
  *
@@ -42,12 +42,12 @@ import { db as drizzleDb } from '../powersync/database'
  * ----------------------------------------------------------------------------
  *
  * ```ts
- * import { useDrizzleQuery } from '@/lib/hooks'
- * import { db } from '@/system/powersync'
- * import { accounts } from '@/data/client/db-schema'
+ * import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
+ * import { db } from '@/lib/powersync/database'
+ * import { generators } from '@/data/client/db-schema'
  * import { eq } from 'drizzle-orm'
  *
- * const query = db.query.accounts.findMany({ where: eq(accounts.userId, userId) })
+ * const query = db.query.generators.findMany({ where: eq(generators.organizationId, organizationId) })
  * const { data, isLoading } = useDrizzleQuery(query)
  * ```
  *
@@ -59,7 +59,7 @@ import { db as drizzleDb } from '../powersync/database'
  *
  * ```ts
  * const { data } = useDrizzleQuery((db) =>
- *   db.query.accounts.findMany({ where: eq(accounts.userId, userId) })
+ *   db.query.generators.findMany({ where: eq(generators.organizationId, organizationId) })
  * )
  * ```
  *
@@ -67,7 +67,7 @@ import { db as drizzleDb } from '../powersync/database'
  *
  * ```ts
  * const { data } = useDrizzleQuery(
- *   (db) => db.query.categories.findMany({ where: eq(categories.userId, userId) }),
+ *   (db) => db.query.generators.findMany({ where: eq(generators.organizationId, organizationId) }),
  *   {
  *     rowComparator: {
  *       keyBy: (row) => row.id,

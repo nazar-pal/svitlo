@@ -92,6 +92,13 @@ export default function CreateGeneratorScreen() {
     router.push('/(protected)/re-auth')
   }
 
+  function startOver() {
+    ai.reset()
+    form.patch(DEFAULT_LIMITS)
+    form.setFieldErrors({})
+    clearFormError()
+  }
+
   function handleNext() {
     const errors: Record<string, string> = {}
     if (!form.values.title.trim()) errors.title = t('generator.titleRequired')
@@ -122,13 +129,6 @@ export default function CreateGeneratorScreen() {
   function handleBack() {
     if (ai.view.kind === 'loading') ai.reset()
     setStep('basics')
-  }
-
-  function startOver() {
-    ai.reset()
-    form.patch(DEFAULT_LIMITS)
-    form.setFieldErrors({})
-    clearFormError()
   }
 
   function confirmStartOver() {

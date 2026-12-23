@@ -2,8 +2,10 @@ import { eq } from 'drizzle-orm'
 
 import {
   generatorUserAssignments,
+  generators,
   invitations,
   organizationMembers,
+  organizations,
   user
 } from '@/data/server/db-schema'
 
@@ -179,6 +181,54 @@ describe('handleOrganizationMembers', () => {
         where: eq(generatorUserAssignments.userId, IDS.admin)
       })
     expect(adminAssignment).toBeDefined()
+  })
+
+  it('delete: keeps assignments in other organizations', async () => {
+    const db = fixture.testDb.db
+    const organizationId = crypto.randomUUID()
+    const generatorId = crypto.randomUUID()
+    await db.insert(organizations).values({
+      id: organizationId,
+      name: 'Another Org',
+      adminUserId: IDS.outsider
+    })
+    await db.insert(generators).values({
+      id: generatorId,
+      organizationId,
+      title: 'Hyundai HY3000',
+      model: 'HY3000',
+      maxConsecutiveRunHours: 8,
+      requiredRestHours: 4
+    })
+    await db
+      .insert(generatorUserAssignments)
+      .values({ generatorId, userId: IDS.member })
+
+    expect(
+      await handleOrganizationMembers(
+        fixture.makeCtx({ op: 'delete', id: IDS.membership })
+      )
+    ).toEqual({ ok: true })
+    expect(await db.select().from(generatorUserAssignments)).toMatchObject([
+      { generatorId, userId: IDS.member }
+    ])
+  })
+
+  it('delete: keeps one assignment when the admin already has the generator', async () => {
+    const db = fixture.testDb.db
+    await seedAssignment(db, IDS.member)
+    await db
+      .insert(generatorUserAssignments)
+      .values({ generatorId: IDS.generator, userId: IDS.admin })
+
+    expect(
+      await handleOrganizationMembers(
+        fixture.makeCtx({ op: 'delete', id: IDS.membership })
+      )
+    ).toEqual({ ok: true })
+    expect(await db.select().from(generatorUserAssignments)).toMatchObject([
+      { generatorId: IDS.generator, userId: IDS.admin }
+    ])
   })
 
   it('delete: transfers nothing when removing the member fails midway', async () => {

@@ -21,13 +21,18 @@ appId: com.devnazar.svitlo.dev
     id: 'create-org-name-input'
 - inputText: ${output.orgName}
 
-# Submit and wait for the dialog to close
-- tapOn:
-    id: 'create-org-submit'
-- extendedWaitUntil:
-    notVisible:
-      id: 'create-org-name-input'
-    timeout: 30000
+# Submit and wait for the dialog to close. The dialog moves up when the
+# keyboard opens, and for a moment iOS still reports the button at its old
+# place. A tap there misses, so the tap is tried again while the dialog is open.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'create-org-submit'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'create-org-name-input'
+          timeout: 10000
 
 - waitForAnimationToEnd:
     timeout: 3000

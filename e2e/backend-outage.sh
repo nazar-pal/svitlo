@@ -11,8 +11,7 @@ flow() {
   local file=$1
   shift
   maestro "$@" test -e METRO_PORT="${METRO_PORT:-8081}" \
-    -e E2E_TEST_PASSWORD='TestPass123!' -e OUTAGE_EMAIL="$email" \
-    ".maestro/outage/$file"
+    -e OUTAGE_EMAIL="$email" ".maestro/outage/$file"
 }
 stored_runs() {
   compose exec -T postgres psql -U postgres -d main -Atc \

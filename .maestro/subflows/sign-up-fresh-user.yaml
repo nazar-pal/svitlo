@@ -5,7 +5,8 @@ appId: com.devnazar.svitlo.dev
 # Optional: E2E_TEST_PASSWORD env var
 # Result: signed-in user on the home screen
 
-- evalScript: ${output.email = output.email || 'e2e-' + Date.now() + '@test.svitlo.app'}
+# The random part keeps two simulators that start in the same millisecond apart.
+- evalScript: ${output.email = output.email || 'e2e-' + Date.now() + '-' + Math.floor(Math.random() * 1000000) + '@test.svitlo.app'}
 - evalScript: ${output.userName = output.userName || 'E2E Test User'}
 
 # Wait for sign-in screen

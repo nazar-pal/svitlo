@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  fireEvent,
+  render,
+  screen,
+  within
+} from '@testing-library/react-native'
 import type { ReactNode } from 'react'
 
 import MaintenanceScreen from '../screen'
@@ -84,6 +89,10 @@ it('keeps the record shortcut separate from the row on due tasks', async () => {
     isEmpty: false,
     overdue: [{ ...UPCOMING, urgency: 'overdue' }]
   })
+  // On iOS 26 the row's tap area would swallow the taps of a button inside it.
+  const row = within(screen.getByTestId('maintenance-item'))
+  expect(row.queryByText('Record')).toBeNull()
+
   await fireEvent.press(screen.getByText('Record'))
   expect(mockPush).toHaveBeenLastCalledWith(RECORD)
   await fireEvent.press(screen.getByText('Oil change'))

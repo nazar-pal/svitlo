@@ -72,10 +72,15 @@ describe('disconnectAndSignOut', () => {
 })
 
 it('aborts a sign-out request that takes too long', async () => {
-  await signOutFromServer()
-  expect(signOutMock).toHaveBeenCalledWith({
-    fetchOptions: { signal: expect.any(AbortSignal) }
-  })
+  const { signal } = new AbortController()
+  const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(signal)
+  try {
+    await signOutFromServer()
+    expect(timeout).toHaveBeenCalledWith(5_000)
+  } finally {
+    timeout.mockRestore()
+  }
+  expect(signOutMock.mock.calls[0][0]?.fetchOptions?.signal).toBe(signal)
 })
 
 it('signOutFromServer never rejects', async () => {

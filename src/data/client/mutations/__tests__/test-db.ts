@@ -77,19 +77,20 @@ function createTestWriteTx(
 
 // Intentionally NOT applied: CHECK constraints.
 //
-// The server schema defines CHECK constraints on generators, organizations,
-// invitations, and maintenance_templates (see server migrations). We do not
-// mirror them into the client SQLite test DB because:
+// The server schema defines CHECK constraints on generators,
+// generator_sessions, organizations, invitations, and maintenance_templates
+// (see server migrations). We do not mirror them into the client SQLite test
+// DB because:
 //   1. SQLite CHECKs must be declared at CREATE TABLE time; we'd have to
 //      rebuild tables or emulate them with triggers.
-//   2. Every server CHECK is already directly exercised by PGlite handler
-//      integration tests in:
-//      src/data/server/api/routers/powersync/__tests__/handlers-integration-test.ts
-//   3. Client-side inputs are also validated by Zod schemas before ever
-//      reaching a mutation (`src/data/client/validation/`).
+//   2. The server CHECKs are exercised by PGlite integration tests in:
+//      src/data/server/api/routers/powersync/__tests__/handlers/
+//      src/data/server/db-schema/__tests__/
+//   3. Client-side inputs are also checked by Zod schemas
+//      (`src/data/shared/validation/`) or the shared policies.
 //
-// If you add a new server CHECK, add a PGlite handler test that exercises it
-// rather than trying to mirror it here.
+// If you add a new server CHECK, add a PGlite test that exercises it rather
+// than trying to mirror it here.
 function applyServerConstraints(db: Database.Database) {
   const snapshot = generateDrizzleJson(serverSchema)
   const clientTableNames = new Set<string>(

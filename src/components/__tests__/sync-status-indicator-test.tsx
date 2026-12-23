@@ -16,49 +16,13 @@ jest.mock('@/lib/auth/session', () => ({ useAuthSession: jest.fn() }))
 jest.mock('@/components/blur-dialog-overlay', () => ({
   BlurDialogOverlay: () => null
 }))
-jest.mock('heroui-native', () => {
-  const { Pressable, Text, View } = jest.requireActual('react-native')
-  const Slot = ({ children }: { children: React.ReactNode }) => (
-    <View>{children}</View>
-  )
-  const Label = ({ children }: { children: React.ReactNode }) => (
-    <Text>{children}</Text>
-  )
-  function Dialog({
-    isOpen,
-    children
-  }: {
-    isOpen: boolean
-    children: React.ReactNode
-  }) {
-    return isOpen ? <View>{children}</View> : null
-  }
-  Dialog.Portal = Slot
-  Dialog.Content = Slot
-  Dialog.Close = function Close() {
-    return null
-  }
-  Dialog.Title = Label
-  Dialog.Description = Label
-  return {
-    Dialog,
-    Button: ({
-      children,
-      onPress
-    }: {
-      children: React.ReactNode
-      onPress: () => void
-    }) => (
-      <Pressable onPress={onPress}>
-        <Text>{children}</Text>
-      </Pressable>
-    ),
-    Spinner: () => null,
-    useThemeColor: (names: string | string[]) =>
-      Array.isArray(names) ? names.map(() => '#000') : '#000',
-    useToast: jest.fn()
-  }
-})
+jest.mock('heroui-native', () => ({
+  ...jest.requireActual('./mock-dialog').mockDialogModule,
+  Spinner: () => null,
+  useThemeColor: (names: string | string[]) =>
+    Array.isArray(names) ? names.map(() => '#000') : '#000',
+  useToast: jest.fn()
+}))
 
 const useStatusMock = useStatus as jest.Mock
 const useNetworkStateMock = useNetworkState as jest.Mock

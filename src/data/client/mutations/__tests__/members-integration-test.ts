@@ -235,19 +235,14 @@ describe('leaveOrganization', () => {
   })
 
   it('keeps assignments in other organizations', async () => {
-    h.db
-      .insert(generatorUserAssignments)
-      .values({
-        id: 'elsewhere',
-        generatorId: 'generator-of-another-org',
-        userId: IDS.memberUser,
-        assignedAt: '2026-01-15T12:00:00Z'
-      })
-      .run()
+    seedGeneratorAssignedToMember('gen-elsewhere', 'another-org')
 
-    await leaveOrganization(IDS.memberUser, IDS.org)
+    const result = await leaveOrganization(IDS.memberUser, IDS.org)
 
-    expect(h.db.select().from(generatorUserAssignments).all()).toHaveLength(1)
+    expect(result.ok).toBe(true)
+    expect(h.db.select().from(generatorUserAssignments).all()).toMatchObject([
+      { generatorId: 'gen-elsewhere', userId: IDS.memberUser }
+    ])
   })
 
   it('fails when admin tries to leave', async () => {

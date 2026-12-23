@@ -136,6 +136,23 @@ describe('powersyncRouter.applyWrite — rejection categorization', () => {
     })
   })
 
+  it('routes a 54xxx program-limit error to a rejection', async () => {
+    tableHandlers.invitations = async () => {
+      throw neonError('index row size exceeds btree maximum', '54000')
+    }
+
+    const result = await applyWrite('invitations')
+
+    expect(result).toEqual({
+      ok: false,
+      rejection: {
+        code: '54000',
+        message: 'index row size exceeds btree maximum',
+        table: 'invitations'
+      }
+    })
+  })
+
   it('routes a P0001 trigger raise_exception to a rejection', async () => {
     tableHandlers.organizations = async () => {
       throw neonError('admin_user_id cannot be changed', 'P0001')

@@ -70,7 +70,7 @@ Each stream uses **parameterized SQL WITH clauses** to compute user context (adm
 
 The server gives every uploaded write one of two outcomes:
 
-- **Permanent failure** — a business rule, an invalid value, or a PostgreSQL data, constraint or trigger error (SQLSTATE class 22, class 23, `P0001`). The write is removed from the queue and the rejection is shown to the user
+- **Permanent failure** — a business rule, an invalid value, or a PostgreSQL data, constraint, size limit or trigger error (SQLSTATE class 22, class 23, class 54, `P0001`). The write is removed from the queue and the rejection is shown to the user
 - **Temporary failure** — the network, the server or the database is unavailable. The write stays in the queue and PowerSync retries it
 
 This prevents a single bad write from permanently stalling the entire upload queue — critical for offline-first apps where operations can queue up for hours — without dropping valid writes during an outage. Every write is safe to replay.
@@ -109,15 +109,15 @@ The agent is configured as a power generator maintenance expert. Given a generat
 
 The agent uses Mastra's `structuredOutput`. The response is validated against a Zod schema that enforces trigger type consistency:
 
-- `hours` trigger → requires `triggerHoursInterval`, rejects `triggerCalendarDays`
-- `calendar` trigger → requires `triggerCalendarDays`, rejects `triggerHoursInterval`
+- `hours` trigger → requires `triggerHoursInterval`
+- `calendar` trigger → requires `triggerCalendarDays`
 - `whichever_first` → requires both intervals
 
 ### Repair & Fallback
 
-AI responses don't always match the schema perfectly. Svitlo's `repairTasks()` function fixes common issues, such as a missing interval or a trigger type that does not match its fields.
+AI responses don't always match the schema perfectly. Svitlo's `repairTasks()` function fixes common issues, such as a missing interval or a trigger type that does not match its fields, and clears the interval the trigger type does not use. The repaired plan is then checked against the strict schema.
 
-When the AI finds nothing about a model, the app offers a generic template with conservative defaults and labels it as generic. When the AI cannot answer at all (offline, rate limited or not configured), the app says so, and the user can fill in the plan by hand.
+When the AI finds nothing about a model, the app offers a generic template with conservative defaults and labels it as generic. When the AI cannot answer (not configured, failed, or over the overall daily limit), the app says so and offers a built-in generic template. When no plan comes back at all (for example, the user is offline or over their own daily limit), the app shows an error, and the user can fill in the plan by hand.
 
 ### Privacy and Cost Limits
 
@@ -130,7 +130,7 @@ When the AI finds nothing about a model, the app offers a generic template with 
 ```
 User enters generator model → RPC call (ORPC, protected by session auth)
 → Mastra agent generates with Gemini + Google Search tool
-→ Zod schema validation → repairTasks() fixes edge cases
+→ repairTasks() fixes edge cases → Zod schema validation
 → Response sent to client → user reviews and applies
 → createGeneratorWithMaintenance() writes to local SQLite in one transaction
 → PowerSync syncs generator + maintenance templates to Neon Postgres
@@ -327,7 +327,8 @@ src/
 │   └── api/                # API routes (auth, ORPC, waitlist)
 ├── components/             # Shared UI components
 ├── data/
-│   ├── client/             # PowerSync schema, queries, mutations, validation
+│   ├── client/             # PowerSync schema, queries, mutations
+│   ├── shared/             # Validation, authorization and business rules used by client and server
 │   └── server/             # Drizzle schema, migrations, auth, AI agent, ORPC
 ├── lib/
 │   ├── auth/               # Auth client, Apple Sign In, offline identity

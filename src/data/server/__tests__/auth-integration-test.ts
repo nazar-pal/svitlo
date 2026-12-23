@@ -6,6 +6,7 @@ import { rateLimits } from '@/data/server/db-schema/rate-limits'
 import {
   account,
   invitations,
+  organizationMembers,
   organizations,
   session,
   user
@@ -120,6 +121,24 @@ describe('password sign-up', () => {
     expect(await db.select().from(user)).toEqual([])
   })
 
+  it('does not let an existing password account sign in outside development', async () => {
+    await post(loadAuth({ dev: true }), '/sign-up/email', credentials)
+    // Signing up also signs in.
+    await db.delete(session)
+    const { email, password } = credentials
+
+    const response = await post(loadAuth({ dev: false }), '/sign-in/email', {
+      email,
+      password
+    })
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({
+      code: 'EMAIL_PASSWORD_DISABLED'
+    })
+    expect(await db.select().from(session)).toEqual([])
+  })
+
   it('works in development without marking invitations as belonging to an account', async () => {
     await seedUsers(db)
     await seedOrg(db)
@@ -201,6 +220,34 @@ describe('Sign in with Apple', () => {
 
     expect(retried.status).toBe(200)
     expect(await db.select().from(organizations)).toHaveLength(1)
+  })
+
+  it('creates no second organization when a new user signs in again', async () => {
+    const auth = loadAuth({ dev: false })
+
+    for (let attempt = 0; attempt < 2; attempt++)
+      expect((await signInWithApple(auth, 'olena@test.com')).status).toBe(200)
+
+    expect(await db.select().from(organizations)).toHaveLength(1)
+  })
+
+  it('creates no organization for a new user who already joined one', async () => {
+    await seedUsers(db)
+    await seedOrg(db)
+    const auth = loadAuth({ dev: false })
+    await signInWithApple(auth, 'olena@test.com')
+    const { id: userId } = (await findUser('olena@test.com'))!
+    await db.delete(organizations).where(eq(organizations.adminUserId, userId))
+    await db
+      .insert(organizationMembers)
+      .values({ organizationId: IDS.org, userId })
+
+    const response = await signInWithApple(auth, 'olena@test.com')
+
+    expect(response.status).toBe(200)
+    expect(await db.select().from(organizations)).toMatchObject([
+      { id: IDS.org }
+    ])
   })
 
   it('does not recreate a default organization that an established user deleted', async () => {

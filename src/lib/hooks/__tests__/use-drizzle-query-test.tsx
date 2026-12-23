@@ -90,11 +90,16 @@ describe('useDrizzleQuery', () => {
   })
 
   it('loads the rows of the new parameters', async () => {
+    const [generator] = testDb.db.select().from(generators).all()
+    testDb.db
+      .insert(generators)
+      .values({ ...generator, id: 'another' })
+      .run()
     const { result, rerender } = await renderGeneratorQuery(IDS.generator)
 
     await rerender({ id: 'another' })
     await act(async () => {})
-    expect(result.current.data).toEqual([])
+    expect(result.current.data).toMatchObject([{ id: 'another' }])
   })
 
   it('does not render for a write that leaves a differential result unchanged', async () => {
