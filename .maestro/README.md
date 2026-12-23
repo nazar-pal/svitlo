@@ -7,14 +7,14 @@ End-to-end tests for the iOS development build, run with [Maestro](https://maest
 ```
 .maestro/
 ├── config.yaml         # workspace config (appId, flow glob)
-├── flows/              # one file per user-facing scenario
+├── flows/              # one file per user-facing test
 │   ├── account/
 │   ├── auth/
 │   ├── generators/
 │   ├── maintenance/
 │   ├── navigation/
 │   └── organization/
-├── outage/             # steps of e2e/backend-outage.sh, not run on their own
+├── scenarios/          # steps of the scripts in e2e/scenarios, not run on their own
 └── subflows/           # reusable building blocks called via runFlow
 ```
 
@@ -24,9 +24,11 @@ everything matching `flows/**` (see `config.yaml`).
 
 ## Running locally
 
-Install [Maestro](https://docs.maestro.dev/getting-started/installing-maestro)
-2.14 or later and Docker, boot an English iOS simulator, and install the dev
-build on it once with `bun run ios --no-bundler`. Then, in separate terminals:
+You need Docker, Java 17 or later and one booted English iOS simulator. Maestro
+itself is not installed by hand: `e2e/maestro.sh` downloads the version the
+flows were written for on first use and runs it.
+
+In separate terminals:
 
 ```bash
 bun run e2e:backend       # throwaway Postgres + PowerSync in Docker
@@ -34,21 +36,58 @@ bun run e2e:dev           # the app server, pointed at that backend
 bun run ai:stub           # stands in for Google Gemini
 ```
 
+Then:
+
 ```bash
+bun run e2e:app           # put a matching development app on the simulator
 bun run e2e               # all flows
 bun run e2e:auth          # one category
 bun run e2e:smoke         # only flows tagged "smoke"
-bun run e2e:outage        # nothing is lost when the database goes away
+bun run e2e:scenarios     # checks that need a fault in the backend, see below
 bun run e2e:backend:down  # stop the backend and erase its data
 ```
 
-When port 8081 is taken, start the app server with `METRO_PORT=8082 bun run
-e2e:dev` and pass the same port to Maestro: `bun run e2e -e METRO_PORT=8082`.
+`bun run e2e:app` builds the development app only when the native code of the
+checkout has changed since the last build: a new native package, a patch or a
+change to `app.config.ts`. Such a build regenerates the `ios` folder. The flows
+and scenarios refuse to start while the app on the simulator is out of date,
+because an old app fails in ways that look like bugs.
 
-To run faster, boot two simulators and split the flows between them:
-`maestro --device <id>,<id> test --shard-split 2 .maestro/`.
+The flows run one after another, and a failed flow is run a second time, since
+a busy machine loses typed characters and is slow to deliver the first bundle.
+A flow that passed only on its second run is named at the end.
+
+Two settings, both read from the environment:
+
+- `METRO_PORT`: when port 8081 is taken, give `bun run e2e:dev` and the runs
+  the same other port, for example `METRO_PORT=8082 bun run e2e`.
+- `E2E_DEVICE`: when more than one simulator is booted, the id of the one to
+  use (`xcrun simctl list devices booted`).
+
+To call Maestro directly, for one flow or with other options, use the wrapper:
+`e2e/maestro.sh --device <id> test -e METRO_PORT=8082 .maestro/flows/auth/sign-out.yaml`.
 
 Every flow signs up its own user, so flows do not depend on each other.
+
+### Scenarios
+
+A flow can only do what a user can. The scripts in `e2e/scenarios` also reach
+into the local backend, to check what the app does when something goes wrong
+there:
+
+| scenario                | the fault                                   | what is checked                                          |
+| ----------------------- | ------------------------------------------- | -------------------------------------------------------- |
+| `outage`                | the database is unreachable                 | a run made meanwhile is saved once it is back            |
+| `stalled-sign-out`      | the database connection hangs               | signing out does not wait for the upload that cannot end |
+| `refused-write`         | the database refuses a new run              | the app lists the run, with its generator and time       |
+| `deleted-while-editing` | a record is deleted while its sheet is open | the sheet keeps the typed text and reports the loss      |
+| `cold-start-link`       | none: a link opens the app from a stop      | the linked sheet opens over the home screen              |
+
+`bun run e2e:scenarios` runs all of them and `bun run e2e:scenarios outage`
+only the one named. They pause and change parts of the backend, so run nothing
+else against it at the same time. To add one, write `e2e/scenarios/<name>.sh`
+with the helpers of `e2e/lib.sh`, and put its Maestro steps in
+`.maestro/scenarios/<name>/`.
 
 ## Environment isolation — IMPORTANT
 

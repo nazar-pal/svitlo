@@ -1,6 +1,6 @@
 appId: com.devnazar.svitlo.dev
 ---
-# Part 3 of e2e/backend-outage.sh: the run is still there once sync has caught up.
+# Part of e2e/scenarios/outage.sh: the run is still there once sync has caught up.
 - assertVisible: '.*Available.*'
 - tapOn:
     id: 'drawer-toggle'

@@ -1,0 +1,28 @@
+appId: com.devnazar.svitlo.dev
+---
+# Part of e2e/scenarios/stalled-sign-out.sh, run while the database connection
+# is frozen. Starting the generator queues an upload that cannot finish.
+- tapOn:
+    id: 'home-start-stop-button'
+- extendedWaitUntil:
+    visible: '.*Running.*'
+    timeout: 30000
+- tapOn:
+    id: 'drawer-toggle'
+- extendedWaitUntil:
+    visible:
+      id: 'drawer-sign-out'
+    timeout: 30000
+- tapOn:
+    id: 'drawer-sign-out'
+# The start is not uploaded yet, so signing out asks first.
+- extendedWaitUntil:
+    visible: '.*wait for syncing to finish.*'
+    timeout: 20000
+- tapOn: 'Sign out anyway'
+# The app gives the server 5 seconds to answer. Waiting for the stalled upload
+# as well would take 15 seconds or more.
+- extendedWaitUntil:
+    visible:
+      id: 'sign-in-email-link'
+    timeout: 10000

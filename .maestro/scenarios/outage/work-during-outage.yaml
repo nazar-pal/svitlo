@@ -1,6 +1,6 @@
 appId: com.devnazar.svitlo.dev
 ---
-# Part 2 of e2e/backend-outage.sh, run while the database is unreachable. The
+# Part of e2e/scenarios/outage.sh, run while the database is unreachable. The
 # app must keep working and must not report the writes as rejected.
 - tapOn:
     id: 'home-start-stop-button'

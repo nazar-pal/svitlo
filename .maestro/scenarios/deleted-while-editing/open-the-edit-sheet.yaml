@@ -1,0 +1,28 @@
+appId: com.devnazar.svitlo.dev
+---
+# Part of e2e/scenarios/deleted-while-editing.sh: records maintenance, opens the
+# record for editing and types into its notes.
+- runFlow: ../../subflows/record-test-maintenance.yaml
+
+# Leave the template's details and the maintenance list
+- tapOn: 'Close'
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: 'Close'
+    optional: true
+
+- tapOn: 'Activity'
+- extendedWaitUntil:
+    visible:
+      id: 'activity-screen'
+    timeout: 30000
+- tapOn: '.*${output.recordNotes}.*'
+- extendedWaitUntil:
+    visible:
+      id: 'header-submit'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: ${output.recordNotes}
+- inputText: ' EDITED'
