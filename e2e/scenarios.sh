@@ -21,6 +21,8 @@ done
 
 e2e/dev-client.sh --check
 failed=()
+# Maestro exits normally on Ctrl-C, so without this the next scenario would start.
+trap 'exit 130' INT
 for name in "${names[@]}"; do
   echo "== $name"
   bash "e2e/scenarios/$name.sh" || failed+=("$name")

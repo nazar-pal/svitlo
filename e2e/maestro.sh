@@ -8,7 +8,8 @@ sha256=8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
 home="${XDG_CACHE_HOME:-$HOME/.cache}/svitlo/maestro-$version"
 
 if [ ! -x "$home/maestro/bin/maestro" ]; then
-  command -v java >/dev/null || { echo 'Maestro needs Java 17 or later.' >&2; exit 1; }
+  # macOS has a java command even when no Java is installed, so run it.
+  java -version >/dev/null 2>&1 || { echo 'Maestro needs Java 17 or later.' >&2; exit 1; }
   echo "Downloading Maestro $version to $home" >&2
   mkdir -p "$home"
   curl -fL --progress-bar -o "$home/maestro.zip" \

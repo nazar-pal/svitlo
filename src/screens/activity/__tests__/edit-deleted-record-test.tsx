@@ -85,17 +85,22 @@ it('keeps the typed notes and explains a save after a sync deleted the record', 
     .mocked(updateMaintenanceRecord)
     .mockResolvedValue(fail('RECORD_NOT_FOUND'))
 
+  const record = {
+    id: 'record-1',
+    generatorId: 'gen-1',
+    templateId: 'template-1',
+    performedAt: '2026-01-10T10:00:00.000Z',
+    notes: 'Oil'
+  }
+
   await render(<EditMaintenanceScreen />)
-  await syncRecordRows([
-    {
-      id: 'record-1',
-      generatorId: 'gen-1',
-      templateId: 'template-1',
-      performedAt: '2026-01-10T10:00:00.000Z',
-      notes: 'Oil'
-    }
-  ])
-  await fireEvent.changeText(screen.getByDisplayValue('Oil'), 'Oil and filter')
+  await syncRecordRows([record])
+  // An untouched form follows a change that a sync brings in.
+  await syncRecordRows([{ ...record, notes: 'Oil, 5W-30' }])
+  await fireEvent.changeText(
+    screen.getByDisplayValue('Oil, 5W-30'),
+    'Oil and filter'
+  )
   await syncRecordRows(NO_ROWS)
 
   expect(screen.getByDisplayValue('Oil and filter')).toBeOnTheScreen()
