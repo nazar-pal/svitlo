@@ -1,5 +1,7 @@
 import React from 'react'
 
+import { setLocaleChoice } from '@/lib/i18n'
+
 import LandingScreen from '../screen'
 
 // Loaded with require because @types/react-dom is not installed.
@@ -44,6 +46,7 @@ jest.mock('motion/react', () => {
 describe('LandingScreen', () => {
   afterEach(() => {
     mockLinks.APP_STORE_URL = null
+    setLocaleChoice('auto')
   })
 
   it('offers the TestFlight beta until the App Store listing is live', () => {
@@ -67,5 +70,12 @@ describe('LandingScreen', () => {
 
     expect(html).toMatch(/<title>Svitlo[^<]+<\/title>/)
     expect(html).toMatch(/<meta name="description" content="[^"]+"/)
+  })
+
+  it('is exported in English whatever language is chosen', () => {
+    const english = renderToStaticMarkup(<LandingScreen />)
+    setLocaleChoice('uk')
+
+    expect(renderToStaticMarkup(<LandingScreen />)).toBe(english)
   })
 })

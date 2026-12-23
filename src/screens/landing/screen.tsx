@@ -773,7 +773,9 @@ export default function LandingScreen() {
             <a href="/privacy-policy" className="landing-privacy-link">
               {t('auth.privacyPolicy')}
             </a>
+            {/* A page exported last year still holds last year's number. */}
             <p
+              suppressHydrationWarning
               style={{
                 fontSize: 12,
                 color: 'rgba(255,255,255,0.2)',

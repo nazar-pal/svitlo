@@ -95,10 +95,30 @@ function getChoice() {
   return localeChoice
 }
 
+function subscribeLocale(cb: () => void) {
+  i18next.on('languageChanged', cb)
+  return () => i18next.off('languageChanged', cb)
+}
+
+function getLocale() {
+  return i18next.language as AppLocale
+}
+
+// The website is exported in English, so the browser has to hydrate it in
+// English too. React switches to the visitor's language right after that.
+function getExportedLocale(): AppLocale {
+  return 'en'
+}
+
 export function useTranslation() {
-  const { t, i18n } = useI18nTranslation()
+  const locale = useSyncExternalStore(
+    subscribeLocale,
+    getLocale,
+    getExportedLocale
+  )
+  const { t } = useI18nTranslation(undefined, { lng: locale })
   const choice = useSyncExternalStore(subscribeChoice, getChoice, getChoice)
-  return { t, locale: i18n.language as AppLocale, choice, setLocaleChoice }
+  return { t, locale, choice, setLocaleChoice }
 }
 
 // ── Locale-aware date formatting ────────────────────────────────────────────
@@ -108,9 +128,14 @@ const DATE_LOCALES: Record<AppLocale, Locale | undefined> = {
   uk: ukLocale
 }
 
-/** Formats a date using the current app locale. */
-export function formatDate(date: Date | number, formatStr: string): string {
-  return dateFnsFormat(date, formatStr, {
-    locale: DATE_LOCALES[i18next.language as AppLocale]
-  })
+/**
+ * Formats a date using the current app locale. Pages of the website pass the
+ * locale from `useTranslation`, which differs while the page hydrates.
+ */
+export function formatDate(
+  date: Date | number,
+  formatStr: string,
+  locale = getLocale()
+): string {
+  return dateFnsFormat(date, formatStr, { locale: DATE_LOCALES[locale] })
 }

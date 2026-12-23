@@ -5,6 +5,13 @@ import { type AppLocale, setLocaleChoice } from '@/lib/i18n'
 
 import PrivacyPolicyPage from '../screen'
 
+// Loaded with require because @types/react-dom is not installed.
+const {
+  renderToStaticMarkup
+}: {
+  renderToStaticMarkup: (element: React.ReactElement) => string
+} = require('react-dom/server')
+
 const LOCALES: AppLocale[] = ['en', 'uk']
 
 describe('PrivacyPolicyPage', () => {
@@ -27,6 +34,13 @@ describe('PrivacyPolicyPage', () => {
       expect(screen.getAllByText(new RegExp(service)).length).toBeGreaterThan(0)
 
     expect(screen.getAllByText(/IP/).length).toBeGreaterThan(0)
+  })
+
+  it('is exported in English whatever language is chosen', () => {
+    const english = renderToStaticMarkup(<PrivacyPolicyPage />)
+    setLocaleChoice('uk')
+
+    expect(renderToStaticMarkup(<PrivacyPolicyPage />)).toBe(english)
   })
 
   it('uses theme colours only, so it follows dark mode', async () => {

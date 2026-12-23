@@ -5,7 +5,7 @@ import { formatDate, useTranslation } from '@/lib/i18n'
 const contactEmail = 'ua.nazar.palamarchuk.ua@gmail.com'
 
 export default function PrivacyPolicyPage() {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
 
   const sections = [
     {
@@ -52,7 +52,7 @@ export default function PrivacyPolicyPage() {
           </Text>
           <Text className="text-muted text-center text-sm">
             {t('privacy.effectiveDate', {
-              date: formatDate(new Date(2026, 11, 22), 'PP')
+              date: formatDate(new Date(2026, 11, 22), 'PP', locale)
             })}
           </Text>
         </View>
