@@ -52,7 +52,7 @@ export default function PrivacyPolicyPage() {
           </Text>
           <Text className="text-muted text-center text-sm">
             {t('privacy.effectiveDate', {
-              date: formatDate(new Date(2026, 11, 22), 'PP', locale)
+              date: formatDate(new Date(2026, 11, 24), 'PP', locale)
             })}
           </Text>
         </View>

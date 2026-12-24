@@ -276,3 +276,47 @@ about 62% larger, and the smaller import comes from a package that
 
 Look again when a Better Auth upgrade offers `getIP` from a small module of a
 package that `package.json` lists.
+
+### The rate limits take the caller's address from `X-Real-IP` without a live check
+
+Where: `src/app/api/waitlist+api.ts`, `src/data/server/auth.ts`
+(`ipAddressHeaders`).
+
+The waitlist limit and Better Auth's limit count requests by the `X-Real-IP`
+header. The EAS Hosting documentation says that the host adds this header to
+every request and that it holds the address of the original caller. It does not
+say what happens to an `X-Real-IP` that the caller sends. If the host passed
+such a value on, a caller could get a new limit with every request.
+
+Why it stays: this is the header the host's documentation tells API routes to
+read, and `X-Forwarded-For` is a list that the caller can extend. The answer
+needs a deployed server, and the app has no route that returns the header.
+
+Look again after the first deploy of this server: send seven sign-ups to
+`/api/waitlist` within a minute, each with a different made-up `X-Real-IP`
+(`11.0.0.1`, `12.0.0.1`, …) and one email address of your own. The sixth and
+seventh must be answered with 429. If all seven are accepted, the host keeps
+the caller's value and the limits need another source for the address.
+
+## Website
+
+### An app address opened in a browser ends up with two sets of head tags
+
+Where: `src/app/_layout.tsx` (the `Stack.Protected` guard),
+`src/components/web-page-head.tsx`.
+
+The addresses of app screens, such as `/sign-in` and `/re-auth`, lead to the
+landing page on the website. The exported file for such an address is the
+landing page with one title, description and canonical link. In the browser the
+page then holds each of them twice, with the same content, and the landing page
+appears after a blank moment of about a third of a second.
+
+Why it stays: the cause is in expo-router 58. It exports the page that the
+guard redirects to, but the first render in the browser at a blocked address is
+not that page, so React leaves the exported tags in place and adds its own when
+the landing page mounts. Nothing links to these addresses, crawlers read the
+exported file, and its canonical link points to `/`. Removing the extra tags
+from `WebPageHead` would need an effect that edits `<head>` behind React.
+
+Look again when expo-router is upgraded (open `/sign-in` and count the `<title>`
+elements), or when the website starts linking to an address of the app.
