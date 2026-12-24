@@ -20,6 +20,17 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   )
     return { type: 'empty' }
 
+  // Uniwind's own `Text` is silent for VoiceOver; the replacement explains why.
+  if (
+    platform === 'ios' &&
+    moduleName === './native/Text' &&
+    context.originModulePath.endsWith('/uniwind/src/components/index.ts')
+  )
+    return {
+      type: 'sourceFile',
+      filePath: require.resolve('./src/components/accessible-text.tsx')
+    }
+
   if (previousResolver) return previousResolver(context, moduleName, platform)
   return context.resolveRequest(context, moduleName, platform)
 }
