@@ -18,15 +18,16 @@ export interface InvitationRef {
 // the caller can drive the "create membership + delete invitation" side
 // effect without a second round trip.
 export type AcceptInvitationResult =
-  | { ok: true; invitation: InvitationRef }
-  | Exclude<PolicyResult, { ok: true }>
+  { ok: true; invitation: InvitationRef } | Exclude<PolicyResult, { ok: true }>
 
 export const createInvitationPolicy = (facts: {
   isOrgAdmin: boolean
   alreadyInvited: boolean
+  alreadyMember: boolean
 }): PolicyResult => {
   if (!facts.isOrgAdmin) return fail('ONLY_ADMIN_CAN_INVITE')
   if (facts.alreadyInvited) return fail('INVITATION_ALREADY_SENT')
+  if (facts.alreadyMember) return fail('ALREADY_MEMBER')
   return ok
 }
 

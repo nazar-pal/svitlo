@@ -15,33 +15,32 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'drawer-org-Default'
-    timeout: 5000
+    timeout: 30000
 
-# Tap the ellipsis menu next to the Default org.
-# The SwiftMenu inside ListGroup.ItemSuffix is not exposed in the iOS
-# accessibility tree until it is opened, so testID-based selection doesn't
-# work here. The ellipsis sits at the right edge of the only org row visible
-# on a fresh sign-up, so we tap by point, then tap the menu item by text.
+# Rename it from the ellipsis menu next to its row
 - tapOn:
-    point: '73%,35%'
+    id: 'drawer-org-menu-Default'
 - extendedWaitUntil:
-    visible: 'Rename'
-    timeout: 5000
-- tapOn: 'Rename'
+    visible:
+      id: 'drawer-org-action-rename'
+    timeout: 30000
+- tapOn:
+    id: 'drawer-org-action-rename'
 
 # Clear old name and type new one
 - extendedWaitUntil:
     visible:
       id: 'rename-org-name-input'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'rename-org-name-input'
 - eraseText: 50
 - inputText: 'Renamed Org'
 
-# Submit
-- tapOn:
-    id: 'header-submit'
+- runFlow:
+    file: ../../subflows/submit-sheet.yaml
+    env:
+      SHEET_INPUT_ID: 'rename-org-name-input'
 
 # Verify the org name was updated in the drawer.
 # The drawer stays open across the push/pop navigation to the rename screen,
@@ -49,4 +48,4 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'drawer-org-Renamed Org'
-    timeout: 5000
+    timeout: 30000

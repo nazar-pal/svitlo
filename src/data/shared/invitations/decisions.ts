@@ -1,4 +1,5 @@
 import * as authzPolicy from '@/data/shared/authz/policy'
+import type { OrgEmailInput } from '@/data/shared/facts/contracts'
 import { defineDecision, factPlanFor } from '@/data/shared/facts/decisions'
 
 import {
@@ -22,12 +23,19 @@ interface CreateInvitationArgs {
 interface CreateInvitationFacts {
   authzOrg: authzPolicy.OrgAuthzFact | null
   existing?: InvitationRef | null
+  alreadyMember?: boolean
 }
 
 const createInvitationPlan = factPlanFor<
   CreateInvitationArgs,
   CreateInvitationFacts
 >()
+
+function orgEmailInput(args: CreateInvitationArgs): OrgEmailInput | null {
+  const inviteeEmail = args.inviteeEmail.trim().toLowerCase()
+  if (inviteeEmail === '') return null
+  return { organizationId: args.organizationId, inviteeEmail }
+}
 
 export const createInvitation = defineDecision<
   CreateInvitationArgs,
@@ -37,15 +45,16 @@ export const createInvitation = defineDecision<
   plan: [
     createInvitationPlan('authzOrg', 'authz.org', a => a.organizationId),
     // Members-screen affordance gate passes `inviteeEmail: ''` before the
-    // user has typed one; skip the lookup in that case so we don't spend a
+    // user has typed one; skip the lookups in that case so we don't spend a
     // query on an email that will never match. The rule reads
     // `alreadyInvited` as truthy on the `existing` fact so the skip
     // (undefined) and a real miss (null) both land on `false`.
-    createInvitationPlan('existing', 'invitation.byOrgAndEmail', a => {
-      const normalized = a.inviteeEmail.trim().toLowerCase()
-      if (normalized === '') return null
-      return { organizationId: a.organizationId, inviteeEmail: normalized }
-    })
+    createInvitationPlan('existing', 'invitation.byOrgAndEmail', orgEmailInput),
+    createInvitationPlan(
+      'alreadyMember',
+      'orgMembership.hasForEmailAndOrg',
+      orgEmailInput
+    )
   ],
   rule: (args, facts) =>
     createInvitationPolicy({
@@ -53,7 +62,8 @@ export const createInvitation = defineDecision<
         args.callerUserId,
         facts.authzOrg?.adminUserId ?? null
       ),
-      alreadyInvited: !!facts.existing
+      alreadyInvited: !!facts.existing,
+      alreadyMember: facts.alreadyMember ?? false
     })
 })
 

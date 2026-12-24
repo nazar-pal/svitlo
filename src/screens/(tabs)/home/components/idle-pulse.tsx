@@ -3,6 +3,7 @@ import { useThemeColor } from 'heroui-native'
 import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import {
+  cancelAnimation,
   Easing,
   useDerivedValue,
   useSharedValue,
@@ -42,14 +43,17 @@ const source = Skia.RuntimeEffect.Make(`
 
 interface IdlePulseProps {
   color?: string
+  active: boolean
 }
 
-export function IdlePulse({ color }: IdlePulseProps) {
+export function IdlePulse({ color, active }: IdlePulseProps) {
   const [layout, setLayout] = useState({ width: 0, height: 0 })
   const accentColor = useThemeColor('accent')
   const time = useSharedValue(0)
 
   useEffect(() => {
+    if (!active) return
+    time.set(0)
     time.set(
       withRepeat(
         withTiming(Math.PI * 20, {
@@ -59,7 +63,8 @@ export function IdlePulse({ color }: IdlePulseProps) {
         -1
       )
     )
-  }, [time])
+    return () => cancelAnimation(time)
+  }, [active, time])
 
   const tintRgb = colorToRgb(color ?? accentColor)
 

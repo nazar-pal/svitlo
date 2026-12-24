@@ -1,0 +1,33 @@
+appId: com.devnazar.svitlo.dev
+---
+# Reusable subflow: Fill in the first step and ask the AI for a plan.
+# Expects: fresh user on the empty home screen; optional output.genModel.
+
+- evalScript: ${output.genTitle = output.genTitle || 'AI Generator'}
+- evalScript: ${output.genModel = output.genModel || 'Honda EU2200i'}
+
+- tapOn:
+    id: 'home-empty-action'
+- extendedWaitUntil:
+    visible:
+      id: 'create-gen-title-input'
+    timeout: 30000
+- tapOn:
+    id: 'create-gen-title-input'
+- inputText: ${output.genTitle}
+- tapOn:
+    id: 'create-gen-model-input'
+- inputText: ${output.genModel}
+- tapOn:
+    id: 'header-submit'
+- extendedWaitUntil:
+    visible:
+      id: 'create-gen-ai-mode'
+    timeout: 30000
+- tapOn:
+    id: 'create-gen-ai-mode'
+
+- extendedWaitUntil:
+    visible: 'Use Google Gemini.*'
+    timeout: 30000
+- tapOn: 'Allow'

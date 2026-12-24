@@ -1,20 +1,27 @@
 import './landing.css'
 
-import { type FormEvent, useRef, useState } from 'react'
+import { type SubmitEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { z } from 'zod'
 
+import { WebPageHead } from '@/components/web-page-head'
 import { useTranslation } from '@/lib/i18n'
 
-const CURRENT_YEAR = String(new Date().getFullYear())
+import { APP_STORE_URL, TESTFLIGHT_URL } from './download-links'
 
-const iconSrc: string = require('../../../assets/images/icon.png')
-const appHomeLightSrc: string = require('../../../assets/images/app-home-light.png')
-const appHomeDarkSrc: string = require('../../../assets/images/app-home-dark.png')
-const appHomeRunningLightSrc: string = require('../../../assets/images/app-home-running-light.png')
-const appHomeRunningDarkSrc: string = require('../../../assets/images/app-home-running-dark.png')
-const appMembersLightSrc: string = require('../../../assets/images/app-members-light.png')
-const appMembersDarkSrc: string = require('../../../assets/images/app-members-dark.png')
+const subscribeToNothing = () => () => {}
+const getCurrentYear = () => String(new Date().getFullYear())
+// The exported page leaves the year out, because it may still be served after
+// the year changes.
+const getExportedYear = () => ''
+
+const iconSrc: string = require('../../../assets/images/landing/icon.webp')
+const appHomeLightSrc: string = require('../../../assets/images/landing/app-home-light.webp')
+const appHomeDarkSrc: string = require('../../../assets/images/landing/app-home-dark.webp')
+const appHomeRunningLightSrc: string = require('../../../assets/images/landing/app-home-running-light.webp')
+const appHomeRunningDarkSrc: string = require('../../../assets/images/landing/app-home-running-dark.webp')
+const appMembersLightSrc: string = require('../../../assets/images/landing/app-members-light.webp')
+const appMembersDarkSrc: string = require('../../../assets/images/landing/app-members-dark.webp')
 
 const FEATURES = [
   {
@@ -110,8 +117,6 @@ const fadeInUp = (delay = 0) => ({
 
 const emailSchema = z.email()
 
-const TESTFLIGHT_URL = 'https://testflight.apple.com/join/tGuCtZVp'
-
 type FormState = 'idle' | 'submitting' | 'success' | 'error'
 let waitlistSubmitted = false
 
@@ -123,7 +128,7 @@ function WaitlistForm({ variant }: { variant: 'hero' | 'cta' }) {
   const [error, setError] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: SubmitEvent) {
     e.preventDefault()
     const email = inputRef.current?.value.trim() ?? ''
 
@@ -228,21 +233,27 @@ function WaitlistForm({ variant }: { variant: 'hero' | 'cta' }) {
 
 function PlatformActions({ variant }: { variant: 'hero' | 'cta' }) {
   const { t } = useTranslation()
+  const label = APP_STORE_URL
+    ? t('landing.appStoreCta')
+    : t('landing.testflightCta')
+
   return (
     <div className="landing-platform-actions">
-      <div className="landing-testflight">
+      <div className="landing-download">
         <a
-          href={TESTFLIGHT_URL}
+          href={APP_STORE_URL ?? TESTFLIGHT_URL}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`${t('landing.testflightCta')} (${t('landing.opensInNewTab')})`}
-          className="landing-testflight-btn"
+          aria-label={`${label} (${t('landing.opensInNewTab')})`}
+          className="landing-download-btn"
         >
           <AppleIcon />
-          <span>{t('landing.testflightCta')}</span>
+          <span>{label}</span>
           <ExternalLinkIcon />
         </a>
-        <p className="landing-testflight-note">{t('landing.testflightNote')}</p>
+        {APP_STORE_URL ? null : (
+          <p className="landing-download-note">{t('landing.testflightNote')}</p>
+        )}
       </div>
 
       <div className="landing-or-divider" role="separator">
@@ -367,9 +378,20 @@ function PhoneShowcase() {
 
 export default function LandingScreen() {
   const { t } = useTranslation()
+  const currentYear = useSyncExternalStore(
+    subscribeToNothing,
+    getCurrentYear,
+    getExportedYear
+  )
 
   return (
     <div style={{ height: '100dvh', overflowY: 'auto' }}>
+      <WebPageHead
+        path="/"
+        title={t('landing.metaTitle')}
+        description={t('landing.metaDescription')}
+      />
+
       {/* ── Hero ── */}
       <section
         className="landing-hero-bg"
@@ -379,33 +401,30 @@ export default function LandingScreen() {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '0 24px',
+          // The vertical padding keeps the floating icon inside the section
+          // when the content is taller than the screen.
+          boxSizing: 'border-box',
+          padding: '32px 24px',
           position: 'relative',
           overflow: 'hidden'
         }}
       >
-        <motion.img
+        {/* The hero enters with CSS, not motion: motion would export it
+            invisible until the JavaScript has loaded. */}
+        <img
           src={iconSrc}
           alt="Svitlo"
-          className="landing-float landing-icon-glow"
+          className="landing-float landing-icon-glow landing-hero-icon"
           style={{
             width: 128,
             height: 128,
             borderRadius: 28,
             marginBottom: 40
           }}
-          initial={{ opacity: 0, scale: 0.5, rotate: -10 }}
-          animate={{ opacity: 1, scale: 1, rotate: 0 }}
-          transition={{
-            duration: 0.7,
-            type: 'spring',
-            stiffness: 160,
-            damping: 14
-          }}
         />
 
-        <motion.h1
-          className="landing-gradient-text"
+        <h1
+          className="landing-gradient-text landing-hero-title"
           style={{
             margin: 0,
             fontSize: 'clamp(2.5rem, 6vw, 4.5rem)',
@@ -415,14 +434,12 @@ export default function LandingScreen() {
             marginBottom: 24,
             lineHeight: 1.1
           }}
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.15 }}
         >
           {t('landing.heroTitle')}
-        </motion.h1>
+        </h1>
 
-        <motion.p
+        <p
+          className="landing-hero-tagline"
           style={{
             margin: 0,
             maxWidth: 520,
@@ -432,23 +449,18 @@ export default function LandingScreen() {
             color: 'rgba(255,255,255,0.55)',
             marginBottom: 40
           }}
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.3 }}
         >
           {t('landing.tagline')}
-        </motion.p>
+        </p>
 
-        <motion.div
+        <div
+          className="landing-hero-actions"
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             gap: 24
           }}
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.45 }}
         >
           <PlatformActions variant="hero" />
 
@@ -464,7 +476,7 @@ export default function LandingScreen() {
           >
             {t('landing.learnMore')} ↓
           </a>
-        </motion.div>
+        </div>
       </section>
 
       {/* ── Stats Strip ── */}
@@ -767,7 +779,7 @@ export default function LandingScreen() {
                 margin: 0
               }}
             >
-              {t('landing.copyright', { year: CURRENT_YEAR })}
+              {t('landing.copyright', { year: currentYear })}
             </p>
           </div>
         </motion.div>

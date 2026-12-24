@@ -8,9 +8,13 @@ export const zNonEmptyString = z
   .trim()
   .min(1, { error: 'MUST_NOT_BE_EMPTY' })
 
-export const zPositiveReal = z.number().positive({ error: 'MUST_BE_POSITIVE' })
+// The code on `z.number` covers NaN, which forms pass for text that is not a
+// number.
+export const zPositiveReal = z
+  .number({ error: 'MUST_BE_POSITIVE' })
+  .positive({ error: 'MUST_BE_POSITIVE' })
 
 export const zPositiveInt = z
-  .number()
+  .number({ error: 'MUST_BE_POSITIVE' })
   .int({ error: 'MUST_BE_POSITIVE_INT' })
   .positive({ error: 'MUST_BE_POSITIVE_INT' })

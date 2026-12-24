@@ -19,8 +19,14 @@ export type BuildResult<T> =
   | { ok: true; data: T }
   | { ok: false; fieldErrors?: Record<string, string>; formError?: string }
 
-interface UseFormOptions<TValues extends Record<string, unknown>, TInput> {
-  /** Seed values. May be re-seeded when its identity changes (entity loaded async). */
+export interface UseFormOptions<
+  TValues extends Record<string, unknown>,
+  TInput
+> {
+  /**
+   * Seed values. When a value changes (entity loaded async, or changed by a
+   * sync), fields the user has not edited are re-seeded.
+   */
   initial: TValues
   /**
    * Transform & validate `form.values` into the mutation input.

@@ -1,7 +1,8 @@
 import {
   canAccessGenerator,
   canAccessGeneratorFact,
-  isOrgAdmin
+  isOrgAdmin,
+  isOwnerOrGeneratorAdmin
 } from '../policy'
 
 const ADMIN = 'user-admin'
@@ -91,5 +92,41 @@ describe('canAccessGeneratorFact', () => {
 
   it('denies when the plan entry was skipped (undefined fact)', () => {
     expect(canAccessGeneratorFact(ADMIN, undefined)).toBe(false)
+  })
+})
+
+// The fact arrives as null (generator missing) or undefined (plan entry
+// skipped); both must fail closed for a non-owner.
+describe('isOwnerOrGeneratorAdmin', () => {
+  const OWNER = 'user-owner'
+  const ORG_ADMIN = 'user-admin'
+  const fact = { orgAdminUserId: ORG_ADMIN, hasAssignment: true }
+
+  it('allows the row owner regardless of the generator fact', () => {
+    expect(isOwnerOrGeneratorAdmin(OWNER, OWNER, null)).toBe(true)
+    expect(isOwnerOrGeneratorAdmin(OWNER, OWNER, undefined)).toBe(true)
+  })
+
+  it("allows the generator org admin acting on someone else's row", () => {
+    expect(isOwnerOrGeneratorAdmin(ORG_ADMIN, OWNER, fact)).toBe(true)
+  })
+
+  it('denies a merely assigned non-owner', () => {
+    expect(isOwnerOrGeneratorAdmin('user-other', OWNER, fact)).toBe(false)
+  })
+
+  it('denies a non-owner when the generator fact or its admin is missing', () => {
+    expect(isOwnerOrGeneratorAdmin('user-other', OWNER, null)).toBe(false)
+    expect(isOwnerOrGeneratorAdmin('user-other', OWNER, undefined)).toBe(false)
+    expect(
+      isOwnerOrGeneratorAdmin('user-other', OWNER, {
+        orgAdminUserId: null,
+        hasAssignment: true
+      })
+    ).toBe(false)
+  })
+
+  it('denies everyone but the admin when the row is missing', () => {
+    expect(isOwnerOrGeneratorAdmin('user-other', null, fact)).toBe(false)
   })
 })

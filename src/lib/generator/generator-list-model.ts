@@ -1,3 +1,5 @@
+import { compareAsc, parseISO } from 'date-fns'
+
 import type {
   Generator,
   GeneratorSession,
@@ -19,17 +21,29 @@ interface GeneratorListInput {
   allTemplates: readonly MaintenanceTemplate[]
   allRecords: readonly MaintenanceRecord[]
   allAssignments: readonly GeneratorUserAssignment[]
+  now: Date
 }
 
 interface GeneratorListModel {
   generators: readonly Generator[]
-  allSessions: readonly GeneratorSession[]
   sessionsByGenerator: ReadonlyMap<string, GeneratorSession[]>
   assignmentsByGenerator: ReadonlyMap<string, GeneratorUserAssignment[]>
   nextMaintenanceByGenerator: ReadonlyMap<
     string,
     NextMaintenanceCardInfo | null
   >
+}
+
+/**
+ * The query orders `created_at` as text, but PowerSync pads synced timestamps
+ * to microseconds. A local row and a synced one created in the same millisecond
+ * differ as text, so compare them as dates and let the id break the tie.
+ */
+function byCreation(a: Generator, b: Generator): number {
+  return (
+    compareAsc(parseISO(a.createdAt), parseISO(b.createdAt)) ||
+    a.id.localeCompare(b.id)
+  )
 }
 
 export function buildGeneratorListModel(
@@ -53,14 +67,14 @@ export function buildGeneratorListModel(
       computeNextMaintenance(
         templatesByGenerator.get(gen.id) ?? [],
         recordsByGenerator.get(gen.id) ?? [],
-        sessionsByGenerator.get(gen.id) ?? []
+        sessionsByGenerator.get(gen.id) ?? [],
+        input.now
       )
     )
   }
 
   return {
-    generators: input.generators,
-    allSessions: input.allSessions,
+    generators: [...input.generators].sort(byCreation),
     sessionsByGenerator,
     assignmentsByGenerator,
     nextMaintenanceByGenerator

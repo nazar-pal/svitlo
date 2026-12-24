@@ -8,7 +8,7 @@ import {
   createTestDatabase,
   resetDatabase
 } from '@/data/client/mutations/__tests__/test-db'
-import { stripFacts } from './strip-facts'
+import { toPolicyView } from './to-policy-view'
 
 let mockDb: ReturnType<typeof drizzle>
 let mockSqlite: Database.Database
@@ -46,8 +46,8 @@ afterAll(() => {
 })
 
 describe('usePolicy(members.removeMember)', () => {
-  it('reports loading when args are null', () => {
-    const { result } = renderHook(() =>
+  it('reports loading when args are null', async () => {
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, null)
     )
     expect(result.current).toEqual({ status: 'loading' })
@@ -55,7 +55,7 @@ describe('usePolicy(members.removeMember)', () => {
 
   it('rejects with MEMBER_NOT_FOUND when the row is missing', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.adminUser,
         memberId: 'does-not-exist'
@@ -72,7 +72,7 @@ describe('usePolicy(members.removeMember)', () => {
 
   it('rejects with ONLY_ADMIN_CAN_REMOVE_MEMBERS for a non-admin caller', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.outsiderUser,
         memberId: IDS.membership
@@ -89,7 +89,7 @@ describe('usePolicy(members.removeMember)', () => {
 
   it('accepts the happy path for the admin', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.adminUser,
         memberId: IDS.membership
@@ -102,13 +102,12 @@ describe('usePolicy(members.removeMember)', () => {
 })
 
 // Parity: reactive `PolicyView` is the `ok/code` projection of the async
-// `CheckResult<Facts>`. Strip facts before comparing — `removeMember`
-// carries `member` + `authzOrg` on success, which the reactive view
-// deliberately drops.
+// result. `removeMember` carries `member` + `adminUserId` on success, which
+// the reactive view deliberately drops.
 describe('parity with async members decisions', () => {
   it('removeMember: hook matches async for MEMBER_NOT_FOUND', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.adminUser,
         memberId: 'does-not-exist'
@@ -122,12 +121,12 @@ describe('parity with async members decisions', () => {
       { callerUserId: IDS.adminUser, memberId: 'does-not-exist' },
       clientLookup(mockDb)
     )
-    expect(result.current).toEqual(stripFacts(check))
+    expect(result.current).toEqual(toPolicyView(check))
   })
 
   it('removeMember: hook matches async for happy path (projected)', async () => {
     seedBaseScenario(mockDb)
-    const { result } = renderHook(() =>
+    const { result } = await renderHook(() =>
       usePolicy(policies.members.removeMember, {
         callerUserId: IDS.adminUser,
         memberId: IDS.membership

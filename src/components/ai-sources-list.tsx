@@ -1,34 +1,37 @@
-import { Linking, Pressable, Text, View } from 'react-native'
+import { Alert, Linking, Pressable, Text, View } from 'react-native'
 
+import { sanitizeSources } from '@/data/shared/maintenance-suggestion'
 import { useTranslation } from '@/lib/i18n'
 
 interface AiSourcesListProps {
   sources: string[]
-  className?: string
 }
 
-export function AiSourcesList({ sources, className }: AiSourcesListProps) {
+export function AiSourcesList({ sources }: AiSourcesListProps) {
   const { t } = useTranslation()
+  const links = sanitizeSources(sources).map(source => new URL(source))
 
-  const validSources = sources.filter(
-    s => s.startsWith('https://') || s.startsWith('http://')
-  )
-
-  if (validSources.length === 0) return null
+  if (links.length === 0) return null
 
   return (
-    <View className={`gap-1 ${className ?? ''}`}>
+    <View className="gap-1">
       <Text className="text-muted text-xs font-medium uppercase">
         {t('aiSuggestions.sources')}
       </Text>
-      {validSources.map((source, i) => (
+      {links.map(({ href, hostname, pathname }) => (
         <Pressable
-          key={i}
-          onPress={() => Linking.openURL(source)}
+          key={href}
+          accessibilityRole="link"
+          onPress={() =>
+            Linking.openURL(href).catch(() =>
+              Alert.alert(t('common.error'), t('aiSuggestions.cannotOpenLink'))
+            )
+          }
           className="active:opacity-70"
         >
           <Text className="text-accent text-xs" numberOfLines={1}>
-            {source}
+            {hostname}
+            {pathname === '/' ? '' : pathname}
           </Text>
         </Pressable>
       ))}

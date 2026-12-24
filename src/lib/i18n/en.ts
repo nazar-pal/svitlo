@@ -7,16 +7,19 @@ export const en = {
     optional: 'Optional',
     loading: 'Loading...',
     unknown: 'Unknown',
-    start: 'Start',
-    stop: 'Stop',
     signIn: 'Sign In',
     signOut: 'Sign Out',
     ok: 'OK',
     actions: 'Actions',
     close: 'Close',
+    done: 'Done',
+    previousField: 'Previous field',
+    nextField: 'Next field',
+    discard: 'Discard',
+    discardChanges: 'Discard changes?',
+    discardChangesDesc: 'What you entered will be lost.',
     submit: 'Submit',
     menu: 'Menu',
-    language: 'Language',
     create: 'Create',
     continue: 'Continue'
   },
@@ -51,14 +54,12 @@ export const en = {
     noOrganizations: 'No Organizations',
     noOrganizationsDesc:
       'Create an organization or accept an invitation to get started.',
-    goToMembers: 'Go to Members',
     noGenerators: 'No Generators',
     noGeneratorsAdminDesc: 'Add your first generator to start tracking.',
     noGeneratorsDesc: 'No generators assigned to you yet.',
     addGenerator: 'Add Generator',
     add: 'Add',
-    myActiveSession: 'My Active Session',
-    stopGenerator: 'Stop Generator'
+    myActiveSession: 'My Active Run'
   },
 
   activity: {
@@ -70,9 +71,6 @@ export const en = {
     maintenance: 'Maintenance',
     inProgress: 'In progress',
     noActivityRecorded: 'No activity recorded',
-    session: 'Session',
-    viewAll: 'View All',
-    recentActivity: 'Recent Activity',
     unknownGenerator: 'Unknown generator',
     unknownTask: 'Unknown task'
   },
@@ -87,6 +85,9 @@ export const en = {
     noMaintenance: 'No Maintenance',
     noMaintenanceDesc:
       'Add maintenance templates to your generators to track service schedules.',
+    noMaintenanceNoGenerators: 'Add a generator first to plan its maintenance.',
+    noMaintenanceMember:
+      'Maintenance tasks for the generators assigned to you will appear here.',
     overdue: 'Overdue',
     dueSoon: 'Due Soon',
     upcoming: 'Upcoming',
@@ -105,7 +106,6 @@ export const en = {
     you: 'You',
     pendingInvitations: 'Pending Invitations',
     invitationWaitingToAccept: 'Waiting for user to accept',
-    invitationWaitingToJoin: 'Waiting for user to sign up',
     removeMember: 'Remove Member',
     removeMemberDesc:
       'This will remove the member and reassign their generators to you.'
@@ -125,6 +125,7 @@ export const en = {
 
     generatorDetails: 'Generator Details',
     back: 'Back',
+    next: 'Next',
     configureDesc: '{{model}} \u2014 configure specs and maintenance schedule.',
     autoFillAI: 'Auto-fill with AI',
     autoFillAIDesc:
@@ -134,6 +135,18 @@ export const en = {
     researching: 'Researching {{model}}...',
     aiOfflineRetry: "You're offline. Try again once you're back online.",
     aiErrorRetry: "Couldn't reach the AI. Tap to try again.",
+    startOver: 'Start Over',
+    startOverConfirm:
+      'Go back to choosing between AI and manual entry? The limits and tasks on this step will be lost.',
+    modelChanged: 'Model Changed',
+    modelChangedDesc:
+      'These limits and tasks were suggested for \u201c{{model}}\u201d. Start over for the new model?',
+    keepPlan: 'Keep Plan',
+    checkTasks:
+      'Some maintenance tasks are incomplete. Fix the marked fields or clear the checkbox next to a task to skip it.',
+    checkLimits: 'Check the Limits',
+    checkLimitsDesc:
+      'Fix the marked fields at the top of this step to save the generator.',
     maxRunHours: 'Max Run Hours',
     restHours: 'Rest Hours',
     warningThresholdPct: 'Warning Threshold %',
@@ -150,18 +163,15 @@ export const en = {
     unassign: 'Unassign',
     unassignConfirm: 'Remove this user from this generator?',
 
-    lifetimeHours: '{{hours}} lifetime hours',
+    lifetimeHours: 'Lifetime: {{hours}}',
     readyToRun: 'Tap to start',
     tapToStop: 'Tap to stop',
     startGenerator: 'Start Generator',
     stopGenerator: 'Stop Generator',
     elapsed: '{{hours}} elapsed',
     max: '{{hours}} max',
-    rested: '{{hours}} rested',
     required: '{{hours}} required',
     remaining: '{{time}} remaining',
-    total: '{{hours}} total',
-    rests: 'rests {{time}}',
     overdue: 'overdue',
 
     deleteRun: 'Delete Run',
@@ -204,12 +214,12 @@ export const en = {
     oneTimeTask: 'One-time task',
     noTemplates: 'No maintenance templates',
     neverPerformed: 'Never performed',
-    onceAtHours: 'Once at {{hours}}h',
-    onceAtDays: 'Once at {{days}} days',
-    onceAtBoth: 'Once at {{hours}}h or {{days}} days',
-    everyHours: 'Every {{hours}}h',
-    everyDays: 'Every {{days}} days',
-    everyBoth: '{{hours}}h or {{days}} days',
+    onceAtHours: 'Once at {{hours, number}}h',
+    onceAtDays: 'Once at {{days}}',
+    onceAtBoth: 'Once at {{hours, number}}h or {{days}}',
+    everyHours: 'Every {{hours, number}}h',
+    everyDays: 'Every {{days}}',
+    everyBoth: '{{hours, number}}h or {{days}}',
     last: 'Last: {{date}}',
     schedule: 'Schedule',
     nextDue: 'Next Due',
@@ -235,12 +245,26 @@ export const en = {
     failedToGet: 'Failed to get suggestions',
     genericWarning:
       "This is a generic maintenance template. Verify the values against your generator's documentation.",
+    limitsNotFound:
+      "The AI didn't find every limit, so the missing ones were filled in with default values. Check them before saving.",
     genericTitle: 'No specific data found',
     genericPrompt:
       "We couldn't find manufacturer maintenance data for this model. Would you like to use a generic template as a starting point?",
     useTemplate: 'Use Template',
     noThanks: 'No Thanks',
-    timeout: 'The request timed out. Please try again.'
+    timeout: 'The request timed out. Please try again.',
+    consentTitle: 'Use Google Gemini?',
+    consentDesc:
+      'To suggest limits and maintenance tasks, Svitlo sends the generator model and description you entered to Google Gemini, an AI service from Google. Please leave personal information out of the description.',
+    consentAllow: 'Allow',
+    consentDeny: 'Don\u2019t Allow',
+    unavailableTitle: 'AI is unavailable',
+    unavailablePrompt:
+      "The AI couldn't look up this model right now. You can try again later or start from a generic template.",
+    signedOut: 'Sign in again to use AI suggestions.',
+    limitReached:
+      "You've reached the daily limit for AI suggestions. Try again tomorrow or enter the details manually.",
+    cannotOpenLink: "Couldn't open this link."
   },
 
   organization: {
@@ -257,6 +281,8 @@ export const en = {
       'This will permanently delete all generators, runs, maintenance records, and member associations. This action cannot be undone.',
     typeToConfirm: 'Type \u201c{{name}}\u201d to confirm',
     nameDoesNotMatch: 'Name does not match',
+    orgCreated: '"{{name}}" created',
+    joinedOrg: 'Joined "{{name}}"',
     orgDeleted: '"{{name}}" deleted',
     leaveOrg: 'Leave Organization',
     leaveOrgDesc:
@@ -273,6 +299,7 @@ export const en = {
     welcomeDesc: 'Sign in with your Apple ID to get started.',
     privacyPolicy: 'Privacy Policy',
     agreeToPolicy: 'By continuing, you agree to the',
+    privacyPolicyLink: 'Privacy Policy',
     useEmailInstead: 'Use email instead',
     createAccount: 'Create account',
     signInWithEmail: 'Sign in with email',
@@ -302,7 +329,37 @@ export const en = {
     completeNameDesc: 'Enter your name to continue.',
     differentAccount: 'Different account detected',
     differentAccountDesc:
-      'You signed in with a different account than the one stored on this device. To switch accounts, please sign out first. Your current sign-in has been cancelled.'
+      'You signed in with a different account than the one stored on this device. To switch accounts, please sign out first. Your current sign-in has been cancelled.',
+    networkError:
+      "Couldn't reach the server. Check your connection and try again.",
+    appleSignInFailed: "Couldn't sign in with Apple. Please try again.",
+    accountNotLinked:
+      "An account with this email already exists and can't be opened with Sign in with Apple. Write to the contact address in the Privacy Policy and we'll help.",
+    tooManyAttempts: 'Too many attempts. Wait a moment and try again.'
+  },
+
+  startup: {
+    restoringSession: 'Restoring your session\u2026',
+    syncing: 'Syncing your data\u2026',
+    syncingProgress: 'Syncing your data\u2026 {{percentage}}%',
+    takingLong: 'Taking longer than expected?',
+    errorTitle: 'Something went wrong',
+    databaseError:
+      "The app couldn't open the data stored on this device. Try again. If that doesn't help, free up some storage or sign out.",
+    unexpectedError: 'An unexpected error occurred. Please try again.',
+    tryAgain: 'Try Again'
+  },
+
+  account: {
+    delete: 'Delete Account',
+    deleting: 'Deleting account\u2026',
+    deleteTitle: 'Delete your account?',
+    deleteDesc:
+      'This permanently deletes your account and every organization you manage, with all its generators, runs and maintenance history, for every member. Runs and records you added in other organizations stay there without your name. This cannot be undone.',
+    deleteOffline: 'You need an internet connection to delete your account.',
+    deleteSignInFirst:
+      'Your session has expired. Sign in again, then delete your account.',
+    deleteFailed: "Couldn't delete your account. Please try again."
   },
 
   sync: {
@@ -319,7 +376,26 @@ export const en = {
     expiredWithChanges_other:
       'Session expired \u2014 {{count}} changes waiting to sync. Your data is safe.',
     expiredNoChanges: 'Session expired \u2014 sign in to resume syncing.',
-    dismiss: 'Dismiss'
+    dismiss: 'Dismiss',
+    details: 'Details',
+    rejectedTitle: 'Changes not saved',
+    rejectedDesc:
+      'The server did not accept these changes, so they are being undone on this device.',
+    rejectedReasonUnknown: 'The server did not accept this change.',
+    clearRejected: 'Clear list',
+    rejectedOpInsert: 'Not added',
+    rejectedOpUpdate: 'Edit not saved',
+    rejectedOpDelete: 'Not deleted',
+    rejectedItemOrganization: 'Organization',
+    rejectedItemMembership: 'Membership',
+    rejectedItemInvitation: 'Invitation',
+    rejectedItemGenerator: 'Generator',
+    rejectedItemAssignment: 'Generator assignment',
+    rejectedItemRun: 'Run',
+    rejectedItemMaintenanceTask: 'Maintenance task',
+    rejectedItemMaintenanceRecord: 'Maintenance record',
+    rejectedItemProfile: 'Profile',
+    rejectedItemOther: 'Change'
   },
 
   update: {
@@ -330,6 +406,7 @@ export const en = {
 
   assignedMembers: {
     title: 'Assigned Members',
+    assign: 'Assign',
     noMembersAssigned: 'No members assigned'
   },
 
@@ -398,15 +475,20 @@ export const en = {
   signOut: {
     unsyncedChanges: 'Unsynced changes',
     unsyncedDesc_one:
-      "You have 1 change that hasn't been synced yet. Signing out will permanently delete it. Sign in again first to sync your data.",
+      "You have 1 change that hasn't been synced yet. Signing out will permanently delete it.",
     unsyncedDesc_other:
-      "You have {{count}} changes that haven't been synced yet. Signing out will permanently delete them. Sign in again first to sync your data.",
+      "You have {{count}} changes that haven't been synced yet. Signing out will permanently delete them.",
+    signInFirst: 'Sign in again first to sync your data.',
+    syncFirst:
+      'To keep your data, connect to the internet and wait for syncing to finish.',
+    unknownChangesDesc:
+      "The app couldn't check for changes that haven't been synced yet. If there are any, signing out will permanently delete them.",
     signOutAnyway: 'Sign out anyway'
   },
 
   errors: {
     generatorNotFound: 'Generator not found',
-    sessionNotFound: 'Session not found',
+    sessionNotFound: 'Run not found',
     memberNotFound: 'Member not found',
     organizationNotFound: 'Organization not found',
     templateNotFound: 'Template not found',
@@ -429,11 +511,13 @@ export const en = {
     onlyAdminCanRenameOrg: 'Only admin can rename organization',
     onlyAdminCanDeleteOrg: 'Only admin can delete organization',
     adminCannotLeave: 'Admin cannot leave their own organization',
+    onlyOwnerOrAdminCanModify:
+      'Only the person who logged this or the admin can change it',
 
-    generatorAlreadyActive: 'Generator already has an active session',
-    cannotDeleteActiveSession: 'Cannot delete an in-progress session',
-    sessionAlreadyStopped: 'Session is already stopped',
-    cannotEditActiveSession: 'Cannot edit an in-progress session',
+    generatorAlreadyActive: 'Generator is already running',
+    cannotDeleteActiveSession: 'Cannot delete an in-progress run',
+    sessionAlreadyStopped: 'Run is already stopped',
+    cannotEditActiveSession: 'Cannot edit an in-progress run',
     startBeforeEnd: 'Start time must be before end time',
     endTimeInFuture: 'End time cannot be in the future',
     performedTimeInFuture: 'Performed time cannot be in the future',
@@ -441,6 +525,8 @@ export const en = {
     notMemberOfOrg: 'Not a member of this organization',
     invitationAlreadySent: 'Invitation already sent to this email',
     invitationNotForYou: 'This invitation is not for you',
+    emailNotVerified:
+      'Your email address is not verified, so you cannot accept or decline invitations',
     alreadyMember: 'Already a member of this organization',
 
     templateNotForGenerator: 'Template does not belong to this generator',
@@ -455,24 +541,29 @@ export const en = {
   privacy: {
     title: 'Privacy Policy',
     subtitle: 'Svitlo \u2014 Generator Tracking & Maintenance',
+    metaDescription:
+      'What data the Svitlo app and website collect, how it is used, and how to delete it.',
     effectiveDate: 'Effective date: {{date}}',
     intro:
-      'Svitlo (\u201Cwe\u201D, \u201Cour\u201D, \u201Cthe app\u201D) is a mobile application for tracking power generator usage and maintenance. This policy explains what data we collect and how we use it.',
+      'Svitlo (\u201Cwe\u201D, \u201Cour\u201D, \u201Cthe app\u201D) is a mobile application for tracking power generator usage and maintenance. This policy explains what data the app and its website collect and how we use it.',
     whatWeCollectTitle: 'What We Collect',
     whatWeCollectBody:
-      'When you sign in with Apple, we receive your name and email address (or Apple\u2019s private relay email if you choose to hide your address). We use this information solely to create and identify your account within the app.\n\nThe app stores the following data that you create: organizations, generator records, session logs (start/stop times), maintenance templates, and maintenance records. This data is stored on your device and synchronized to our server so it is available across devices and to other members of your organization.',
+      'Account: when you sign in with Apple, we receive your name, your email address (or Apple\u2019s private relay address if you choose to hide yours) and an identifier for your Apple account. We use them to create and identify your account.\n\nGenerator and run data: the app stores what you and your team enter. This includes organizations and their members, the email addresses of people you invite, generators, runs (start and stop times and who recorded them), maintenance tasks, and maintenance records with their notes.\n\nSign-in sessions: when you sign in, our server records the IP address and device information (user agent) sent with the request.\n\nAI suggestions: if you ask for them, the generator model and description you entered are processed as described under \u201CAI Suggestions\u201D.\n\nApp updates: when the app checks for updates, it sends its version, your device platform and a random installation identifier to Expo. If the app crashed during or shortly after launch, the next check also includes the error message.\n\nWebsite: if you join the waitlist on our website, we collect your email address and language.\n\nAbuse protection: to limit abusive requests in the app and on the website, our server counts requests for a short time. It stores each count with your IP address or, for AI suggestions, with a hashed form of your email address, and normally deletes it after about two days.',
     whatWeDoNotCollectTitle: 'What We Do NOT Collect',
     whatWeDoNotCollectBody:
-      'We do not collect analytics, usage metrics, advertising identifiers, location data, or any device sensor data. We do not use any third-party analytics or tracking SDKs. We do not display advertisements.',
+      'We do not collect advertising identifiers, location data, or device sensor data. We do not use analytics or tracking SDKs. We do not display advertisements.',
+    aiTitle: 'AI Suggestions',
+    aiBody:
+      'AI suggestions are optional. When you request them, the app sends the generator model, its description and your app language to our server, which passes them to Google Gemini to look up maintenance information and suggest a plan. Your name and email address are not included. Please do not put personal information in the generator description if you use this feature. You can always fill in the specifications yourself instead.',
     dataSharingTitle: 'Data Sharing',
     dataSharingBody:
-      'We do not sell, rent, or share your personal data with any third party. Your generator and maintenance data is visible only to members of the same organization within the app, as determined by the organization administrator.',
+      'We do not sell or rent your personal data.\n\nOther people in Svitlo: members of an organization can see each other\u2019s names and email addresses. The administrator sees all of the organization\u2019s generators, runs and maintenance data; members see the generators assigned to them. People you invite can see your name, your email address and the organization\u2019s name.\n\nService providers: Svitlo relies on the services below, and each receives the data it needs for its part.\n\u2022 Apple: Sign in with Apple\n\u2022 Neon (neon.tech): hosts our database\n\u2022 PowerSync (powersync.com): synchronizes app data between our database and your devices, using servers in the United States\n\u2022 Expo (expo.dev): hosts our server and website and delivers app updates\n\u2022 Google Gemini: generates AI suggestions\n\u2022 Resend (resend.com): stores waitlist email addresses',
     dataStorageTitle: 'Data Storage & Security',
     dataStorageBody:
-      'Your data is stored locally on your device using SQLite and synchronized to a PostgreSQL database hosted by Neon (neon.tech). Data in transit is encrypted via HTTPS/TLS. Authentication is handled through Apple\u2019s Sign in with Apple service via our server.',
+      'Your data is stored on your device in a local SQLite database and synchronized through PowerSync to a PostgreSQL database hosted by Neon. This makes it available offline, on your other devices and to other members of your organization. Data in transit is encrypted via HTTPS/TLS. Our server verifies your identity with Sign in with Apple.',
     dataDeletionTitle: 'Data Deletion',
     dataDeletionBody:
-      'You may delete your account and all associated data by contacting us at {{email}}. Upon request, we will delete your account and personal data from our servers within 30 days.',
+      'You can delete your account in the app at any time: open the menu and choose \u201CDelete Account\u201D. This requires an internet connection and cannot be undone. It deletes your name, email address, sign-in sessions, memberships and invitations, as well as every organization you administer together with its generators, runs and maintenance data, for all of its members. Runs and maintenance records you added in organizations administered by someone else stay with those organizations, but no longer show your name or email address. If you recently used AI suggestions, the hashed form of your email address described under \u201CAbuse protection\u201D is not deleted at once, but normally after about two days.\n\nYou can also email us at {{email}} to delete your account or to remove your address from the website waitlist. We will do so within 30 days of your request.',
     childrenTitle: "Children's Privacy",
     childrenBody:
       'Svitlo is not directed at children under 13. We do not knowingly collect data from children.',
@@ -485,6 +576,9 @@ export const en = {
   },
 
   landing: {
+    metaTitle: 'Svitlo \u2014 generator tracking and maintenance app',
+    metaDescription:
+      'Track generator run hours, plan maintenance and share generators with your team. Works offline on iPhone.',
     tagline:
       'Track, maintain, and manage your power generators \u2014 all from one app.',
     featuresTitle: 'Everything You Need',
@@ -495,10 +589,10 @@ export const en = {
       'Start and stop generator sessions with one tap. Track total runtime automatically.',
     feature2Title: 'Smart Maintenance',
     feature2Desc:
-      'Schedule maintenance by runtime hours or calendar dates. Never miss a service interval.',
+      'Schedule maintenance by runtime hours or calendar days. See what is upcoming, due soon or overdue.',
     feature3Title: 'AI-Powered Suggestions',
     feature3Desc:
-      'Get AI-generated maintenance templates tailored to your generator type and usage patterns.',
+      'Get a maintenance plan suggested by AI for your generator model, then review and adjust it.',
     feature4Title: 'Team Management',
     feature4Desc:
       'Create organizations, invite team members, and control access with role-based permissions.',
@@ -507,7 +601,7 @@ export const en = {
       'All data is stored locally and syncs automatically when you\u2019re back online.',
     feature6Title: 'Run Limits & Rest',
     feature6Desc:
-      'Set maximum run times and required rest periods. Get warned before limits are reached.',
+      'Set maximum run times and required rest periods. See when a running generator approaches its limit.',
     howItWorksTitle: 'How It Works',
     step1Title: 'Add Your Generators',
     step1Desc:
@@ -516,10 +610,10 @@ export const en = {
     step2Desc: 'Start and stop sessions to log runtime hours automatically.',
     step3Title: 'Stay on Schedule',
     step3Desc:
-      'Get maintenance reminders based on hours or calendar intervals.',
+      'Open the app to see which maintenance is due next, by run hours or by calendar.',
     aiTitle: 'Powered by AI',
     aiDesc:
-      'Svitlo uses AI to generate maintenance templates tailored to your generator\u2019s make, model, and fuel type. It also helps you set up new generators faster by suggesting run limits and rest periods based on manufacturer recommendations.',
+      'Enter your generator\u2019s model and Svitlo uses AI to look up its maintenance information and suggest service tasks, run limits and rest periods. You review and adjust every suggestion before saving.',
     heroTitle: 'Keep the Power Running',
     learnMore: 'Learn More',
     stat1Label: 'Offline-First',
@@ -541,7 +635,7 @@ export const en = {
       'Keep irrigation and farm equipment generators running reliably through every season.',
     useCase3Title: 'Homes & Offices',
     useCase3Desc:
-      'Monitor your backup power and get maintenance alerts before outages strike.',
+      'Track your backup generator and check what needs service before the next outage.',
     useCase4Title: 'Events & Venues',
     useCase4Desc:
       'Coordinate generator operations for festivals, markets, and outdoor events.',
@@ -556,11 +650,12 @@ export const en = {
     emailPlaceholder: 'Enter your email',
     notifyMe: 'Notify Me',
     waitlistSuccess:
-      "You're on the list! We'll email you when Svitlo is available.",
+      "You're on the list! We'll email you when Svitlo is available on Android.",
     waitlistErrorInvalid: 'Please enter a valid email address.',
     waitlistErrorTooMany: 'Too many attempts. Please try again later.',
     waitlistErrorGeneric: 'Something went wrong. Please try again.',
     notifyMeSubmitting: 'Sending...',
+    appStoreCta: 'Get it on the App Store',
     testflightCta: 'Try on TestFlight',
     testflightNote: 'Free beta access — no App Store needed.',
     waitlistAltLabel: 'On Android? Get notified at launch.',
@@ -572,8 +667,10 @@ export const en = {
   },
 
   time: {
-    h: 'h',
-    m: 'm'
+    hours: '{{value, number}}h',
+    minutes: '{{value, number}}m',
+    days_one: '{{count}} day',
+    days_other: '{{count}} days'
   },
 
   formats: {

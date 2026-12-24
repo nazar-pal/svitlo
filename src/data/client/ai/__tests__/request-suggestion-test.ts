@@ -1,6 +1,9 @@
+import { ORPCError } from '@orpc/client'
+
 import { requestSuggestion } from '../request-suggestion'
 import type {
   AIPort,
+  AlertPromptCopy,
   OrchestratorCopy,
   SuggestionPlan,
   SuggestionRequest
@@ -8,12 +11,28 @@ import type {
 
 const copy: OrchestratorCopy = {
   offline: { title: 'Offline', message: 'No internet' },
-  timeoutMessage: 'Timed out',
-  fallbackErrorMessage: 'Generic error',
+  consentPrompt: {
+    title: 'Consent',
+    message: 'Send to Google?',
+    confirmLabel: 'Allow',
+    cancelLabel: 'Deny'
+  },
   errorTitle: 'Error',
+  failureMessages: {
+    'signed-out': 'Sign in again',
+    'limit-reached': 'Limit reached',
+    timeout: 'Timed out',
+    unavailable: 'Generic error'
+  },
   genericPrompt: {
     title: 'Generic',
     message: 'Use generic?',
+    confirmLabel: 'Yes',
+    cancelLabel: 'No'
+  },
+  unavailablePrompt: {
+    title: 'Unavailable',
+    message: 'AI is down. Use generic?',
     confirmLabel: 'Yes',
     cancelLabel: 'No'
   }
@@ -36,20 +55,23 @@ function makePlan(overrides: Partial<SuggestionPlan> = {}): SuggestionPlan {
 interface FakePort {
   port: AIPort
   setConnectivity(v: boolean): void
+  setConsent(v: boolean): void
+  hasConsent(): boolean
   resolvePlan(p: SuggestionPlan): void
   rejectPlan(e: unknown): void
   resolvePrompt(v: boolean): void
   waitForPrompt(): Promise<void>
   alertErrorCalls: { title: string; message: string }[]
-  alertPromptCalls: number
+  prompts: AlertPromptCopy[]
   requestPlanCallCount(): number
-  hasPendingPlan(): boolean
+  waitForPlanRequest(): Promise<void>
 }
 
 function makeFakePort(): FakePort {
   let connectivity = true
   const alertErrorCalls: { title: string; message: string }[] = []
-  let alertPromptCalls = 0
+  const prompts: AlertPromptCopy[] = []
+  let consent = true
   let pendingPlan: {
     resolve: (p: SuggestionPlan) => void
     reject: (e: unknown) => void
@@ -57,15 +79,21 @@ function makeFakePort(): FakePort {
   let pendingPrompt: ((b: boolean) => void) | null = null
   let promptCalledNotifier: (() => void) | null = null
   let requestPlanCount = 0
+  let planRequestedNotifier: (() => void) | null = null
 
   const port: AIPort = {
     async checkConnectivity() {
       return connectivity
     },
+    hasConsent: () => consent,
+    rememberConsent() {
+      consent = true
+    },
     requestPlan(_req, signal) {
       requestPlanCount++
       return new Promise<SuggestionPlan>((resolve, reject) => {
         pendingPlan = { resolve, reject }
+        planRequestedNotifier?.()
         if (signal.aborted) {
           reject(new Error('Aborted'))
           return
@@ -73,8 +101,8 @@ function makeFakePort(): FakePort {
         signal.addEventListener('abort', () => reject(new Error('Aborted')))
       })
     },
-    async alertPrompt(_copy) {
-      alertPromptCalls++
+    async alertPrompt(c) {
+      prompts.push(c)
       return new Promise<boolean>(resolve => {
         pendingPrompt = resolve
         promptCalledNotifier?.()
@@ -99,6 +127,10 @@ function makeFakePort(): FakePort {
     setConnectivity(v) {
       connectivity = v
     },
+    setConsent(v) {
+      consent = v
+    },
+    hasConsent: () => consent,
     resolvePlan(p) {
       pendingPlan?.resolve(p)
     },
@@ -115,14 +147,15 @@ function makeFakePort(): FakePort {
       })
     },
     alertErrorCalls,
-    get alertPromptCalls() {
-      return alertPromptCalls
-    },
+    prompts,
     requestPlanCallCount() {
       return requestPlanCount
     },
-    hasPendingPlan() {
-      return pendingPlan !== null
+    waitForPlanRequest() {
+      if (pendingPlan) return Promise.resolve()
+      return new Promise<void>(resolve => {
+        planRequestedNotifier = resolve
+      })
     }
   }
 }
@@ -206,33 +239,103 @@ describe('requestSuggestion', () => {
     jest.advanceTimersByTime(45_000)
 
     const result = await promise
-    expect(result).toEqual({ kind: 'failed', message: copy.timeoutMessage })
+    expect(result).toEqual({ kind: 'failed', reason: 'timeout' })
     expect(fake.alertErrorCalls).toEqual([
-      { title: copy.errorTitle, message: copy.timeoutMessage }
+      { title: 'Error', message: 'Timed out' }
     ])
   })
 
-  it('returns failed with rpc error message', async () => {
-    const fake = makeFakePort()
-    const ctrl = new AbortController()
+  it.each([
+    [new ORPCError('UNAUTHORIZED'), 'signed-out', 'Sign in again'],
+    [new ORPCError('TOO_MANY_REQUESTS'), 'limit-reached', 'Limit reached'],
+    [
+      new ORPCError('INTERNAL_SERVER_ERROR', { message: 'raw server text' }),
+      'unavailable',
+      'Generic error'
+    ],
+    [new TypeError('Network request failed'), 'unavailable', 'Generic error']
+  ])(
+    'explains %s in translated copy, never the raw message',
+    async (error, reason, message) => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const fake = makeFakePort()
 
-    const promise = requestSuggestion({
-      request,
-      port: fake.port,
-      copy,
-      signal: ctrl.signal
+      const promise = requestSuggestion({
+        request,
+        port: fake.port,
+        copy,
+        signal: new AbortController().signal
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+      fake.rejectPlan(error)
+
+      expect(await promise).toEqual({ kind: 'failed', reason })
+      expect(fake.alertErrorCalls).toEqual([{ title: 'Error', message }])
+      warn.mockRestore()
+    }
+  )
+
+  describe('consent', () => {
+    async function requestWithoutConsent() {
+      const fake = makeFakePort()
+      fake.setConsent(false)
+      const promise = requestSuggestion({
+        request,
+        port: fake.port,
+        copy,
+        signal: new AbortController().signal
+      })
+      await fake.waitForPrompt()
+      expect(fake.prompts).toEqual([copy.consentPrompt])
+      expect(fake.requestPlanCallCount()).toBe(0)
+      return { fake, promise }
+    }
+
+    it('sends nothing when the user declines', async () => {
+      const { fake, promise } = await requestWithoutConsent()
+      fake.resolvePrompt(false)
+
+      expect(await promise).toEqual({ kind: 'consent-declined' })
+      expect(fake.requestPlanCallCount()).toBe(0)
+      expect(fake.hasConsent()).toBe(false)
     })
 
-    await Promise.resolve()
-    await Promise.resolve()
-    fake.rejectPlan(new Error('boom'))
+    it('remembers the consent and sends the request', async () => {
+      const { fake, promise } = await requestWithoutConsent()
+      fake.resolvePrompt(true)
+      await fake.waitForPlanRequest()
+      const plan = makePlan()
+      fake.resolvePlan(plan)
 
-    const result = await promise
-    expect(result).toEqual({ kind: 'failed', message: 'boom' })
-    expect(fake.alertErrorCalls).toEqual([
-      { title: copy.errorTitle, message: 'boom' }
-    ])
+      expect(await promise).toEqual({ kind: 'accepted', plan })
+      expect(fake.hasConsent()).toBe(true)
+    })
   })
+
+  it.each([
+    [true, 'accepted'],
+    [false, 'failed']
+  ])(
+    'says the AI is unavailable, not that no data was found (template: %s)',
+    async (useTemplate, kind) => {
+      const fake = makeFakePort()
+      const promise = requestSuggestion({
+        request,
+        port: fake.port,
+        copy,
+        signal: new AbortController().signal
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+      fake.resolvePlan(makePlan({ isGeneric: true, unavailable: true }))
+      await fake.waitForPrompt()
+      fake.resolvePrompt(useTemplate)
+
+      expect((await promise).kind).toBe(kind)
+      expect(fake.prompts).toEqual([copy.unavailablePrompt])
+    }
+  )
 
   it('returns accepted for non-generic plan without prompting', async () => {
     const fake = makeFakePort()
@@ -252,7 +355,7 @@ describe('requestSuggestion', () => {
 
     const result = await promise
     expect(result).toEqual({ kind: 'accepted', plan })
-    expect(fake.alertPromptCalls).toBe(0)
+    expect(fake.prompts).toEqual([])
   })
 
   it('returns accepted when generic plan is confirmed', async () => {
@@ -275,7 +378,7 @@ describe('requestSuggestion', () => {
 
     const result = await promise
     expect(result).toEqual({ kind: 'accepted', plan })
-    expect(fake.alertPromptCalls).toBe(1)
+    expect(fake.prompts).toEqual([copy.genericPrompt])
   })
 
   it('returns rejected-generic when generic plan is declined', async () => {

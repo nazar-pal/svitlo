@@ -20,7 +20,28 @@ export async function createTestServerDatabase() {
   await createTables()
   await applyTriggers()
 
-  return { db: drizzleDb, client }
+  return { db: Object.assign(drizzleDb, { batch, transaction }), client }
+}
+
+// neon-http's `db.batch` (one transaction) does not exist on the PGlite
+// driver. PGlite has a single connection, so BEGIN covers the queries below.
+async function batch(queries: readonly PromiseLike<unknown>[]) {
+  const results: unknown[] = []
+  await client.exec('BEGIN')
+  try {
+    for (const query of queries) results.push(await query)
+    await client.exec('COMMIT')
+  } catch (error) {
+    await client.exec('ROLLBACK')
+    throw error
+  }
+  return results
+}
+
+// neon-http has no interactive transactions, so code under test must not use
+// them.
+function transaction(): never {
+  throw new Error('No transactions support in neon-http driver')
 }
 
 export async function resetServerDatabase() {

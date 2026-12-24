@@ -1,8 +1,8 @@
-import '@azure/core-asynciterator-polyfill'
 import * as SplashScreen from 'expo-splash-screen'
 import { setBackgroundColorAsync } from 'expo-system-ui'
 import '../global.css'
 import '@/lib/hide-dev-fab'
+import '@/lib/hide-logbox'
 
 import { PowerSyncContext as NativePowerSyncContext } from '@powersync/react-native'
 
@@ -18,19 +18,17 @@ import { powersync } from '@/lib/powersync/database'
 import { createSyncOutbox } from '@/lib/powersync/sync-outbox'
 import { SyncOutboxProvider } from '@/lib/powersync/sync-outbox-context'
 import '@/lib/i18n'
-import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider
-} from '@react-navigation/native'
+import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { HeroUINativeProvider, useThemeColor } from 'heroui-native'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { useUniwind } from 'uniwind'
 
 SplashScreen.preventAutoHideAsync()
+
+export { RootErrorScreen as ErrorBoundary } from '@/lib/app-startup/root-error-screen'
 
 export default function RootLayout() {
   const { theme } = useUniwind()
@@ -65,22 +63,15 @@ export default function RootLayout() {
   )
 }
 
-// Bridge ties the default runtime's onAuthExpired callback to the
-// AuthSession reducer. The runtime is built once via useState's lazy
-// initializer — it closes over module-scoped PowerSync state
-// (listener-registered, connected flags), so a new instance per render
-// would double-register listeners and break connect idempotency. The
-// markExpired wrapper is re-created on each state change, so route the
-// callback through a ref so the captured closure keeps firing the latest
-// dispatch for the component's lifetime.
+// The runtime is built once: it closes over module-scoped PowerSync state, so a
+// new instance per render would double-register listeners. Capturing the first
+// `markExpired` is safe because it only wraps the reducer's stable dispatch.
 function StartupCoordinatorBridge({ children }: { children: React.ReactNode }) {
   const { markExpired } = useAuthSession()
-  const markExpiredRef = useRef(markExpired)
-  markExpiredRef.current = markExpired
   const [{ runtime, outbox }] = useState(() => {
     const outbox = createSyncOutbox()
     const runtime = createDefaultPowerSyncRuntime({
-      onAuthExpired: () => markExpiredRef.current(),
+      onAuthExpired: markExpired,
       outbox
     })
     return { runtime, outbox }

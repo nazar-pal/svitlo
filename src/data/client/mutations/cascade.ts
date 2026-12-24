@@ -5,6 +5,9 @@ import type { ClientDb } from '@/lib/powersync/database'
 
 import { CASCADE_EDGES } from './cascade-edges.generated'
 
+// Deletes a row and everything below it from the local database, in one
+// transaction. Only the root delete is uploaded, because Postgres cascades it
+// itself (see `withoutCascadedDeletes` in `@/lib/powersync/upload-ops`).
 export async function cascadeDelete(
   tx: ClientDb,
   root: SQLiteTable,

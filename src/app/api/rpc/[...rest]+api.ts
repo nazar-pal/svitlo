@@ -4,15 +4,13 @@ import { CORSPlugin } from '@orpc/server/plugins'
 import { appRouter } from '@/data/server/api/root'
 import { db } from '@/data/server'
 import { auth } from '@/data/server/auth'
+import { describeServerError } from '@/data/server/describe-server-error'
 import { env } from '@/env'
 
 const rpcHandler = new RPCHandler(appRouter, {
   plugins: [
     new CORSPlugin({
-      origin:
-        process.env.NODE_ENV === 'production'
-          ? new URL(env.BETTER_AUTH_URL!).origin
-          : '*',
+      origin: __DEV__ ? '*' : new URL(env.BETTER_AUTH_URL!).origin,
       allowMethods: ['GET', 'POST']
     })
   ],
@@ -21,7 +19,10 @@ const rpcHandler = new RPCHandler(appRouter, {
       try {
         return await options.next()
       } catch (error) {
-        console.error(`>>> RPC Error on '${options.path.join('.')}'`, error)
+        console.error(
+          `>>> RPC Error on '${options.path.join('.')}'`,
+          describeServerError(error)
+        )
         throw error
       }
     }
@@ -29,7 +30,20 @@ const rpcHandler = new RPCHandler(appRouter, {
 })
 
 const handler = async (req: Request) => {
-  const session = await auth.api.getSession({ headers: req.headers })
+  let session
+  try {
+    // The cached session cookie outlives a deleted account or a sign-out by
+    // minutes, so ask the database.
+    session = await auth.api.getSession({
+      headers: req.headers,
+      query: { disableCookieCache: true }
+    })
+  } catch (error) {
+    // Left uncaught, the host could record the session token with the error.
+    // Not a 401: the app would take the session for expired.
+    console.error('[rpc] session lookup failed:', describeServerError(error))
+    return Response.json({ message: 'Internal server error' }, { status: 500 })
+  }
 
   const { matched, response } = await rpcHandler.handle(req, {
     prefix: '/api/rpc',

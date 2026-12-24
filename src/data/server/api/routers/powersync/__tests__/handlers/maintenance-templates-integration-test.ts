@@ -31,6 +31,61 @@ describe('handleMaintenanceTemplates', () => {
     expect(row!.taskName).toBe('Oil change')
   })
 
+  it.each([
+    {
+      name: 'moves a creation time in the future back to now',
+      createdAt: '2099-01-01T00:00:00.000Z',
+      stored: '2026-01-15T18:00:00.000Z'
+    },
+    {
+      name: 'keeps a creation time in the past',
+      createdAt: '2026-01-10T08:00:00.000Z',
+      stored: '2026-01-10T08:00:00.000Z'
+    }
+  ])('insert: $name', async ({ createdAt, stored }) => {
+    const id = crypto.randomUUID()
+    const result = await handleMaintenanceTemplates(
+      fixture.makeCtx({
+        op: 'insert',
+        id,
+        now: () => new Date('2026-01-15T18:00:00Z'),
+        data: {
+          generator_id: IDS.generator,
+          task_name: 'Oil change',
+          trigger_type: 'hours',
+          trigger_hours_interval: '100',
+          is_one_time: 0,
+          created_at: createdAt
+        }
+      })
+    )
+    expect(result.ok).toBe(true)
+    const row = await fixture.testDb.db.query.maintenanceTemplates.findFirst({
+      where: eq(maintenanceTemplates.id, id)
+    })
+    expect(row!.createdAt).toEqual(new Date(stored))
+  })
+
+  it('insert: a lost-ack replay returns ok', async () => {
+    await seedTemplate(fixture.testDb.db)
+    const result = await handleMaintenanceTemplates(
+      fixture.makeCtx({
+        op: 'insert',
+        id: IDS.template,
+        data: {
+          generator_id: IDS.generator,
+          task_name: 'Oil change',
+          trigger_type: 'hours',
+          trigger_hours_interval: '100',
+          is_one_time: 0
+        }
+      })
+    )
+    expect(result).toEqual({ ok: true })
+    const rows = await fixture.testDb.db.select().from(maintenanceTemplates)
+    expect(rows).toHaveLength(1)
+  })
+
   it('update: admin updates', async () => {
     await seedTemplate(fixture.testDb.db)
     const result = await handleMaintenanceTemplates(

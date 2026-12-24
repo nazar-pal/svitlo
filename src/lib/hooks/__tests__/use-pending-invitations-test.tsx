@@ -57,7 +57,7 @@ afterAll(() => {
 it('returns [] when user has no invitations', async () => {
   useLocalUser.mockReturnValue({ email: 'nobody@test.com' })
 
-  const { result } = renderHook(() => usePendingInvitations())
+  const { result } = await renderHook(() => usePendingInvitations())
 
   await waitFor(() => {
     expect(result.current).toEqual([])
@@ -70,11 +70,16 @@ it('resolves orgName and inviterName from org + user tables', async () => {
 
   useLocalUser.mockReturnValue({ email: 'user@test.com' })
 
-  const { result } = renderHook(() => usePendingInvitations())
+  const { result } = await renderHook(() => usePendingInvitations())
 
   await waitFor(() => {
     expect(result.current).toEqual([
-      { id: IDS.invitation, orgName: 'Test Org', inviterName: 'Admin' }
+      {
+        id: IDS.invitation,
+        organizationId: IDS.org,
+        orgName: 'Test Org',
+        inviterName: 'Admin'
+      }
     ])
   })
 })
@@ -85,7 +90,7 @@ it('matches email case-insensitively via normalization', async () => {
 
   useLocalUser.mockReturnValue({ email: 'User@Test.COM' })
 
-  const { result } = renderHook(() => usePendingInvitations())
+  const { result } = await renderHook(() => usePendingInvitations())
 
   await waitFor(() => {
     expect(result.current).toHaveLength(1)
@@ -98,7 +103,7 @@ it('ignores invitations for other emails', async () => {
 
   useLocalUser.mockReturnValue({ email: 'mine@test.com' })
 
-  const { result } = renderHook(() => usePendingInvitations())
+  const { result } = await renderHook(() => usePendingInvitations())
 
   await waitFor(() => {
     expect(result.current).toEqual([])
@@ -108,7 +113,7 @@ it('ignores invitations for other emails', async () => {
 it('returns [] when user is not loaded', async () => {
   useLocalUser.mockReturnValue(null)
 
-  const { result } = renderHook(() => usePendingInvitations())
+  const { result } = await renderHook(() => usePendingInvitations())
 
   await waitFor(() => {
     expect(result.current).toEqual([])
@@ -129,11 +134,16 @@ it('falls back to common.unknown when org or inviter is missing', async () => {
 
   useLocalUser.mockReturnValue({ email: 'user@test.com' })
 
-  const { result } = renderHook(() => usePendingInvitations())
+  const { result } = await renderHook(() => usePendingInvitations())
 
   await waitFor(() => {
     expect(result.current).toEqual([
-      { id: 'orphan-inv', orgName: 'Unknown', inviterName: 'Unknown' }
+      {
+        id: 'orphan-inv',
+        organizationId: 'missing-org',
+        orgName: 'Unknown',
+        inviterName: 'Unknown'
+      }
     ])
   })
 })

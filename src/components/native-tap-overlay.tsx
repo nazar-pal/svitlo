@@ -32,7 +32,16 @@ interface Props {
   onPress?: () => void
   disabled?: boolean
   className?: string
+  /**
+   * VoiceOver label for the button. Before iOS 26 it replaces the text of the
+   * children; on iOS 26 they stay readable beside the button.
+   */
   accessibilityLabel?: string
+  /**
+   * Label for the iOS 26 button alone, whose siblings stay readable. Older
+   * versions read the children, so use it when those already say everything.
+   */
+  overlayLabel?: string
   accessibilityHint?: string
   children: ReactNode
 }
@@ -42,6 +51,7 @@ export function NativeTapOverlay({
   disabled,
   className,
   accessibilityLabel,
+  overlayLabel = accessibilityLabel,
   accessibilityHint,
   children
 }: Props) {
@@ -65,9 +75,7 @@ export function NativeTapOverlay({
   const modifiers = [
     buttonStyle('plain'),
     ...(disabled ? [disabledModifier(true)] : []),
-    ...(accessibilityLabel
-      ? [accessibilityLabelModifier(accessibilityLabel)]
-      : []),
+    ...(overlayLabel ? [accessibilityLabelModifier(overlayLabel)] : []),
     ...(accessibilityHint ? [accessibilityHintModifier(accessibilityHint)] : [])
   ]
 

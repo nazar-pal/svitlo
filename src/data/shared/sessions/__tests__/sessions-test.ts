@@ -100,7 +100,11 @@ describe('stopSessionPolicy', () => {
 describe('deleteSessionPolicy', () => {
   it('rejects when the session is missing', () => {
     expect(
-      deleteSessionPolicy({ session: null, hasGeneratorAccess: true })
+      deleteSessionPolicy({
+        session: null,
+        hasGeneratorAccess: true,
+        isOwnerOrAdmin: true
+      })
     ).toEqual({ ok: false, code: 'SESSION_NOT_FOUND' })
   })
 
@@ -108,7 +112,8 @@ describe('deleteSessionPolicy', () => {
     expect(
       deleteSessionPolicy({
         session: makeSession({ isStopped: false }),
-        hasGeneratorAccess: true
+        hasGeneratorAccess: true,
+        isOwnerOrAdmin: true
       })
     ).toEqual({ ok: false, code: 'CANNOT_DELETE_ACTIVE_SESSION' })
   })
@@ -117,7 +122,8 @@ describe('deleteSessionPolicy', () => {
     expect(
       deleteSessionPolicy({
         session: makeSession(),
-        hasGeneratorAccess: false
+        hasGeneratorAccess: false,
+        isOwnerOrAdmin: true
       })
     ).toEqual({ ok: false, code: 'NOT_AUTHORIZED_FOR_GENERATOR' })
   })
@@ -126,9 +132,20 @@ describe('deleteSessionPolicy', () => {
     expect(
       deleteSessionPolicy({
         session: makeSession(),
-        hasGeneratorAccess: true
+        hasGeneratorAccess: true,
+        isOwnerOrAdmin: true
       })
     ).toEqual({ ok: true })
+  })
+
+  it("rejects someone else's run", () => {
+    expect(
+      deleteSessionPolicy({
+        session: makeSession(),
+        hasGeneratorAccess: true,
+        isOwnerOrAdmin: false
+      })
+    ).toEqual({ ok: false, code: 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY' })
   })
 })
 
@@ -143,6 +160,7 @@ describe('updateSessionPolicy', () => {
       updateSessionPolicy({
         session: null,
         hasGeneratorAccess: true,
+        isOwnerOrAdmin: true,
         ...validInput,
         now: NOW
       })
@@ -154,6 +172,7 @@ describe('updateSessionPolicy', () => {
       updateSessionPolicy({
         session: makeSession({ isStopped: false }),
         hasGeneratorAccess: true,
+        isOwnerOrAdmin: true,
         ...validInput,
         now: NOW
       })
@@ -165,6 +184,7 @@ describe('updateSessionPolicy', () => {
       updateSessionPolicy({
         session: makeSession(),
         hasGeneratorAccess: false,
+        isOwnerOrAdmin: true,
         ...validInput,
         now: NOW
       })
@@ -176,6 +196,7 @@ describe('updateSessionPolicy', () => {
       updateSessionPolicy({
         session: makeSession(),
         hasGeneratorAccess: true,
+        isOwnerOrAdmin: true,
         startedAt: '2026-04-10T11:00:00.000Z',
         stoppedAt: '2026-04-10T11:00:00.000Z',
         now: NOW
@@ -188,6 +209,7 @@ describe('updateSessionPolicy', () => {
       updateSessionPolicy({
         session: makeSession(),
         hasGeneratorAccess: true,
+        isOwnerOrAdmin: true,
         startedAt: '2026-04-10T10:00:00.000Z',
         stoppedAt: '2026-04-10T13:00:00.000Z',
         now: NOW
@@ -200,10 +222,46 @@ describe('updateSessionPolicy', () => {
       updateSessionPolicy({
         session: makeSession(),
         hasGeneratorAccess: true,
+        isOwnerOrAdmin: true,
         ...validInput,
         now: NOW
       })
     ).toEqual({ ok: true })
+  })
+
+  it("rejects someone else's run", () => {
+    expect(
+      updateSessionPolicy({
+        session: makeSession(),
+        hasGeneratorAccess: true,
+        isOwnerOrAdmin: false,
+        ...validInput,
+        now: NOW
+      })
+    ).toEqual({ ok: false, code: 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY' })
+  })
+
+  it('compares instants, not the text of differently formatted times', () => {
+    const update = (startedAt: string, stoppedAt: string) =>
+      updateSessionPolicy({
+        session: makeSession(),
+        hasGeneratorAccess: true,
+        isOwnerOrAdmin: true,
+        startedAt,
+        stoppedAt,
+        now: NOW
+      })
+
+    expect(
+      update('2026-04-10T10:00:00+03:00', '2026-04-10T08:00:00.000Z')
+    ).toEqual({ ok: true })
+    expect(
+      update('2026-04-10T09:00:00.000Z', '2026-04-10T10:00:00+03:00')
+    ).toEqual({ ok: false, code: 'START_BEFORE_END' })
+    expect(update('garbage', '2026-04-10T08:00:00.000Z')).toEqual({
+      ok: false,
+      code: 'START_BEFORE_END'
+    })
   })
 })
 

@@ -36,7 +36,7 @@ function Dot({
   const statusColor = useThemeColor(GENERATOR_STATUS_META[status].color)
 
   const animatedStyle = useAnimatedStyle(() => {
-    const dist = circularDistance(scrollX.value, index, count, pageWidth)
+    const dist = circularDistance(scrollX.get(), index, count, pageWidth)
     const input = [-pageWidth, 0, pageWidth]
     return {
       width: interpolate(dist, input, [8, 10, 8], 'clamp'),

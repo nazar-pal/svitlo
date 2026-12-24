@@ -119,7 +119,11 @@ export const generatorSessions = pgTable(
     index('generator_sessions_generator_id_idx').on(table.generatorId),
     uniqueIndex('generator_sessions_one_active_per_generator')
       .on(table.generatorId)
-      .where(sql`"stopped_at" IS NULL`)
+      .where(sql`"stopped_at" IS NULL`),
+    check(
+      'chk_generator_sessions_stop_after_start',
+      sql`"stopped_at" IS NULL OR "stopped_at" >= "started_at"`
+    )
   ]
 )
 

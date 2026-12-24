@@ -1,4 +1,6 @@
 import { NeonDbError } from '@neondatabase/serverless'
+import { ORPCError } from '@orpc/server'
+import { DrizzleQueryError } from 'drizzle-orm'
 import { SignJWT } from 'jose'
 import { z } from 'zod'
 
@@ -7,6 +9,13 @@ import { env } from '@/env'
 import { protectedProcedure } from '../../orpc'
 import { tableHandlers, type WriteContext } from './handlers'
 import { buildServerChecks } from './handlers/checks'
+import { fail, ok } from './handlers/types'
+import { InvalidWireValueError } from './transform'
+
+// PowerSync picks the verification key by this id: it must equal the `kid` in
+// powersync/service.yaml and on the live instance. To change it, first add the
+// new key to PowerSync next to the old one.
+const KEY_ID = 'svitlo-dev-1'
 
 const SECRET = new TextEncoder().encode(env.POWERSYNC_PRIVATE_KEY)
 
@@ -20,18 +29,59 @@ interface SyncRejection {
   table: string
 }
 
-/**
- * Postgres error codes that indicate a data/constraint rejection (not a bug).
- * 22xxx = data exception, 23xxx = integrity constraint violation, P0001 = raise_exception (triggers)
- */
-function isConstraintError(error: unknown): error is NeonDbError {
-  if (!(error instanceof NeonDbError) || !error.code) return false
-  return (
-    error.code.startsWith('22') ||
-    error.code.startsWith('23') ||
-    error.code === 'P0001'
-  )
+interface DatabaseFailure {
+  sqlState?: string
+  message: string
+  constraint?: string
 }
+
+const SQL_STATE = /^[0-9A-Z]{5}$/
+
+/**
+ * Finds the driver error behind `error`, or null when the database was not
+ * involved. Drizzle wraps driver errors in `.cause` and puts the SQL and its
+ * parameters in its own message, so only the innermost error may be logged or
+ * returned. It does not wrap the errors of `db.batch`; handlers must do that.
+ */
+function findDatabaseFailure(error: unknown): DatabaseFailure | null {
+  let isDatabaseError = false
+  let current = error
+  while (current instanceof Error) {
+    if (current instanceof DrizzleQueryError || current instanceof NeonDbError)
+      isDatabaseError = true
+
+    if (
+      'code' in current &&
+      typeof current.code === 'string' &&
+      SQL_STATE.test(current.code)
+    )
+      return {
+        sqlState: current.code,
+        message: current.message,
+        constraint:
+          'constraint' in current && typeof current.constraint === 'string'
+            ? current.constraint
+            : undefined
+      }
+
+    if (!(current.cause instanceof Error)) break
+    current = current.cause
+  }
+  if (!isDatabaseError || !(current instanceof Error)) return null
+  return {
+    message:
+      current instanceof DrizzleQueryError ? 'Query failed' : current.message
+  }
+}
+
+/**
+ * 22xxx = data exception, 23xxx = integrity constraint violation,
+ * 54xxx = program limit exceeded (a value too long for its index),
+ * P0001 = raise_exception (triggers). Sending the same write again would fail
+ * the same way; any other database failure may pass on retry.
+ */
+const isPermanentSqlState = (sqlState: string): boolean =>
+  /^(22|23|54|P0001$)/.test(sqlState)
 
 export const powersyncRouter = {
   token: protectedProcedure.handler(async ({ context }) => {
@@ -40,7 +90,7 @@ export const powersyncRouter = {
     const expiresAt = now + TOKEN_LIFETIME_SECONDS
 
     const token = await new SignJWT({ sub: userId, iat: now, exp: expiresAt })
-      .setProtectedHeader({ alg: 'HS256', typ: 'JWT', kid: 'svitlo-dev-1' })
+      .setProtectedHeader({ alg: 'HS256', typ: 'JWT', kid: KEY_ID })
       .setAudience(env.POWERSYNC_URL)
       .sign(SECRET)
 
@@ -61,9 +111,9 @@ export const powersyncRouter = {
       })
     )
     .handler(async ({ context, input }) => {
-      // PowerSync requires 2xx responses — never throw, return error flags.
-      // Data validation is handled client-side (Zod) and by DB constraints.
-      // This handler only enforces authorization and passes data through.
+      // The client drops a write that comes back `ok: false` and keeps it
+      // queued when this throws, so only failures that a retry cannot fix may
+      // be returned.
       const wctx: WriteContext = {
         db: context.db,
         userId: context.session.user.id,
@@ -77,35 +127,39 @@ export const powersyncRouter = {
 
       try {
         const handler = tableHandlers[input.table]
-        if (!handler)
-          return {
-            ok: false as const,
-            error: `Unhandled table: ${input.table}`
-          }
+        if (!handler) return fail(`Unhandled table: ${input.table}`)
+        // Older app versions upload an empty PATCH when nothing changed.
+        if (input.op === 'update' && Object.keys(wctx.data).length === 0)
+          return ok
+
         // `await` is required: a bare `return handler(wctx)` lets the handler's
-        // rejection escape this try/catch, so constraint errors would never be
-        // classified into a rejection (PowerSync needs a 2xx, never a throw).
+        // rejection escape this try/catch.
         return await handler(wctx)
       } catch (error) {
-        // Constraint/trigger violations are expected rejections (not bugs).
-        // Return structured info so the connector can log them with context.
-        if (isConstraintError(error)) {
+        if (error instanceof InvalidWireValueError) return fail(error.message)
+
+        const failure = findDatabaseFailure(error)
+        if (failure?.sqlState && isPermanentSqlState(failure.sqlState)) {
           const rejection: SyncRejection = {
-            code: error.code!,
-            message: error.message,
-            constraint: error.constraint,
+            code: failure.sqlState,
+            message: failure.message,
+            constraint: failure.constraint,
             table: input.table
           }
           return { ok: false as const, rejection }
         }
 
-        // Unexpected errors — log server-side, return generic message
-        const message = error instanceof Error ? error.message : 'Unknown error'
-        console.error(
-          `[applyWrite] ${input.table}.${input.op} failed:`,
-          message
-        )
-        return { ok: false as const, error: message }
+        const label = `[applyWrite] ${input.table}.${input.op} failed`
+        if (failure) {
+          console.error(`${label}:`, failure.sqlState, failure.message)
+          throw new ORPCError('SERVICE_UNAVAILABLE', {
+            message: 'Could not save the change, try again later'
+          })
+        }
+
+        // A bug, not an outage: retrying would block the client's queue forever.
+        console.error(`${label}:`, error)
+        return fail('Unexpected server error')
       }
     })
 }

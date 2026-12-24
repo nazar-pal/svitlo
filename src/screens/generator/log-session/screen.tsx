@@ -1,5 +1,5 @@
 import { DatePicker, Host } from '@expo/ui/swift-ui'
-import { useRouter } from 'expo-router'
+import { max } from 'date-fns'
 import { Card } from 'heroui-native'
 import { useState } from 'react'
 import { Text } from 'react-native'
@@ -9,11 +9,9 @@ import { ValueFormField } from '@/components/form/form-field'
 import { FormScreen } from '@/components/form/form-screen'
 import { logManualSession } from '@/data/client/mutations'
 import { getGenerator } from '@/data/client/queries'
-import { isPolicyAllowed, policies, usePolicy } from '@/data/client/use-policy'
 import { useAuthedParams } from '@/lib/hooks/use-authed-params'
-import { useForm } from '@/lib/hooks/forms'
+import { useSheetForm } from '@/lib/hooks/forms'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
-import { useResampledNow } from '@/lib/hooks/use-resampled-now'
 
 export default function LogSessionScreen() {
   const ctx = useAuthedParams(['id'])
@@ -29,7 +27,6 @@ function LogSessionForm({
   generatorId: string
 }) {
   const { t } = useTranslation()
-  const router = useRouter()
 
   const { data: generatorData } = useDrizzleQuery(getGenerator(generatorId))
   const generator = generatorData[0]
@@ -42,7 +39,7 @@ function LogSessionForm({
     }
   })
 
-  const { submit, formError, isSubmitting, bind } = useForm({
+  const { submit, formError, isSubmitting, bind } = useSheetForm({
     initial: initialRange,
     build: values => {
       if (values.stoppedAt.getTime() <= values.startedAt.getTime())
@@ -56,33 +53,20 @@ function LogSessionForm({
         }
       }
     },
-    mutate: input => logManualSession(userId, input),
-    onSuccess: () => router.back()
+    mutate: input => logManualSession(userId, input)
   })
 
   const startedAtBinding = bind.value('startedAt')
   const stoppedAtBinding = bind.value('stoppedAt')
-
-  const startedAtISO = startedAtBinding.value.toISOString()
-  const stoppedAtISO = stoppedAtBinding.value.toISOString()
-  const now = useResampledNow(stoppedAtISO)
-  const policy = usePolicy(policies.sessions.logManualSession, {
-    userId,
-    generatorId,
-    startedAt: startedAtISO,
-    stoppedAt: stoppedAtISO,
-    now
-  })
 
   return (
     <FormScreen
       variant="scroll"
       onSubmit={submit}
       isSubmitting={isSubmitting}
-      submitDisabled={!isPolicyAllowed(policy)}
       formError={formError}
     >
-      <Text className="text-muted text-3.75 leading-5.5">
+      <Text className="text-muted text-[15px] leading-5.5">
         {t('generator.logSessionDesc')}
       </Text>
 
@@ -116,7 +100,12 @@ function LogSessionForm({
               selection={b.value}
               onDateChange={b.onChange}
               displayedComponents={['date', 'hourAndMinute']}
-              range={{ start: startedAtBinding.value, end: new Date() }}
+              range={{
+                start: startedAtBinding.value,
+                // SwiftUI crashes on a range that ends before it starts,
+                // which happens when the clock moves back mid-edit.
+                end: max([startedAtBinding.value, new Date()])
+              }}
             />
           </Host>
         )}

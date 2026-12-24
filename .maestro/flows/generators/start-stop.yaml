@@ -1,0 +1,30 @@
+appId: com.devnazar.svitlo.dev
+
+tags:
+  - generators
+  - smoke
+
+---
+# Start and Stop a Run E2E Test
+# Verifies: the core loop. Starting shows the running state, stopping makes
+# the generator available again, and the finished run is listed under Activity.
+
+- runFlow: ../../subflows/setup-signed-in-user.yaml
+- runFlow: ../../subflows/create-test-generator.yaml
+
+- tapOn:
+    id: 'home-start-stop-button'
+- extendedWaitUntil:
+    visible: '.*Running.*'
+    timeout: 30000
+
+- tapOn:
+    id: 'home-start-stop-button'
+- extendedWaitUntil:
+    visible: '.*Available.*'
+    timeout: 30000
+
+- tapOn: 'Activity'
+- extendedWaitUntil:
+    visible: '.*Run.*${output.genTitle}.*'
+    timeout: 30000

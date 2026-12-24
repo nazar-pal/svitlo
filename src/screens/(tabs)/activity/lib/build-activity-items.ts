@@ -4,9 +4,9 @@ import type {
 } from '@/data/client/db-schema/generators'
 import type { MaintenanceRecord } from '@/data/client/db-schema/maintenance'
 import type { Filter } from '@/lib/activity-filters'
-import { t } from '@/lib/i18n'
 import { formatDuration } from '@/lib/utils/time'
 import { differenceInMilliseconds, parseISO } from 'date-fns'
+import type { TFunction } from 'i18next'
 
 export type ActivityItem =
   | {
@@ -17,6 +17,7 @@ export type ActivityItem =
       userName: string
       duration: string
       isInProgress: boolean
+      canEdit: boolean
       session: GeneratorSession
     }
   | {
@@ -27,16 +28,24 @@ export type ActivityItem =
       userName: string
       record: MaintenanceRecord
       templateName: string
+      canEdit: boolean
     }
 
 export function buildActivityItems(
-  sessions: GeneratorSession[],
-  records: MaintenanceRecord[],
-  templates: { id: string; taskName: string }[],
-  generators: Generator[],
+  sessions: readonly GeneratorSession[],
+  records: readonly MaintenanceRecord[],
+  templates: readonly { id: string; taskName: string }[],
+  generators: readonly Generator[],
   visibleGeneratorIds: Set<string>,
   filter: Filter,
-  resolveUserName: (uid: string) => string
+  resolveUserName: (uid: string) => string,
+  /**
+   * Whether the viewer may edit or delete an entry recorded by this user: the
+   * `isOwnerOrGeneratorAdmin` rule. Passed in rather than read with `usePolicy`,
+   * which would run live queries for every row.
+   */
+  canModify: (ownerUserId: string) => boolean,
+  t: TFunction
 ): ActivityItem[] {
   const templateMap = new Map(templates.map(tmpl => [tmpl.id, tmpl.taskName]))
   const generatorMap = new Map(generators.map(g => [g.id, g.title]))
@@ -64,6 +73,7 @@ export function buildActivityItems(
               )
             ),
         isInProgress,
+        canEdit: !isInProgress && canModify(session.startedByUserId),
         session
       })
     }
@@ -81,7 +91,8 @@ export function buildActivityItems(
         userName: resolveUserName(record.performedByUserId),
         record,
         templateName:
-          templateMap.get(record.templateId) ?? t('activity.unknownTask')
+          templateMap.get(record.templateId) ?? t('activity.unknownTask'),
+        canEdit: canModify(record.performedByUserId)
       })
     }
 

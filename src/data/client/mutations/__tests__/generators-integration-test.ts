@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 
 import {
   generators,
@@ -10,6 +10,7 @@ import {
   maintenanceTemplates
 } from '@/data/client/db-schema/maintenance'
 
+import { createGeneratorMutations } from '../generators'
 import { setupMutationHarness } from './harness'
 import {
   IDS,
@@ -121,6 +122,44 @@ describe('createGeneratorWithMaintenance', () => {
       .where(eq(maintenanceTemplates.generatorId, gens[0].id))
       .all()
     expect(templates).toHaveLength(2)
+  })
+
+  it('keeps the tasks in the order they were given', async () => {
+    // The harness hands out ascending ids, which are in order without a sort.
+    let nextId = 99
+    const mutations = createGeneratorMutations({
+      ...h.ctx,
+      newId: () => `id-${nextId--}`
+    })
+    const taskNames = Array.from({ length: 8 }, (_, index) => `Task ${index}`)
+    const result = await mutations.createGeneratorWithMaintenance(
+      IDS.adminUser,
+      {
+        organizationId: IDS.org,
+        title: 'New Gen',
+        model: 'Yamaha EF2000iS',
+        maxConsecutiveRunHours: 10,
+        requiredRestHours: 2,
+        runWarningThresholdPct: 80
+      },
+      taskNames.map(taskName => ({
+        taskName,
+        triggerType: 'hours',
+        triggerHoursInterval: 100
+      }))
+    )
+    expect(result.ok).toBe(true)
+
+    // The order of `getMaintenanceTemplates`.
+    const templates = h.db
+      .select()
+      .from(maintenanceTemplates)
+      .orderBy(
+        asc(maintenanceTemplates.createdAt),
+        asc(maintenanceTemplates.id)
+      )
+      .all()
+    expect(templates.map(template => template.taskName)).toEqual(taskNames)
   })
 
   it('admin creates generator with no maintenance templates', async () => {
@@ -260,6 +299,31 @@ describe('createGeneratorWithMaintenance', () => {
         code: 'MAINTENANCE_TASK_VALIDATION_FAILED',
         params: { taskName: 'Air Filter' }
       })
+  })
+
+  it('stores every field of the given tasks', async () => {
+    const oneTimeTask = {
+      taskName: 'Break-in oil change',
+      description: 'Drain while warm',
+      triggerType: 'whichever_first',
+      triggerHoursInterval: 20,
+      triggerCalendarDays: 30
+    } as const
+    const result = await createGeneratorWithMaintenance(
+      IDS.adminUser,
+      {
+        organizationId: IDS.org,
+        title: 'New Gen',
+        model: 'Test',
+        maxConsecutiveRunHours: 8,
+        requiredRestHours: 4
+      },
+      [{ ...oneTimeTask, isOneTime: true }]
+    )
+    expect(result.ok).toBe(true)
+    expect(h.db.select().from(maintenanceTemplates).all()).toMatchObject([
+      { ...oneTimeTask, isOneTime: 1 }
+    ])
   })
 })
 

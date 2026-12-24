@@ -7,22 +7,25 @@ import { KeyboardAwareScrollView } from '@/components/uniwind'
 import { completeNameSchema } from '@/data/shared/validation'
 import { fail, ok } from '@/data/shared/result'
 import { authClient } from '@/lib/auth/auth-client'
+import { callAuth } from '@/lib/auth/call-auth'
+import { useAuthSession } from '@/lib/auth/session'
 import { useForm, validateWithZod } from '@/lib/hooks/forms'
+import { useSingleFlight } from '@/lib/hooks/use-single-flight'
 import { useTranslation } from '@/lib/i18n'
 
 export default function CompleteNameScreen() {
   const { t } = useTranslation()
+  const { signOut } = useAuthSession()
+  const { run, isPending: isSigningOut } = useSingleFlight()
 
   const { submit, formError, isSubmitting, bind } = useForm({
     initial: { name: '' },
     build: values => validateWithZod(completeNameSchema, values),
     mutate: async input => {
-      const result = await authClient.updateUser({ name: input.name })
-      if (result.error)
-        return fail('AUTH_FAILED', {
-          message: result.error.message ?? t('auth.somethingWentWrong')
-        })
-      return ok
+      const result = await callAuth(() =>
+        authClient.updateUser({ name: input.name })
+      )
+      return result.ok ? ok : fail('AUTH_FAILED', { message: result.message })
     }
   })
 
@@ -64,10 +67,18 @@ export default function CompleteNameScreen() {
           <Button
             testID="complete-name-submit-button"
             variant="primary"
-            isDisabled={isSubmitting}
+            isDisabled={isSubmitting || isSigningOut}
             onPress={submit}
           >
             {t('common.continue')}
+          </Button>
+
+          <Button
+            variant="ghost"
+            isDisabled={isSubmitting || isSigningOut}
+            onPress={() => void run(signOut)}
+          >
+            {t('common.signOut')}
           </Button>
         </View>
       </View>

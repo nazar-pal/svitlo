@@ -1,11 +1,9 @@
 import type { GeneratorSession } from '@/data/client/db-schema/generators'
 import type { MaintenanceRecord } from '@/data/client/db-schema/maintenance'
 import type { Filter } from '@/lib/activity-filters'
+import type { TFunction } from 'i18next'
 
-jest.mock('@/lib/i18n', () => ({ t: (key: string) => key }))
-
-const { buildActivityItems } =
-  require('../build-generator-activity-items') as typeof import('../build-generator-activity-items')
+import { buildActivityItems } from '../build-generator-activity-items'
 
 function makeSession(
   overrides: Partial<GeneratorSession> = {}
@@ -35,15 +33,17 @@ function makeRecord(
   }
 }
 
+const t = ((key: string) => key) as TFunction
 const defaultTemplates = [{ id: 'tmpl-1', taskName: 'Oil change' }]
 
 function build(
   sessions: GeneratorSession[],
   records: MaintenanceRecord[],
   filter: Filter = 'all',
-  templates = defaultTemplates
+  templates = defaultTemplates,
+  canModify: (ownerUserId: string) => boolean = () => true
 ) {
-  return buildActivityItems(sessions, records, templates, filter)
+  return buildActivityItems(sessions, records, templates, filter, canModify, t)
 }
 
 describe('buildActivityItems (generator screen)', () => {
@@ -95,5 +95,31 @@ describe('buildActivityItems (generator screen)', () => {
     const item = items[0]
     if (item.type !== 'maintenance') throw new Error('expected maintenance')
     expect(item.templateName).toBe('activity.unknownTask')
+  })
+
+  it('marks only finished entries the viewer may modify as editable', () => {
+    const items = build(
+      [
+        makeSession({ id: 'mine', stoppedAt: '2026-01-15T10:30:00Z' }),
+        makeSession({ id: 'mine-open' }),
+        makeSession({
+          id: 'theirs',
+          startedByUserId: 'user-2',
+          stoppedAt: '2026-01-15T10:30:00Z'
+        })
+      ],
+      [
+        makeRecord({ id: 'my-record' }),
+        makeRecord({ id: 'their-record', performedByUserId: 'user-2' })
+      ],
+      'all',
+      defaultTemplates,
+      ownerUserId => ownerUserId === 'user-1'
+    )
+
+    expect(items.filter(i => i.canEdit).map(i => i.id)).toEqual([
+      'my-record',
+      'mine'
+    ])
   })
 })

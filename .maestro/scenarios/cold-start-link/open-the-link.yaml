@@ -1,0 +1,21 @@
+appId: com.devnazar.svitlo.dev
+---
+# Part of e2e/scenarios/cold-start-link.sh. Expects: GENERATOR_ID.
+- stopApp
+- openLink: svitlo://generator/${GENERATOR_ID}/log-session
+- tapOn:
+    text: '^Open$'
+    optional: true
+# The development app starts in its launcher and passes the link on once a
+# server is chosen.
+- tapOn: 'http://localhost:${METRO_PORT || 8081}'
+- extendedWaitUntil:
+    visible: 'Start Time'
+    timeout: 60000
+- tapOn:
+    id: 'header-submit'
+- extendedWaitUntil:
+    notVisible: 'Start Time'
+    timeout: 30000
+- assertVisible:
+    id: 'home-start-stop-button'

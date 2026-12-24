@@ -29,7 +29,16 @@ jest.mock('@/lib/powersync/database', () => ({
 
 import { eq } from 'drizzle-orm'
 
-import { organizations } from '@/data/client/db-schema'
+import {
+  generators,
+  maintenanceTemplates,
+  organizations
+} from '@/data/client/db-schema'
+import {
+  getAllOrganizations,
+  getGeneratorsByOrg,
+  getMaintenanceTemplates
+} from '@/data/client/queries'
 import { clientLookup } from '@/data/client/registry'
 import type { FactKey } from '@/data/shared/facts/contracts'
 
@@ -51,6 +60,78 @@ afterAll(() => closeDatabase(mockTestDb.sqlite))
 // generators, case-insensitive email comparison after the registry
 // normalises the input — so we run them against the real in-memory
 // SQLite db rather than a stub.
+
+describe('getAllOrganizations', () => {
+  it('keeps the order when a synced row is rewritten', async () => {
+    const { db, sqlite } = mockTestDb
+    db.insert(organizations)
+      .values({
+        id: 'org-newer',
+        name: 'Newer',
+        adminUserId: IDS.adminUser,
+        createdAt: '2026-02-01T00:00:00Z'
+      })
+      .run()
+    // PowerSync applies a synced row as a replace, which moves it to the end.
+    sqlite.exec(
+      `REPLACE INTO organizations SELECT * FROM organizations WHERE id = '${IDS.org}'`
+    )
+
+    const ids = (await getAllOrganizations()).map(org => org.id)
+    expect(ids).toEqual([IDS.org, 'org-newer'])
+  })
+})
+
+describe('getGeneratorsByOrg', () => {
+  it('keeps the order when a synced row is rewritten', async () => {
+    const { db, sqlite } = mockTestDb
+    db.insert(generators)
+      .values({
+        id: 'gen-newer',
+        organizationId: IDS.org,
+        title: 'Newer',
+        model: 'EU70is',
+        maxConsecutiveRunHours: 8,
+        requiredRestHours: 4,
+        runWarningThresholdPct: 80,
+        createdAt: '2026-02-01T00:00:00Z'
+      })
+      .run()
+    sqlite.exec(
+      `REPLACE INTO generators SELECT * FROM generators WHERE id = '${IDS.generator}'`
+    )
+
+    const ids = (await getGeneratorsByOrg(IDS.org)).map(gen => gen.id)
+    expect(ids).toEqual([IDS.generator, 'gen-newer'])
+  })
+})
+
+describe('getMaintenanceTemplates', () => {
+  it('keeps the order when a synced row is rewritten', async () => {
+    const { db, sqlite } = mockTestDb
+    seedMaintenanceTemplate(db)
+    db.insert(maintenanceTemplates)
+      .values({
+        id: 'template-newer',
+        generatorId: IDS.generator,
+        taskName: 'Newer',
+        triggerType: 'hours',
+        triggerHoursInterval: 100,
+        isOneTime: 0,
+        createdAt: '2026-02-01T00:00:00Z'
+      })
+      .run()
+    sqlite.exec(
+      `REPLACE INTO maintenance_templates SELECT * FROM maintenance_templates WHERE id = '${IDS.template}'`
+    )
+
+    const templates = await getMaintenanceTemplates(IDS.generator)
+    expect(templates.map(template => template.id)).toEqual([
+      IDS.template,
+      'template-newer'
+    ])
+  })
+})
 
 // ── generator.* ─────────────────────────────────────────────────────────────
 
@@ -295,6 +376,15 @@ describe('registry: invitation.byOrgAndEmail', () => {
     expect(row).toMatchObject({ inviteeEmail: 'invitee@test.com' })
   })
 
+  it('finds an invitation stored in mixed case', async () => {
+    seedInvitation(mockTestDb.db, 'Invitee@Test.com')
+    const row = await lookup('invitation.byOrgAndEmail', {
+      organizationId: IDS.org,
+      inviteeEmail: 'invitee@test.com'
+    })
+    expect(row).toMatchObject({ inviteeEmail: 'Invitee@Test.com' })
+  })
+
   it('returns null when no invitation matches', async () => {
     seedInvitation(mockTestDb.db, 'invitee@test.com')
     expect(
@@ -330,5 +420,27 @@ describe('registry: maintenanceRecord.byId', () => {
 
   it('returns null for a missing record', async () => {
     expect(await lookup('maintenanceRecord.byId', 'nope')).toBeNull()
+  })
+})
+
+describe('registry: orgMembership.hasForEmailAndOrg', () => {
+  const has = (inviteeEmail: string, organizationId: string = IDS.org) =>
+    lookup('orgMembership.hasForEmailAndOrg', { organizationId, inviteeEmail })
+
+  it('finds a member by email, ignoring case', async () => {
+    mockTestDb.sqlite.exec(
+      `UPDATE user SET email = 'Member@Test.com' WHERE id = '${IDS.memberUser}'`
+    )
+    expect(await has(' MEMBER@test.com ')).toBe(true)
+  })
+
+  it('counts the admin, who has no membership row', async () => {
+    expect(await has('admin@test.com')).toBe(true)
+  })
+
+  it('is false for other users and other organizations', async () => {
+    expect(await has('outsider@test.com')).toBe(false)
+    expect(await has('nobody@test.com')).toBe(false)
+    expect(await has('member@test.com', 'other-org')).toBe(false)
   })
 })

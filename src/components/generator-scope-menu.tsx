@@ -11,7 +11,7 @@ import { useTranslation } from '@/lib/i18n'
 
 interface GeneratorScopeMenuProps {
   admin: boolean
-  availableGenerators: Generator[]
+  availableGenerators: readonly Generator[]
   effectiveScope: string
   onSelect: (scope: string) => void
 }

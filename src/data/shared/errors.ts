@@ -31,6 +31,8 @@ export interface MutationErrorParamMap {
   NOT_AUTHORIZED_FOR_GENERATOR: undefined
   ADMIN_CANNOT_LEAVE: undefined
   INVITATION_NOT_FOR_YOU: undefined
+  EMAIL_NOT_VERIFIED: undefined
+  ONLY_OWNER_OR_ADMIN_CAN_MODIFY: undefined
 
   // State / business rules
   GENERATOR_ALREADY_ACTIVE: undefined
@@ -69,9 +71,9 @@ export interface MutationErrorParamMap {
 
   // Parameterized
   MAINTENANCE_TASK_VALIDATION_FAILED: { taskName: string }
-  // Wraps a pre-translated error string from an external auth provider
-  // (e.g. Better Auth). The message is already localized by the provider
-  // and is surfaced verbatim — see translate-mutation-error.ts.
+  // Shown verbatim, so pass text that is already translated, such as
+  // `callAuth`'s `message`. Only the development email sign-in passes the
+  // server's English text.
   AUTH_FAILED: { message: string }
 }
 
@@ -130,6 +132,8 @@ export const PARAM_FREE_MUTATION_ERROR_CODES: Readonly<
   NOT_AUTHORIZED_FOR_GENERATOR: true,
   ADMIN_CANNOT_LEAVE: true,
   INVITATION_NOT_FOR_YOU: true,
+  EMAIL_NOT_VERIFIED: true,
+  ONLY_OWNER_OR_ADMIN_CAN_MODIFY: true,
 
   GENERATOR_ALREADY_ACTIVE: true,
   CANNOT_DELETE_ACTIVE_SESSION: true,

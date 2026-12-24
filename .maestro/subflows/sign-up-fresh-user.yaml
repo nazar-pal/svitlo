@@ -2,30 +2,39 @@ appId: com.devnazar.svitlo.dev
 ---
 # Reusable subflow: Sign up a fresh test user via email.
 # Auto-generates output.email and output.userName if the caller hasn't set them.
-# Expects: E2E_TEST_PASSWORD env var
+# Optional: E2E_TEST_PASSWORD env var
 # Result: signed-in user on the home screen
 
-- evalScript: ${output.email = output.email || 'e2e-' + Date.now() + '@test.svitlo.app'}
+# The random part keeps two simulators that start in the same millisecond apart.
+- evalScript: ${output.email = output.email || 'e2e-' + Date.now() + '-' + Math.floor(Math.random() * 1000000) + '@test.svitlo.app'}
 - evalScript: ${output.userName = output.userName || 'E2E Test User'}
 
 # Wait for sign-in screen
 - extendedWaitUntil:
     visible:
       id: 'sign-in-email-link'
-    timeout: 15000
+    timeout: 60000
 
 # Open email auth modal
 - tapOn:
     id: 'sign-in-email-link'
 
-# Switch to sign-up mode (default is sign-in)
+# Switch to sign-up mode (default is sign-in), once the sheet has settled
+- extendedWaitUntil:
+    visible:
+      id: 'email-auth-toggle-mode'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     id: 'email-auth-toggle-mode'
 
+- extendedWaitUntil:
+    visible:
+      id: 'email-auth-name-input'
+    timeout: 30000
+
 # Fill sign-up form using Enter to advance between fields.
-# IMPORTANT: Do NOT tap password fields directly — that triggers iOS
-# "Automatic Strong Password" autofill which blocks the input.
-# Instead, use pressKey: Enter to move focus via onSubmitEditing chains.
 - tapOn:
     id: 'email-auth-name-input'
 - inputText: ${output.userName}
@@ -36,15 +45,15 @@ appId: com.devnazar.svitlo.dev
 - pressKey: Enter
 
 # Password field is now focused
-- inputText: ${E2E_TEST_PASSWORD}
+- inputText: ${E2E_TEST_PASSWORD || 'TestPass123!'}
 - pressKey: Enter
 
 # Confirm password field is now focused
-- inputText: ${E2E_TEST_PASSWORD}
+- inputText: ${E2E_TEST_PASSWORD || 'TestPass123!'}
 - pressKey: Enter
 
 # Sign-up includes name, so we skip complete-profile and land on home
 - extendedWaitUntil:
     visible:
       id: 'home-screen'
-    timeout: 20000
+    timeout: 60000

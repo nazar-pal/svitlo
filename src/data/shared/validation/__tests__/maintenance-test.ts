@@ -1,6 +1,7 @@
 import {
   insertMaintenanceTemplateSchema,
   updateMaintenanceTemplateSchema,
+  editMaintenanceTemplateSchema,
   insertMaintenanceRecordSchema
 } from '../maintenance'
 
@@ -162,6 +163,29 @@ describe('updateMaintenanceTemplateSchema', () => {
   it('accepts triggerType without companion fields (mutation layer validates against existing values)', () => {
     const result = updateMaintenanceTemplateSchema.safeParse({
       triggerType: 'hours'
+    })
+    expect(result.success).toBe(true)
+  })
+})
+
+describe('editMaintenanceTemplateSchema', () => {
+  it('reports every blank interval that the trigger type needs', () => {
+    const result = editMaintenanceTemplateSchema.safeParse({
+      triggerType: 'whichever_first',
+      triggerHoursInterval: null,
+      triggerCalendarDays: null
+    })
+    expect(result.error?.issues).toMatchObject([
+      { path: ['triggerHoursInterval'], message: 'REQUIRED_FOR_TRIGGER_TYPE' },
+      { path: ['triggerCalendarDays'], message: 'REQUIRED_FOR_TRIGGER_TYPE' }
+    ])
+  })
+
+  it('accepts a blank interval that the trigger type does not use', () => {
+    const result = editMaintenanceTemplateSchema.safeParse({
+      triggerType: 'hours',
+      triggerHoursInterval: 100,
+      triggerCalendarDays: null
     })
     expect(result.success).toBe(true)
   })

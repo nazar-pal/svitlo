@@ -21,6 +21,7 @@ import {
 } from '@/data/client/queries'
 import { formatDate, useTranslation } from '@/lib/i18n'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
+import { useNow } from '@/lib/hooks/use-now'
 import {
   computeAllMaintenanceItems,
   formatMaintenanceLabel,
@@ -38,6 +39,7 @@ export default function TemplateDetailsScreen() {
   const router = useRouter()
   const { isAdmin } = useUserOrgs()
   const userId = useLocalUserId()
+  const { now } = useNow()
   const [mutedColor, dangerColor, warningColor, successColor] = useThemeColor([
     'muted',
     'danger',
@@ -67,7 +69,12 @@ export default function TemplateDetailsScreen() {
 
   const adminUser = isAdmin(generator.organizationId)
 
-  const itemInfo = computeAllMaintenanceItems([template], records, sessions)[0]
+  const itemInfo = computeAllMaintenanceItems(
+    [template],
+    records,
+    sessions,
+    now
+  )[0]
   const lastRecord = records
     .filter(r => r.templateId === template.id)
     .sort(
@@ -77,7 +84,7 @@ export default function TemplateDetailsScreen() {
 
   const isOneTimeDone = template.isOneTime && !!lastRecord
 
-  const scheduleLabel = formatScheduleLabel(template)
+  const scheduleLabel = formatScheduleLabel(template, t)
 
   const urgencyColor = !itemInfo
     ? mutedColor
@@ -166,7 +173,7 @@ export default function TemplateDetailsScreen() {
                 {t('maintenanceTemplate.nextDue')}
               </Text>
               <Text className={`text-sm ${urgencyTextClass}`}>
-                {formatMaintenanceLabel(itemInfo)}
+                {formatMaintenanceLabel(itemInfo, t)}
               </Text>
             </View>
           </Surface>

@@ -1,0 +1,30 @@
+appId: com.devnazar.svitlo.dev
+---
+# Part of e2e/scenarios/refused-write.sh, run while the database refuses new
+# runs. Logs a past run and looks for it among the changes that were not saved.
+- tapOn:
+    id: 'home-actions-menu'
+- tapOn:
+    id: 'home-action-log-run'
+- extendedWaitUntil:
+    visible: 'Start Time'
+    timeout: 30000
+- tapOn:
+    id: 'header-submit'
+- extendedWaitUntil:
+    notVisible: 'Start Time'
+    timeout: 30000
+- tapOn:
+    id: 'drawer-toggle'
+- extendedWaitUntil:
+    visible:
+      id: 'sync-rejections'
+    timeout: 60000
+- tapOn:
+    id: 'sync-rejections'
+- extendedWaitUntil:
+    visible: '.*Run: Test Generator.*'
+    timeout: 20000
+- assertVisible: '.*Not added.*'
+# When the run took place. Only this line has a dash between two times.
+- assertVisible: '.*:\d\d – .*:\d\d.*'

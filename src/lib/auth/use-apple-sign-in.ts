@@ -1,34 +1,23 @@
 import { useState } from 'react'
 
+import { useSingleFlight } from '@/lib/hooks/use-single-flight'
+
 import { appleNativeSignIn } from './apple-native-sign-in'
 
-type SignInData = Awaited<ReturnType<typeof appleNativeSignIn>>
-
 interface UseAppleSignInOptions {
-  onSuccess?: (data: SignInData) => void | Promise<void>
+  onSuccess?: (userId: string) => void | Promise<void>
 }
 
 export function useAppleSignIn(options?: UseAppleSignInOptions) {
-  const [isSigningIn, setIsSigningIn] = useState(false)
+  const { run, isPending } = useSingleFlight()
   const [error, setError] = useState('')
 
   async function signIn() {
-    if (isSigningIn) return
-
-    try {
-      setIsSigningIn(true)
-      setError('')
-
-      const data = await appleNativeSignIn()
-      await options?.onSuccess?.(data)
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to start the sign-in flow.'
-      )
-    } finally {
-      setIsSigningIn(false)
-    }
+    setError('')
+    const result = await appleNativeSignIn()
+    if (result.status === 'failed') setError(result.message)
+    if (result.status === 'signed-in') await options?.onSuccess?.(result.userId)
   }
 
-  return { isSigningIn, error, signIn }
+  return { isSigningIn: isPending, error, signIn: () => void run(signIn) }
 }

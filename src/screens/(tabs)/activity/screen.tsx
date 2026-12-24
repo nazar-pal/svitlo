@@ -1,6 +1,5 @@
 import { Host, Picker, Text as SwiftText } from '@expo/ui/swift-ui'
 import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers'
-import { useScrollToTop } from '@react-navigation/native'
 import { parseISO } from 'date-fns'
 import { BlurView } from 'expo-blur'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
@@ -8,8 +7,7 @@ import { Stack, useRouter } from 'expo-router'
 import { SymbolView } from 'expo-symbols'
 import { Chip, ListGroup, Separator, useThemeColor } from 'heroui-native'
 import { useRef, useState } from 'react'
-import { View } from 'react-native'
-import { FlatList } from 'react-native-gesture-handler'
+import { type FlatList, View } from 'react-native'
 import type { SwipeableRowRef } from '@/components/swipeable-row'
 import Animated, {
   Extrapolation,
@@ -21,15 +19,15 @@ import Animated, {
   useSharedValue
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { scheduleOnRN } from 'react-native-worklets'
 
 import { EmptyState } from '@/components/empty-state'
 import { GeneratorScopeMenu } from '@/components/generator-scope-menu'
 import { NativeTapOverlay } from '@/components/native-tap-overlay'
+import { NoOrganizationsState } from '@/components/navigation/no-organizations-state'
 import { SwipeableRow } from '@/components/swipeable-row'
 import { formatDate, useTranslation } from '@/lib/i18n'
 import { confirmDeleteRecord, confirmDeleteSession } from '@/lib/alerts'
-import { type Filter, FILTERS, filterLabel } from '@/lib/activity-filters'
+import { type Filter, FILTERS } from '@/lib/activity-filters'
 import { selection } from '@/lib/haptics'
 import { type ActivityItem, useActivityData } from './lib/use-activity-data'
 
@@ -46,6 +44,7 @@ export default function ActivityScreen() {
 
   const {
     userOrgs,
+    isOrgsLoading,
     admin,
     userId,
     items,
@@ -55,96 +54,103 @@ export default function ActivityScreen() {
   } = useActivityData(filter)
 
   const scrollRef = useRef<FlatList<ActivityItem>>(null)
-  useScrollToTop(
-    scrollRef as React.RefObject<{
-      scrollToOffset(options: { offset: number; animated?: boolean }): void
-    }>
-  )
   const insets = useSafeAreaInsets()
   const headerScrollOffset = insets.top + (isLiquidGlass ? 51 : 44)
-  const animatedTranslateY = useSharedValue(0)
-  const isScrolledDown = useRef(false)
-
-  const setIsScrolledDown = (value: boolean) => {
-    isScrolledDown.current = value
-  }
-
+  // The resting offset under the header, so the filter bar starts unshifted.
+  const scrollY = useSharedValue(-headerScrollOffset)
   const scrollHandler = useAnimatedScrollHandler(event => {
-    animatedTranslateY.value = interpolate(
-      event.contentOffset.y,
-      [-headerScrollOffset, 0],
-      [0, headerScrollOffset],
-      Extrapolation.CLAMP
-    )
-    scheduleOnRN(setIsScrolledDown, event.contentOffset.y > 10)
+    scrollY.set(event.contentOffset.y)
   })
 
   const closeOpenRow = () => openRowRef.current?.close()
 
   const stickyHeaderStyle = useAnimatedStyle(() => {
     return {
-      transform: [{ translateY: animatedTranslateY.value }],
+      transform: [
+        {
+          translateY: interpolate(
+            scrollY.get(),
+            [-headerScrollOffset, 0],
+            [0, headerScrollOffset],
+            Extrapolation.CLAMP
+          )
+        }
+      ],
       backgroundColor: 'transparent'
     }
   })
 
   const renderItem = ({ item }: { item: ActivityItem }) => {
-    if (item.type === 'session') {
-      const canEdit = !item.isInProgress
-      const onPress = canEdit
-        ? () => {
-            openRowRef.current?.close()
-            router.push(`/activity/edit-session?sessionId=${item.id}`)
-          }
-        : undefined
-      return (
-        <SwipeableRow
-          onDelete={
-            canEdit ? () => confirmDeleteSession(userId, item.id) : undefined
-          }
-          openRowRef={openRowRef}
-        >
-          <NativeTapOverlay
-            onPress={onPress}
-            accessibilityLabel={`${item.isInProgress ? t('activity.active') : t('activity.run')} · ${item.generatorTitle} · ${item.userName}`}
-          >
-            <SessionItem
-              item={item}
-              mutedColor={mutedColor}
-              successColor={successColor}
-            />
-          </NativeTapOverlay>
-        </SwipeableRow>
-      )
-    }
+    const isSession = item.type === 'session'
+    let kind: string = t('activity.maintenance')
+    if (isSession)
+      kind = item.isInProgress ? t('activity.active') : t('activity.run')
+    const description = [
+      item.userName,
+      formatDate(parseISO(item.timestamp), t('formats.dateTimeShort')),
+      ...(isSession ? [item.duration] : [item.templateName, item.record.notes])
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    // Replaces the row's text for VoiceOver, so it has to carry all of it.
+    const accessibilityLabel = `${kind} · ${item.generatorTitle} · ${description}`
+    const onPress = item.canEdit
+      ? () => {
+          closeOpenRow()
+          router.push(
+            isSession
+              ? `/activity/edit-session?sessionId=${item.id}`
+              : `/activity/edit-maintenance?recordId=${item.id}`
+          )
+        }
+      : undefined
+    const onDelete = item.canEdit
+      ? () =>
+          isSession
+            ? confirmDeleteSession(userId, item.id)
+            : confirmDeleteRecord(userId, item.id)
+      : undefined
 
-    const onPress = () => {
-      openRowRef.current?.close()
-      router.push(`/activity/edit-maintenance?recordId=${item.id}`)
-    }
     return (
       <SwipeableRow
-        onDelete={() => confirmDeleteRecord(userId, item.id)}
+        onDelete={onDelete}
+        onPress={onPress}
+        accessibilityLabel={accessibilityLabel}
         openRowRef={openRowRef}
       >
         <NativeTapOverlay
           onPress={onPress}
-          accessibilityLabel={`${t('activity.maintenance')} · ${item.generatorTitle} · ${item.templateName}`}
+          accessibilityLabel={accessibilityLabel}
         >
-          <MaintenanceItem item={item} warningColor={warningColor} />
+          {isSession ? (
+            <SessionItem
+              item={item}
+              kind={kind}
+              description={description}
+              mutedColor={mutedColor}
+              successColor={successColor}
+            />
+          ) : (
+            <MaintenanceItem
+              item={item}
+              kind={kind}
+              description={description}
+              warningColor={warningColor}
+            />
+          )}
         </NativeTapOverlay>
       </SwipeableRow>
     )
   }
 
   const pickerContent = (
-    <Host matchContents style={{ height: 31 }}>
+    <Host style={{ height: 31 }}>
       <Picker<Filter>
         selection={filter}
         onSelectionChange={value => {
           selection()
           setFilter(value)
-          if (isScrolledDown.current)
+          if (scrollY.get() > 10)
             scrollRef.current?.scrollToOffset({
               offset: -30 - insets.top,
               animated: true
@@ -154,7 +160,7 @@ export default function ActivityScreen() {
       >
         {FILTERS.map(f => (
           <SwiftText key={f} modifiers={[tag(f)]}>
-            {filterLabel(f)}
+            {t(`filters.${f}`)}
           </SwiftText>
         ))}
       </Picker>
@@ -202,23 +208,16 @@ export default function ActivityScreen() {
 
   if (userOrgs.length === 0)
     return (
-      <View className="bg-background flex-1 items-center justify-center px-5 pb-10">
-        <Stack.Screen options={{ headerShown: false }} />
-        <EmptyState
-          icon="building.2"
-          title={t('home.noOrganizations')}
-          description={t('home.noOrganizationsDesc')}
-          actionLabel={t('home.goToMembers')}
-          onAction={() => router.push('/members')}
-        />
-      </View>
+      <>
+        <Stack.Screen options={{ headerRight: undefined }} />
+        {isOrgsLoading ? null : <NoOrganizationsState />}
+      </>
     )
 
   return (
     <>
       <Stack.Screen
         options={{
-          headerShown: true,
           headerRight:
             availableGenerators.length > 1
               ? () => (
@@ -241,6 +240,8 @@ export default function ActivityScreen() {
         onScroll={scrollHandler}
         onScrollBeginDrag={closeOpenRow}
         data={items}
+        // The default keeps 21 screens of gesture-heavy rows mounted.
+        windowSize={7}
         itemLayoutAnimation={LinearTransition}
         keyExtractor={(item: ActivityItem) => item.id}
         ListHeaderComponent={listHeader}
@@ -260,18 +261,23 @@ export default function ActivityScreen() {
   )
 }
 
+// The rows ignore touches: ListGroup.Item is a Pressable and, before iOS 26,
+// would take the tap from the NativeTapOverlay around it.
 function SessionItem({
   item,
+  kind,
+  description,
   mutedColor,
   successColor
 }: {
   item: Extract<ActivityItem, { type: 'session' }>
+  kind: string
+  description: string
   mutedColor: string
   successColor: string
 }) {
-  const { t } = useTranslation()
   return (
-    <Animated.View entering={FadeIn.duration(200)}>
+    <Animated.View entering={FadeIn.duration(200)} pointerEvents="none">
       <ListGroup.Item>
         <ListGroup.ItemPrefix>
           <SymbolView
@@ -282,18 +288,14 @@ function SessionItem({
         </ListGroup.ItemPrefix>
         <ListGroup.ItemContent>
           <ListGroup.ItemTitle>{item.generatorTitle}</ListGroup.ItemTitle>
-          <ListGroup.ItemDescription>
-            {item.userName} ·{' '}
-            {formatDate(parseISO(item.timestamp), t('formats.dateTimeShort'))} ·{' '}
-            {item.duration}
-          </ListGroup.ItemDescription>
+          <ListGroup.ItemDescription>{description}</ListGroup.ItemDescription>
         </ListGroup.ItemContent>
         <Chip
           size="sm"
           variant="soft"
           color={item.isInProgress ? 'success' : undefined}
         >
-          {item.isInProgress ? t('activity.active') : t('activity.run')}
+          {kind}
         </Chip>
       </ListGroup.Item>
     </Animated.View>
@@ -302,29 +304,27 @@ function SessionItem({
 
 function MaintenanceItem({
   item,
+  kind,
+  description,
   warningColor
 }: {
   item: Extract<ActivityItem, { type: 'maintenance' }>
+  kind: string
+  description: string
   warningColor: string
 }) {
-  const { t } = useTranslation()
   return (
-    <Animated.View entering={FadeIn.duration(200)}>
+    <Animated.View entering={FadeIn.duration(200)} pointerEvents="none">
       <ListGroup.Item>
         <ListGroup.ItemPrefix>
           <SymbolView name="wrench.fill" size={16} tintColor={warningColor} />
         </ListGroup.ItemPrefix>
         <ListGroup.ItemContent>
           <ListGroup.ItemTitle>{item.generatorTitle}</ListGroup.ItemTitle>
-          <ListGroup.ItemDescription>
-            {item.userName} ·{' '}
-            {formatDate(parseISO(item.timestamp), t('formats.dateTimeShort'))} ·{' '}
-            {item.templateName}
-            {item.record.notes ? ` · ${item.record.notes}` : ''}
-          </ListGroup.ItemDescription>
+          <ListGroup.ItemDescription>{description}</ListGroup.ItemDescription>
         </ListGroup.ItemContent>
         <Chip size="sm" variant="soft" color="warning">
-          {t('activity.maintenance')}
+          {kind}
         </Chip>
       </ListGroup.Item>
     </Animated.View>

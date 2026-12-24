@@ -1,17 +1,14 @@
-import {
-  DrizzleAppSchema,
-  wrapPowerSyncWithDrizzle
-} from '@powersync/drizzle-driver'
-import { OPSqliteOpenFactory } from '@powersync/op-sqlite'
+import { wrapPowerSyncWithDrizzle } from '@powersync/drizzle-driver'
 import { PowerSyncDatabase } from '@powersync/react-native'
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
 
+import { appSchema } from './app-schema'
 import { tables } from './tables'
 
-const factory = new OPSqliteOpenFactory({ dbFilename: 'svitlo.db' })
-const schema = new DrizzleAppSchema(tables)
-
-export const powersync = new PowerSyncDatabase({ schema, database: factory })
+export const powersync = new PowerSyncDatabase({
+  schema: appSchema,
+  database: { dbFilename: 'svitlo.db' }
+})
 
 export const db = wrapPowerSyncWithDrizzle(powersync, {
   schema: tables

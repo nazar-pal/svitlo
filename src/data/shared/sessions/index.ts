@@ -45,16 +45,33 @@ export const stopSessionPolicy = (facts: {
 export const deleteSessionPolicy = (facts: {
   session: SessionRef | null
   hasGeneratorAccess: boolean
+  isOwnerOrAdmin: boolean
 }): PolicyResult => {
   if (!facts.session) return fail('SESSION_NOT_FOUND')
   if (!facts.session.isStopped) return fail('CANNOT_DELETE_ACTIVE_SESSION')
   if (!facts.hasGeneratorAccess) return fail('NOT_AUTHORIZED_FOR_GENERATOR')
+  if (!facts.isOwnerOrAdmin) return fail('ONLY_OWNER_OR_ADMIN_CAN_MODIFY')
+  return ok
+}
+
+// Compares instants, not strings: local rows, synced rows and other clients
+// format the same moment differently. An unparseable time fails the first rule.
+const finishedRunTimesPolicy = (facts: {
+  startedAt: string
+  stoppedAt: string
+  now: Date
+}): PolicyResult => {
+  const startedAt = Date.parse(facts.startedAt)
+  const stoppedAt = Date.parse(facts.stoppedAt)
+  if (!(startedAt < stoppedAt)) return fail('START_BEFORE_END')
+  if (stoppedAt > facts.now.getTime()) return fail('END_TIME_IN_FUTURE')
   return ok
 }
 
 export const updateSessionPolicy = (facts: {
   session: SessionRef | null
   hasGeneratorAccess: boolean
+  isOwnerOrAdmin: boolean
   startedAt: string
   stoppedAt: string
   now: Date
@@ -62,9 +79,8 @@ export const updateSessionPolicy = (facts: {
   if (!facts.session) return fail('SESSION_NOT_FOUND')
   if (!facts.session.isStopped) return fail('CANNOT_EDIT_ACTIVE_SESSION')
   if (!facts.hasGeneratorAccess) return fail('NOT_AUTHORIZED_FOR_GENERATOR')
-  if (facts.startedAt >= facts.stoppedAt) return fail('START_BEFORE_END')
-  if (new Date(facts.stoppedAt) > facts.now) return fail('END_TIME_IN_FUTURE')
-  return ok
+  if (!facts.isOwnerOrAdmin) return fail('ONLY_OWNER_OR_ADMIN_CAN_MODIFY')
+  return finishedRunTimesPolicy(facts)
 }
 
 export const logManualSessionPolicy = (facts: {
@@ -76,7 +92,5 @@ export const logManualSessionPolicy = (facts: {
 }): PolicyResult => {
   if (!facts.generatorExists) return fail('GENERATOR_NOT_FOUND')
   if (!facts.hasGeneratorAccess) return fail('NOT_AUTHORIZED_FOR_GENERATOR')
-  if (facts.startedAt >= facts.stoppedAt) return fail('START_BEFORE_END')
-  if (new Date(facts.stoppedAt) > facts.now) return fail('END_TIME_IN_FUTURE')
-  return ok
+  return finishedRunTimesPolicy(facts)
 }

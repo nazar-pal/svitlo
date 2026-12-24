@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router'
 import { Tabs } from 'heroui-native'
 import { Text, View } from 'react-native'
 
@@ -9,16 +8,16 @@ import { createMaintenanceTemplate } from '@/data/client/mutations'
 import { insertMaintenanceTemplateSchema } from '@/data/shared/validation'
 import { selection } from '@/lib/haptics'
 import { useAuthedParams } from '@/lib/hooks/use-authed-params'
-import { useForm, validateWithZod } from '@/lib/hooks/forms'
+import { useSheetForm, validateWithZod } from '@/lib/hooks/forms'
 import {
   TRIGGER_TYPES,
   type TriggerType,
   isTriggerType,
-  parseOptionalNumber,
   usesCalendar,
   usesHours
 } from '@/lib/maintenance/trigger-type'
 import { useTriggerLabels } from '@/lib/maintenance/use-trigger-labels'
+import { parseDecimal } from '@/lib/utils/parse-decimal'
 
 export default function CreateMaintenanceTemplateScreen() {
   const ctx = useAuthedParams(['id'])
@@ -33,10 +32,9 @@ interface CreateFormProps {
 
 function CreateForm({ userId, generatorId }: CreateFormProps) {
   const { t } = useTranslation()
-  const router = useRouter()
   const triggerLabels = useTriggerLabels()
 
-  const { form, submit, formError, isSubmitting, bind } = useForm({
+  const { form, submit, formError, isSubmitting, bind } = useSheetForm({
     initial: {
       taskName: '',
       description: '',
@@ -50,17 +48,17 @@ function CreateForm({ userId, generatorId }: CreateFormProps) {
         taskName: values.taskName,
         description: values.description || undefined,
         triggerType: values.triggerType,
-        triggerHoursInterval: usesHours(values.triggerType)
-          ? parseOptionalNumber(values.triggerHoursInterval, parseFloat)
-          : undefined,
-        triggerCalendarDays: usesCalendar(values.triggerType)
-          ? parseOptionalNumber(values.triggerCalendarDays, s =>
-              parseInt(s, 10)
-            )
-          : undefined
+        // A blank stays missing, so that it is reported as required.
+        triggerHoursInterval:
+          usesHours(values.triggerType) && values.triggerHoursInterval.trim()
+            ? parseDecimal(values.triggerHoursInterval)
+            : undefined,
+        triggerCalendarDays:
+          usesCalendar(values.triggerType) && values.triggerCalendarDays.trim()
+            ? parseDecimal(values.triggerCalendarDays)
+            : undefined
       }),
-    mutate: input => createMaintenanceTemplate(userId, input),
-    onSuccess: () => router.back()
+    mutate: input => createMaintenanceTemplate(userId, input)
   })
 
   const triggerType = form.values.triggerType
@@ -79,7 +77,7 @@ function CreateForm({ userId, generatorId }: CreateFormProps) {
       variant="long-form"
       formError={formError}
     >
-      <Text className="text-muted text-3.75 leading-5.5">
+      <Text className="text-muted text-[15px] leading-5.5">
         {t('maintenanceTemplate.defineDesc')}
       </Text>
 
@@ -101,10 +99,7 @@ function CreateForm({ userId, generatorId }: CreateFormProps) {
         />
 
         <View className="gap-2">
-          <Text
-            testID="create-template-trigger-type-label"
-            className="text-foreground text-sm font-medium"
-          >
+          <Text className="text-foreground text-sm font-medium">
             {t('maintenanceTemplate.triggerType')}
           </Text>
           <Tabs

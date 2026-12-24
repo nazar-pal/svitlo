@@ -5,6 +5,8 @@ import { ScrollView, Text, View } from 'react-native'
 
 import { EmptyState } from '@/components/empty-state'
 import { GeneratorScopeMenu } from '@/components/generator-scope-menu'
+import { NativeTapOverlay } from '@/components/native-tap-overlay'
+import { NoOrganizationsState } from '@/components/navigation/no-organizations-state'
 import { SectionHeader } from '@/components/section-header'
 import { useTranslation } from '@/lib/i18n'
 import {
@@ -20,6 +22,7 @@ export default function MaintenanceScreen() {
   const { t } = useTranslation()
   const {
     userOrgs,
+    isOrgsLoading,
     admin,
     availableGenerators,
     effectiveScope,
@@ -33,16 +36,10 @@ export default function MaintenanceScreen() {
 
   if (userOrgs.length === 0)
     return (
-      <View className="bg-background flex-1 items-center justify-center px-5 pb-10">
-        <Stack.Screen options={{ headerShown: false }} />
-        <EmptyState
-          icon="building.2"
-          title={t('home.noOrganizations')}
-          description={t('home.noOrganizationsDesc')}
-          actionLabel={t('home.goToMembers')}
-          onAction={() => router.push('/members')}
-        />
-      </View>
+      <>
+        <Stack.Screen options={{ headerRight: undefined }} />
+        {isOrgsLoading ? null : <NoOrganizationsState />}
+      </>
     )
 
   const headerRight =
@@ -60,13 +57,12 @@ export default function MaintenanceScreen() {
   if (isEmpty)
     return (
       <>
-        <Stack.Screen options={{ headerShown: true, headerRight }} />
+        <Stack.Screen options={{ headerRight }} />
         <View className="bg-background flex-1 items-center justify-center px-5 pb-10">
-          <EmptyState
-            testID="maintenance-empty"
-            icon="wrench"
-            title={t('maintenanceTab.noMaintenance')}
-            description={t('maintenanceTab.noMaintenanceDesc')}
+          <NoMaintenance
+            admin={admin}
+            hasGenerators={availableGenerators.length > 0}
+            generatorIdsInScope={[...generatorsById.keys()]}
           />
         </View>
       </>
@@ -74,7 +70,7 @@ export default function MaintenanceScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ headerShown: true, headerRight }} />
+      <Stack.Screen options={{ headerRight }} />
       <ScrollView
         testID="maintenance-screen"
         className="bg-background flex-1"
@@ -96,6 +92,11 @@ export default function MaintenanceScreen() {
                       key={item.templateId}
                       item={item}
                       generator={generatorsById.get(item.generatorId)}
+                      onOpen={() =>
+                        router.push(
+                          `/generator/${item.generatorId}/template-details?templateId=${item.templateId}`
+                        )
+                      }
                       onRecord={() =>
                         router.push(
                           `/generator/${item.generatorId}/record-maintenance?templateId=${item.templateId}`
@@ -113,13 +114,67 @@ export default function MaintenanceScreen() {
   )
 }
 
+function NoMaintenance({
+  admin,
+  hasGenerators,
+  generatorIdsInScope
+}: {
+  admin: boolean
+  hasGenerators: boolean
+  generatorIdsInScope: string[]
+}) {
+  const router = useRouter()
+  const { t } = useTranslation()
+  const shared = {
+    testID: 'maintenance-empty',
+    icon: 'wrench',
+    title: t('maintenanceTab.noMaintenance')
+  }
+
+  if (!admin)
+    return (
+      <EmptyState
+        {...shared}
+        description={t('maintenanceTab.noMaintenanceMember')}
+      />
+    )
+
+  if (!hasGenerators)
+    return (
+      <EmptyState
+        {...shared}
+        description={t('maintenanceTab.noMaintenanceNoGenerators')}
+        actionLabel={t('home.addGenerator')}
+        onAction={() => router.push('/generator/create')}
+      />
+    )
+
+  // With several generators in scope there is no single one to add a task to.
+  const generatorId =
+    generatorIdsInScope.length === 1 ? generatorIdsInScope[0] : undefined
+  return (
+    <EmptyState
+      {...shared}
+      description={t('maintenanceTab.noMaintenanceDesc')}
+      actionLabel={generatorId ? t('screens.newTask') : undefined}
+      onAction={
+        generatorId
+          ? () => router.push(`/generator/${generatorId}/create-template`)
+          : undefined
+      }
+    />
+  )
+}
+
 function MaintenanceListItem({
   item,
   generator,
+  onOpen,
   onRecord
 }: {
   item: MaintenanceItemInfo
   generator: Generator | undefined
+  onOpen: () => void
   onRecord: () => void
 }) {
   const { t } = useTranslation()
@@ -145,7 +200,9 @@ function MaintenanceListItem({
         ? 'bg-warning/15'
         : 'bg-default'
 
-  const statusText = formatMaintenanceLabel(item)
+  const statusText = formatMaintenanceLabel(item, t)
+  const generatorTitle =
+    generator?.title ?? t('maintenanceTab.unknownGenerator')
 
   const statusColorClass =
     urgency === 'overdue'
@@ -156,25 +213,43 @@ function MaintenanceListItem({
 
   return (
     <Surface variant="secondary">
+      {/* Record sits beside the row's tap area, not inside it: on iOS 26 the
+          overlay would swallow its taps. */}
       <View className="flex-row items-center gap-3">
-        <View
-          className={`${iconBgClass} size-10 items-center justify-center rounded-xl`}
-        >
-          <SymbolView name="wrench.fill" size={20} tintColor={iconColor} />
-        </View>
-
-        <View className="flex-1 gap-1">
-          <Text
-            className="text-foreground text-4.25 font-semibold"
-            numberOfLines={1}
+        <View testID="maintenance-item" className="flex-1">
+          <NativeTapOverlay
+            onPress={onOpen}
+            accessibilityLabel={`${item.taskName}, ${generatorTitle}, ${statusText}`}
+            className="flex-row items-center gap-3 active:opacity-80"
           >
-            {item.taskName}
-          </Text>
-          <Text className="text-muted text-3.25" numberOfLines={1}>
-            {generator?.title ?? t('maintenanceTab.unknownGenerator')}
-            {' · '}
-            <Text className={statusColorClass}>{statusText}</Text>
-          </Text>
+            <View
+              className={`${iconBgClass} size-10 items-center justify-center rounded-xl`}
+            >
+              <SymbolView name="wrench.fill" size={20} tintColor={iconColor} />
+            </View>
+
+            <View className="flex-1 gap-1">
+              <Text
+                className="text-foreground text-[17px] font-semibold"
+                numberOfLines={2}
+              >
+                {item.taskName}
+              </Text>
+              <Text className="text-muted text-[13px]" numberOfLines={3}>
+                {generatorTitle}
+                {' · '}
+                <Text className={statusColorClass}>{statusText}</Text>
+              </Text>
+            </View>
+
+            {urgency === 'ok' ? (
+              <SymbolView
+                name="chevron.right"
+                size={14}
+                tintColor={mutedColor}
+              />
+            ) : null}
+          </NativeTapOverlay>
         </View>
 
         {urgency !== 'ok' && (

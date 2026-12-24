@@ -34,7 +34,8 @@ export function AssignedMembersSection({
         {assignments.map((assignment, index) => (
           <View key={assignment.id}>
             {index > 0 ? <Separator className="mx-4" /> : null}
-            <ListGroup.Item>
+            {/* Not one element, so that VoiceOver reaches the button. */}
+            <ListGroup.Item accessible={false}>
               <ListGroup.ItemPrefix>
                 <SymbolView
                   name="person.fill"
@@ -42,7 +43,7 @@ export function AssignedMembersSection({
                   tintColor={foregroundColor}
                 />
               </ListGroup.ItemPrefix>
-              <ListGroup.ItemContent>
+              <ListGroup.ItemContent accessible>
                 <ListGroup.ItemTitle>
                   {getUserName(assignment.userId)}
                 </ListGroup.ItemTitle>
@@ -50,6 +51,7 @@ export function AssignedMembersSection({
               <Button
                 size="sm"
                 variant="danger-soft"
+                accessibilityLabel={`${t('common.remove')}, ${getUserName(assignment.userId)}`}
                 onPress={() => onUnassign(assignment.userId)}
               >
                 {t('common.remove')}
@@ -72,7 +74,11 @@ export function AssignedMembersSection({
             {unassignedMembers.map((member, index) => (
               <View key={member.id}>
                 {index > 0 ? <Separator className="mx-4" /> : null}
-                <ListGroup.Item onPress={() => onAssign(member.userId)}>
+                <ListGroup.Item
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('assignedMembers.assign')}, ${getUserName(member.userId)}`}
+                  onPress={() => onAssign(member.userId)}
+                >
                   <ListGroup.ItemPrefix>
                     <SymbolView
                       name="plus.circle"

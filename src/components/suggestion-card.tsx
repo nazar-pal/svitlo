@@ -1,6 +1,7 @@
 import {
   ControlField,
   Description,
+  FieldError,
   Input,
   Label,
   Tabs,
@@ -8,7 +9,6 @@ import {
 } from 'heroui-native'
 import { Text, View } from 'react-native'
 
-import type { SuggestionTask } from '@/data/shared/maintenance-suggestion'
 import { useTranslation } from '@/lib/i18n'
 import { selection } from '@/lib/haptics'
 import {
@@ -19,14 +19,27 @@ import {
   usesHours
 } from '@/lib/maintenance/trigger-type'
 
-export type EditableItem = SuggestionTask & { selected: boolean }
+export interface EditableItem {
+  taskName: string
+  description: string
+  triggerType: TriggerType
+  // Kept as typed: a number would lose the separator in "12," before the next
+  // digit arrives and turn 12.5 into 125.
+  hoursText: string
+  daysText: string
+  isOneTime: boolean
+  selected: boolean
+}
 
 export function SuggestionCard({
   item,
+  errors = {},
   onToggle,
   onUpdate
 }: {
   item: EditableItem
+  /** Keyed by the field names of `insertMaintenanceTemplateSchema`. */
+  errors?: Partial<Record<string, string>>
   onToggle: () => void
   onUpdate: (update: Partial<EditableItem>) => void
 }) {
@@ -42,6 +55,8 @@ export function SuggestionCard({
   return (
     <View className={`py-3 ${!item.selected ? 'opacity-40' : ''}`}>
       <ControlField
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: item.selected }}
         isSelected={item.selected}
         onSelectedChange={() => {
           selection()
@@ -51,7 +66,7 @@ export function SuggestionCard({
       >
         <ControlField.Indicator variant="checkbox" />
         <Text
-          className="text-foreground text-3.75 flex-1 font-medium"
+          className="text-foreground flex-1 text-[15px] font-medium"
           numberOfLines={item.selected ? undefined : 1}
         >
           {item.taskName}
@@ -60,12 +75,13 @@ export function SuggestionCard({
 
       {item.selected ? (
         <View className="mt-3 ml-9 gap-3">
-          <TextField>
+          <TextField isInvalid={!!errors.taskName}>
             <Label>{t('maintenanceTemplate.taskName')}</Label>
             <Input
               value={item.taskName}
               onChangeText={v => onUpdate({ taskName: v })}
             />
+            <FieldError>{errors.taskName}</FieldError>
           </TextField>
 
           <TextField>
@@ -100,44 +116,36 @@ export function SuggestionCard({
           </View>
 
           {showHours ? (
-            <TextField>
+            <TextField isInvalid={!!errors.triggerHoursInterval}>
               <Label>{t('maintenanceTemplate.hoursInterval')}</Label>
               <Input
-                value={item.triggerHoursInterval?.toString() ?? ''}
-                onChangeText={v => {
-                  const parsed = parseFloat(v)
-                  onUpdate({
-                    triggerHoursInterval: Number.isFinite(parsed)
-                      ? parsed
-                      : null
-                  })
-                }}
+                value={item.hoursText}
+                onChangeText={v => onUpdate({ hoursText: v })}
                 keyboardType="decimal-pad"
               />
               <Description>
                 {t('maintenanceTemplate.runHoursBetween')}
               </Description>
+              <FieldError>{errors.triggerHoursInterval}</FieldError>
             </TextField>
           ) : null}
 
           {showCalendar ? (
-            <TextField>
+            <TextField isInvalid={!!errors.triggerCalendarDays}>
               <Label>{t('maintenanceTemplate.calendarDays')}</Label>
               <Input
-                value={item.triggerCalendarDays?.toString() ?? ''}
-                onChangeText={v => {
-                  const parsed = parseInt(v, 10)
-                  onUpdate({
-                    triggerCalendarDays: Number.isFinite(parsed) ? parsed : null
-                  })
-                }}
+                value={item.daysText}
+                onChangeText={v => onUpdate({ daysText: v })}
                 keyboardType="number-pad"
               />
               <Description>{t('maintenanceTemplate.daysBetween')}</Description>
+              <FieldError>{errors.triggerCalendarDays}</FieldError>
             </TextField>
           ) : null}
 
           <ControlField
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: item.isOneTime }}
             isSelected={item.isOneTime}
             onSelectedChange={() => {
               selection()

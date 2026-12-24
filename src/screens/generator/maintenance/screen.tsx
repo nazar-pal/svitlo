@@ -16,6 +16,7 @@ import {
 import { formatDate, useTranslation } from '@/lib/i18n'
 import { useAuthedParams } from '@/lib/hooks/use-authed-params'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
+import { useNow } from '@/lib/hooks/use-now'
 import {
   computeAllMaintenanceItems,
   formatMaintenanceLabel,
@@ -26,6 +27,7 @@ export default function MaintenanceScreen() {
   const { t } = useTranslation()
   const router = useRouter()
   const ctx = useAuthedParams(['id'])
+  const { now } = useNow()
   const [mutedColor, dangerColor, warningColor, successColor] = useThemeColor([
     'muted',
     'danger',
@@ -62,7 +64,7 @@ export default function MaintenanceScreen() {
   const isAdmin = org?.adminUserId === userId
 
   const itemInfoMap = new Map(
-    computeAllMaintenanceItems(templates, records, sessions).map(item => [
+    computeAllMaintenanceItems(templates, records, sessions, now).map(item => [
       item.templateId,
       item
     ])
@@ -127,6 +129,7 @@ export default function MaintenanceScreen() {
               <View key={template.id}>
                 {index > 0 ? <Separator className="mx-4" /> : null}
                 <ListGroup.Item
+                  accessibilityRole="button"
                   onPress={() =>
                     router.push(
                       `/generator/${generatorId}/template-details?templateId=${template.id}`
@@ -145,7 +148,7 @@ export default function MaintenanceScreen() {
                       {template.taskName}
                     </ListGroup.ItemTitle>
                     <ListGroup.ItemDescription>
-                      {formatScheduleLabel(template)}
+                      {formatScheduleLabel(template, t)}
                       {lastRecord
                         ? ' · ' +
                           t('maintenanceTemplate.last', {
@@ -164,7 +167,7 @@ export default function MaintenanceScreen() {
                       <Text
                         className={`text-xs ${itemInfo.urgency === 'overdue' ? 'text-danger' : 'text-warning'}`}
                       >
-                        {formatMaintenanceLabel(itemInfo)}
+                        {formatMaintenanceLabel(itemInfo, t)}
                       </Text>
                     ) : null}
                   </ListGroup.ItemContent>

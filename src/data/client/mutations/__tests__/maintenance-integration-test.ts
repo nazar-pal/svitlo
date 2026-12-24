@@ -110,6 +110,19 @@ describe('createMaintenanceTemplate', () => {
       .all()
     expect(rows).toHaveLength(0)
   })
+
+  it('stores the one-time flag', async () => {
+    await createMaintenanceTemplate(IDS.adminUser, {
+      generatorId: IDS.generator,
+      taskName: 'Break-in oil change',
+      triggerType: 'hours',
+      triggerHoursInterval: 20,
+      isOneTime: true
+    })
+    expect(h.db.select().from(maintenanceTemplates).all()).toMatchObject([
+      { isOneTime: 1 }
+    ])
+  })
 })
 
 // ── updateMaintenanceTemplate ───────────────────────────────────────────────
@@ -192,6 +205,17 @@ describe('updateMaintenanceTemplate', () => {
       .where(eq(maintenanceTemplates.id, IDS.template))
       .all()
     expect(template.taskName).not.toBe('Hacked')
+  })
+
+  it('changes the one-time flag', async () => {
+    h.db.update(maintenanceTemplates).set({ isOneTime: 1 }).run()
+    await updateMaintenanceTemplate(IDS.adminUser, IDS.template, {
+      taskName: 'Oil change',
+      isOneTime: false
+    })
+    expect(h.db.select().from(maintenanceTemplates).all()).toMatchObject([
+      { isOneTime: 0 }
+    ])
   })
 })
 
@@ -364,7 +388,22 @@ describe('recordMaintenance', () => {
       .all()
     expect(rows).toHaveLength(0)
   })
+
+  it('stores the notes', async () => {
+    await recordMaintenance(IDS.adminUser, {
+      templateId: IDS.template,
+      generatorId: IDS.generator,
+      notes: 'Used 10W-30'
+    })
+    expect(h.db.select().from(maintenanceRecords).all()).toMatchObject([
+      { notes: 'Used 10W-30' }
+    ])
+  })
 })
+
+function recordAs(performedByUserId: string) {
+  h.db.update(maintenanceRecords).set({ performedByUserId }).run()
+}
 
 // ── deleteMaintenanceRecord ─────────────────────────────────────────────────
 
@@ -386,10 +425,21 @@ describe('deleteMaintenanceRecord', () => {
     expect(row).toBeUndefined()
   })
 
-  it('assigned member deletes a record', async () => {
+  it('the member who recorded it deletes a record', async () => {
     seedAssignment(h.db)
+    recordAs(IDS.memberUser)
     const result = await deleteMaintenanceRecord(IDS.memberUser, IDS.record)
     expect(result.ok).toBe(true)
+  })
+
+  it('an assigned member cannot delete a record of someone else', async () => {
+    seedAssignment(h.db)
+    const result = await deleteMaintenanceRecord(IDS.memberUser, IDS.record)
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY' }
+    })
+    expect(h.db.select().from(maintenanceRecords).all()).toHaveLength(1)
   })
 
   it('rejects outsider and leaves the record intact', async () => {
@@ -434,8 +484,21 @@ describe('updateMaintenanceRecord', () => {
     expect(record.notes).toBe('Changed oil and filter')
   })
 
-  it('assigned member updates a record', async () => {
+  it('an assigned member cannot update a record of someone else', async () => {
     seedAssignment(h.db)
+    const result = await updateMaintenanceRecord(IDS.memberUser, IDS.record, {
+      performedAt: '2026-01-10T08:00:00Z',
+      notes: null
+    })
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY' }
+    })
+  })
+
+  it('the member who recorded it updates a record', async () => {
+    seedAssignment(h.db)
+    recordAs(IDS.memberUser)
     const result = await updateMaintenanceRecord(IDS.memberUser, IDS.record, {
       performedAt: '2026-01-10T08:00:00Z',
       notes: null
@@ -472,5 +535,56 @@ describe('updateMaintenanceRecord', () => {
       .where(eq(maintenanceRecords.id, IDS.record))
       .all()
     expect(record.notes).not.toBe('Hacked')
+  })
+})
+
+describe('updateMaintenanceRecord on a record synced from the server', () => {
+  const synced = {
+    performedAt: '2026-01-15T12:00:00.123456Z',
+    notes: 'Changed oil'
+  }
+  const untouchedTime = '2026-01-15T12:00:00.123Z'
+
+  beforeEach(() => {
+    seedMaintenanceTemplate(h.db)
+    seedMaintenanceRecord(h.db)
+    h.db.update(maintenanceRecords).set(synced).run()
+  })
+
+  it.each(['Changed oil and filter', null])(
+    'leaves the time alone when only the notes change to %j',
+    async notes => {
+      const result = await updateMaintenanceRecord(IDS.adminUser, IDS.record, {
+        performedAt: untouchedTime,
+        notes
+      })
+      expect(result.ok).toBe(true)
+      expect(h.db.select().from(maintenanceRecords).all()).toMatchObject([
+        { performedAt: synced.performedAt, notes }
+      ])
+    }
+  )
+
+  it('writes a changed time and keeps the notes', async () => {
+    const performedAt = '2026-01-10T08:00:00.000Z'
+    const result = await updateMaintenanceRecord(IDS.adminUser, IDS.record, {
+      performedAt,
+      notes: synced.notes
+    })
+    expect(result.ok).toBe(true)
+    expect(h.db.select().from(maintenanceRecords).all()).toMatchObject([
+      { performedAt, notes: synced.notes }
+    ])
+  })
+
+  it('succeeds without a write when nothing changed', async () => {
+    const update = jest.spyOn(h.db, 'update')
+    const result = await updateMaintenanceRecord(IDS.adminUser, IDS.record, {
+      performedAt: untouchedTime,
+      notes: synced.notes
+    })
+    expect(result.ok).toBe(true)
+    expect(update).not.toHaveBeenCalled()
+    update.mockRestore()
   })
 })

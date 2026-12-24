@@ -41,6 +41,8 @@ const { useSelectedOrg } = jest.requireMock<{
 
 const { useGeneratorListData } = require('../use-generator-list-data')
 
+const NOW = new Date('2026-02-01T00:00:00Z')
+
 beforeAll(async () => {
   const testDb = await createTestDatabase()
   mockDb = testDb.db
@@ -67,9 +69,11 @@ function setupMocks(orgId: string | null = IDS.org) {
 // the pure unit test in generator-list-model-test.ts.
 describe('useGeneratorListData', () => {
   it('returns empty generators when no org selected', async () => {
+    seedBaseScenario(mockDb)
+    seedGenerator(mockDb)
     setupMocks(null)
 
-    const { result } = renderHook(() => useGeneratorListData())
+    const { result } = await renderHook(() => useGeneratorListData(NOW))
 
     await waitFor(() => {
       expect(result.current.generators).toEqual([])
@@ -94,7 +98,7 @@ describe('useGeneratorListData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useGeneratorListData())
+    const { result } = await renderHook(() => useGeneratorListData(NOW))
 
     await waitFor(() => {
       expect(result.current.generators).toHaveLength(1)

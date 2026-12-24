@@ -54,6 +54,52 @@ describe('handleMaintenanceRecords', () => {
     expect(rows).toHaveLength(0)
   })
 
+  it.each([
+    {
+      name: 'moves a time in the future back to now',
+      performedAt: '2099-01-01T00:00:00Z',
+      stored: '2026-01-15T18:00:00Z'
+    },
+    {
+      name: 'keeps a time in the past',
+      performedAt: '2026-01-10T08:00:00Z',
+      stored: '2026-01-10T08:00:00Z'
+    }
+  ])('insert: $name', async ({ performedAt, stored }) => {
+    const id = crypto.randomUUID()
+    const result = await handleMaintenanceRecords(
+      fixture.makeCtx({
+        op: 'insert',
+        id,
+        now: () => new Date('2026-01-15T18:00:00Z'),
+        data: {
+          template_id: IDS.template,
+          generator_id: IDS.generator,
+          performed_at: performedAt
+        }
+      })
+    )
+    expect(result.ok).toBe(true)
+    const row = await fixture.testDb.db.query.maintenanceRecords.findFirst({
+      where: eq(maintenanceRecords.id, id)
+    })
+    expect(row!.performedAt).toEqual(new Date(stored))
+  })
+
+  it('insert: a lost-ack replay returns ok', async () => {
+    await seedRecord(fixture.testDb.db)
+    const result = await handleMaintenanceRecords(
+      fixture.makeCtx({
+        op: 'insert',
+        id: IDS.record,
+        data: { template_id: IDS.template, generator_id: IDS.generator }
+      })
+    )
+    expect(result).toEqual({ ok: true })
+    const rows = await fixture.testDb.db.select().from(maintenanceRecords)
+    expect(rows).toHaveLength(1)
+  })
+
   it('update: record found, has access', async () => {
     await seedRecord(fixture.testDb.db)
     const result = await handleMaintenanceRecords(
@@ -119,6 +165,25 @@ describe('handleMaintenanceRecords', () => {
     expect(row!.notes).toBe('edited')
   })
 
+  it('update: an edit of the time alone keeps the notes', async () => {
+    await seedRecord(fixture.testDb.db)
+    const update = (data: Record<string, unknown>) =>
+      handleMaintenanceRecords(
+        fixture.makeCtx({ op: 'update', id: IDS.record, data })
+      )
+    expect(await update({ notes: 'new filter' })).toEqual({ ok: true })
+    expect(await update({ performed_at: '2026-01-10T08:00:00Z' })).toEqual({
+      ok: true
+    })
+    const row = await fixture.testDb.db.query.maintenanceRecords.findFirst({
+      where: eq(maintenanceRecords.id, IDS.record)
+    })
+    expect(row).toMatchObject({
+      performedAt: new Date('2026-01-10T08:00:00Z'),
+      notes: 'new filter'
+    })
+  })
+
   it('update: rejects performed_at in the future and leaves the row intact', async () => {
     await seedRecord(fixture.testDb.db)
     const before = await fixture.testDb.db.query.maintenanceRecords.findFirst({
@@ -137,6 +202,28 @@ describe('handleMaintenanceRecords', () => {
     })
     expect(after!.performedAt).toEqual(before!.performedAt)
   })
+
+  it.each([
+    { performedAt: '2026-01-15T18:04:00Z', expected: { ok: true } },
+    {
+      performedAt: '2026-01-15T18:06:00Z',
+      expected: { ok: false, error: 'PERFORMED_TIME_IN_FUTURE' }
+    }
+  ])(
+    'update: tolerates a phone clock up to 5 minutes ahead ($performedAt)',
+    async ({ performedAt, expected }) => {
+      await seedRecord(fixture.testDb.db)
+      const result = await handleMaintenanceRecords(
+        fixture.makeCtx({
+          op: 'update',
+          id: IDS.record,
+          now: () => new Date('2026-01-15T18:00:00Z'),
+          data: { performed_at: performedAt }
+        })
+      )
+      expect(result).toEqual(expected)
+    }
+  )
 
   it('update: rejects an unparseable performed_at and leaves the row intact', async () => {
     await seedRecord(fixture.testDb.db)
@@ -353,6 +440,11 @@ describe('handleMaintenanceRecords', () => {
       fixture.makeCtx({ op: 'delete', id: IDS.record })
     )
     expect(result.ok).toBe(true)
+
+    const row = await fixture.testDb.db.query.maintenanceRecords.findFirst({
+      where: eq(maintenanceRecords.id, IDS.record)
+    })
+    expect(row).toBeUndefined()
   })
 
   it('delete: non-admin can delete own record', async () => {
@@ -366,6 +458,11 @@ describe('handleMaintenanceRecords', () => {
       })
     )
     expect(result.ok).toBe(true)
+
+    const row = await fixture.testDb.db.query.maintenanceRecords.findFirst({
+      where: eq(maintenanceRecords.id, IDS.record)
+    })
+    expect(row).toBeUndefined()
   })
 
   it("delete: non-admin cannot delete other's record", async () => {

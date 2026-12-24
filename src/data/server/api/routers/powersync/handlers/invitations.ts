@@ -1,8 +1,9 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 
 import { invitations, user } from '@/data/server/db-schema'
+import { canClaimInvitations } from '@/data/server/invitations/can-claim'
 
-import { replayShieldAlreadyExists, replayShieldNotFound } from './replay'
+import { replayShieldNotFound } from './replay'
 import { transformSyncRow } from '../transform'
 import { fail, ok, type Insert, type TableHandler } from './types'
 
@@ -13,29 +14,34 @@ export const handleInvitations: TableHandler = async ctx => {
   if (op === 'insert') {
     const values = transformSyncRow(invitations, data)
     const orgId = values.organizationId as string
-    const inviteeEmail = values.inviteeEmail as string
+    if (typeof values.inviteeEmail !== 'string')
+      return fail('Invalid invitee_email')
+    const inviteeEmail = values.inviteeEmail.trim().toLowerCase()
 
-    const shielded = replayShieldAlreadyExists(
-      await checks.createInvitation({
-        callerUserId: userId,
-        organizationId: orgId,
-        inviteeEmail
-      }),
-      'INVITATION_ALREADY_SENT'
-    )
-    if (shielded.status === 'consume') return shielded.result
-
-    const existingUser = await db.query.user.findFirst({
-      where: eq(sql`LOWER(${user.email})`, inviteeEmail.toLowerCase()),
-      columns: { id: true }
+    const result = await checks.createInvitation({
+      callerUserId: userId,
+      organizationId: orgId,
+      inviteeEmail
     })
+    // Replay path: the invitation is still pending, or was accepted before
+    // the client saw the ack.
+    if (
+      !result.ok &&
+      (result.code === 'INVITATION_ALREADY_SENT' ||
+        result.code === 'ALREADY_MEMBER')
+    )
+      return ok
+    if (!result.ok) return fail(result.code)
 
     await db
       .insert(invitations)
       .values({
         ...values,
         id,
-        inviteeUserId: existingUser?.id ?? null
+        inviteeEmail,
+        // Syncs to the inviter, who must not learn which emails have an account.
+        inviteeUserId: null,
+        invitedByUserId: userId
       } as Insert<typeof invitations>)
       .onConflictDoNothing()
     return ok
@@ -60,11 +66,18 @@ export const handleInvitations: TableHandler = async ctx => {
     // Replay path: row already gone, sync queue should advance silently.
     if (cancel.result.ok) return cancel.result
 
-    const decline = await checks.declineInvitation({
-      userEmail,
-      invitationId: id
+    // The row may also disappear between the two checks.
+    const decline = replayShieldNotFound(
+      await checks.declineInvitation({ userEmail, invitationId: id }),
+      'INVITATION_NOT_FOUND'
+    )
+    if (decline.status === 'consume') return decline.result
+
+    const caller = await db.query.user.findFirst({
+      where: eq(user.id, userId),
+      columns: { emailVerified: true }
     })
-    if (!decline.ok) return fail(decline.code)
+    if (!canClaimInvitations(caller)) return fail('EMAIL_NOT_VERIFIED')
 
     await db.delete(invitations).where(eq(invitations.id, id))
     return ok

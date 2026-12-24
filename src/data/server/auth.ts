@@ -1,6 +1,9 @@
 import { db } from '@/data/server'
 import * as schema from '@/data/server/db-schema'
-import { backfillPendingInvitationsForUser } from '@/data/server/invitations/backfill'
+import { APPLE_CLIENT_IDS } from '@/data/server/account/apple-client-ids'
+import { provisionAccount } from '@/data/server/account/provision-account'
+import { describeServerError } from '@/data/server/describe-server-error'
+import { consumeRateLimit } from '@/data/server/rate-limit'
 import { env } from '@/env'
 import { DEFAULT_LOCAL_API_URL } from '@/lib/config/const'
 import { expo } from '@better-auth/expo'
@@ -31,6 +34,19 @@ function getAuthBaseUrl(): string | DynamicBaseURLConfig {
   )
 }
 
+// Better Auth counts per address and requested path before it knows whether the
+// path exists, so made-up paths have to share one row.
+const SEPARATELY_LIMITED_PATHS = [
+  '/sign-in/social',
+  '/sign-in/email',
+  '/sign-up/email'
+]
+
+function rateLimitKey(addressAndPath: string): string {
+  const [address, path] = addressAndPath.split('|')
+  return `auth:${address}|${SEPARATELY_LIMITED_PATHS.includes(path) ? path : 'other'}`
+}
+
 const authBaseUrl = getAuthBaseUrl()
 
 export const auth = betterAuth({
@@ -51,43 +67,76 @@ export const auth = betterAuth({
     },
     deferSessionRefresh: true
   },
+  // The app only uses Sign in with Apple's native ID token flow, never the
+  // browser redirect this endpoint serves.
+  disabledPaths: ['/expo-authorization-proxy'],
+  rateLimit: {
+    // The default depends on NODE_ENV, which the hosted worker may not set.
+    enabled: !__DEV__,
+    // API routes run on isolates that share no memory, so count in Postgres.
+    customStorage: {
+      async consume(key, { window, max }) {
+        const allowed = await consumeRateLimit(db, {
+          key: rateLimitKey(key),
+          limit: max,
+          windowMs: window * 1000
+        })
+        return { allowed, retryAfter: allowed ? null : window }
+      }
+    },
+    customRules: { '/get-session': false }
+  },
+  advanced: {
+    // EAS Hosting sets X-Real-IP itself; X-Forwarded-For can come from the caller.
+    ipAddress: { ipAddressHeaders: ['x-real-ip'] }
+  },
+  logger: {
+    log(level, message, ...details) {
+      console[level](
+        '[auth]',
+        ...[message, ...details].map(describeServerError)
+      )
+    }
+  },
+  // Otherwise the router prints the raw error, query parameters included.
+  // `handleAuthRequest` logs it instead.
+  onAPIError: { throw: true },
   emailAndPassword: {
-    enabled: true,
+    // Emails are never verified, so password accounts are for local work only.
+    enabled: __DEV__,
     autoSignIn: true,
     minPasswordLength: 8,
     maxPasswordLength: 128
   },
-  account: {
-    skipStateCookieCheck: true
-  },
   socialProviders: {
     apple: {
-      clientId: 'com.devnazar.svitlo',
-      audience: [
-        'com.devnazar.svitlo',
-        'com.devnazar.svitlo.dev',
-        'com.devnazar.svitlo.preview'
-      ]
+      clientId: APPLE_CLIENT_IDS[0],
+      audience: [...APPLE_CLIENT_IDS]
     }
   },
   databaseHooks: {
-    user: {
+    session: {
       create: {
-        after: async user => {
-          await db.insert(schema.organizations).values({
-            id: crypto.randomUUID(),
-            name: 'Default',
-            adminUserId: user.id,
-            createdAt: new Date()
-          })
-
-          await backfillPendingInvitationsForUser(db, user)
+        // On sign-in rather than on user creation: neon-http has no interactive
+        // transactions, so a failed sign-up can leave a user row behind, and the
+        // next sign-in has to finish the job.
+        before: async ({ userId }) => {
+          await provisionAccount(db, userId)
         }
       }
     }
   },
   plugins: [expo()]
 })
+
+export async function handleAuthRequest(request: Request): Promise<Response> {
+  try {
+    return await auth.handler(request)
+  } catch (error) {
+    console.error('[auth] request failed:', describeServerError(error))
+    return Response.json({ message: 'Internal server error' }, { status: 500 })
+  }
+}
 
 function getTrustedOrigins(baseUrl: string | DynamicBaseURLConfig) {
   const trustedOrigins = new Set<string>(['https://appleid.apple.com'])
@@ -99,7 +148,7 @@ function getTrustedOrigins(baseUrl: string | DynamicBaseURLConfig) {
   trustedOrigins.add(`${APP_SCHEME}://`)
   trustedOrigins.add(`${APP_SCHEME}://*`)
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (__DEV__) {
     trustedOrigins.add('exp://')
     trustedOrigins.add('exp://**')
     trustedOrigins.add(DEFAULT_LOCAL_API_URL)

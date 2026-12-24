@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { Button } from 'heroui-native'
 import { useRef, useState } from 'react'
-import { Pressable, Text, TextInput, View } from 'react-native'
+import { Pressable, Text, type TextInputInstance, View } from 'react-native'
 
 import { FormError } from '@/components/form-error'
 import { FormField } from '@/components/form/form-field'
@@ -9,6 +9,7 @@ import { KeyboardAwareScrollView } from '@/components/uniwind'
 import { signInSchema, signUpSchema } from '@/data/shared/validation'
 import { fail, ok } from '@/data/shared/result'
 import { authClient } from '@/lib/auth/auth-client'
+import { callAuth } from '@/lib/auth/call-auth'
 import { type BuildResult, useForm, validateWithZod } from '@/lib/hooks/forms'
 import { useTranslation } from '@/lib/i18n'
 
@@ -28,9 +29,9 @@ export default function EmailAuthScreen() {
   const { t } = useTranslation()
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in')
 
-  const emailRef = useRef<TextInput>(null)
-  const passwordRef = useRef<TextInput>(null)
-  const confirmPasswordRef = useRef<TextInput>(null)
+  const emailRef = useRef<TextInputInstance>(null)
+  const passwordRef = useRef<TextInputInstance>(null)
+  const confirmPasswordRef = useRef<TextInputInstance>(null)
 
   const isSignUp = mode === 'sign-up'
 
@@ -66,22 +67,22 @@ export default function EmailAuthScreen() {
         }
       },
       mutate: async input => {
-        const res =
+        const result = await callAuth<unknown>(() =>
           input.kind === 'sign-up'
-            ? await authClient.signUp.email({
+            ? authClient.signUp.email({
                 name: input.name,
                 email: input.email,
                 password: input.password
               })
-            : await authClient.signIn.email({
+            : authClient.signIn.email({
                 email: input.email,
                 password: input.password
               })
-        if (res.error)
-          return fail('AUTH_FAILED', {
-            message: res.error.message ?? t('auth.somethingWentWrong')
-          })
-        return ok
+        )
+        if (result.ok) return ok
+        return fail('AUTH_FAILED', {
+          message: result.serverMessage ?? result.message
+        })
       },
       onSuccess: () => router.back()
     })
@@ -149,7 +150,9 @@ export default function EmailAuthScreen() {
             }
             secureTextEntry
             autoCapitalize="none"
-            textContentType={isSignUp ? 'newPassword' : 'password'}
+            // This form exists only in development builds. With a password type,
+            // iOS suggests a strong password, which swallows typed text.
+            textContentType="oneTimeCode"
             returnKeyType={isSignUp ? 'next' : 'done'}
             onSubmitEditing={() =>
               isSignUp ? confirmPasswordRef.current?.focus() : submit()
@@ -165,7 +168,7 @@ export default function EmailAuthScreen() {
               placeholder={t('auth.confirmPasswordPlaceholder')}
               secureTextEntry
               autoCapitalize="none"
-              textContentType="newPassword"
+              textContentType="oneTimeCode"
               returnKeyType="done"
               onSubmitEditing={submit}
             />

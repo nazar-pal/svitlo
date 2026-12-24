@@ -1,6 +1,5 @@
 import * as invitationsD from '@/data/shared/invitations/decisions'
 import * as membersD from '@/data/shared/members/decisions'
-import * as sessionsD from '@/data/shared/sessions/decisions'
 import type { Decision, PolicyView } from '@/data/shared/facts/port'
 import {
   useDecision,
@@ -39,7 +38,7 @@ export function usePolicy<Args, Facts, R extends PolicyResult>(
   return useDecision(decision, args, reactiveRegistry)
 }
 
-// Only domains with reactive UI gates are exposed here. Generators,
+// Only domains with reactive UI gates are exposed here. Generators, sessions,
 // assignments, maintenance, and organizations are mutation-only today —
 // no screen gates on them reactively, so exposing them would be dead code.
 // (Domains are exposed whole, so some decisions inside these namespaces
@@ -47,7 +46,6 @@ export function usePolicy<Args, Facts, R extends PolicyResult>(
 // Mutation paths consume those checks via `MutationContext.checks` (see
 // `mutations/context.ts`) instead.
 export const policies = {
-  sessions: sessionsD,
   members: membersD,
   invitations: invitationsD
 }

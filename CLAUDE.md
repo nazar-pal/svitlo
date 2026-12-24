@@ -34,7 +34,7 @@ This is an Expo project with two completely separate platform targets:
 
 3-layer validation for offline-first correctness:
 
-1. **Client Zod schemas** (`src/data/client/validation/`) — field-level constraints, immediate UX feedback
+1. **Client Zod schemas** (`src/data/shared/validation/`) — field-level constraints, immediate UX feedback
 2. **Client mutations** (`src/data/client/mutations/`) — authorization, FK existence checks, cross-table business rules
 3. **PostgreSQL constraints + triggers** (`src/data/server/db-schema/`, migrations) — final safety net, enforced even if client validation is bypassed
 
@@ -44,6 +44,12 @@ Redundancy between layers is intentional: client validates for UX, server enforc
 
 - `gh` CLI is installed and available
 - Use `knip` to remove unused code when making large changes
+- `bun run test:unit <file>` and `bun run test:integration <file>` run one test file
+- Checks on a simulator (Maestro flows, fault scenarios, the local backend in Docker) are described in `.maestro/README.md`
+
+## Known limitations
+
+`docs/known-limitations.md` lists behaviours that were reviewed and left as they are on purpose. Don't report or fix one again unless the condition it names has come true.
 
 <!-- HEROUI-NATIVE-AGENTS-MD-START -->
 

@@ -7,6 +7,7 @@ import { leaveOrganization } from '@/data/client/mutations'
 import { getOrganization } from '@/data/client/queries'
 import { runMutation } from '@/lib/alerts'
 import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
+import { useSingleFlight } from '@/lib/hooks/use-single-flight'
 import { useTranslation } from '@/lib/i18n'
 import { useLocalUserId } from '@/lib/powersync'
 
@@ -24,6 +25,7 @@ export function LeaveOrgDialog({
   const { t } = useTranslation()
   const userId = useLocalUserId()
   const { toast } = useToast()
+  const { run, isPending } = useSingleFlight()
   const { data: orgs } = useDrizzleQuery(
     orgId ? getOrganization(orgId) : undefined
   )
@@ -55,7 +57,11 @@ export function LeaveOrgDialog({
       <Dialog.Portal>
         <BlurDialogOverlay />
         <Dialog.Content>
-          <Dialog.Close variant="ghost" className="self-end" />
+          <Dialog.Close
+            variant="ghost"
+            className="self-end"
+            aria-label={t('common.close')}
+          />
           <View className="gap-5">
             <View className="gap-1.5">
               <Dialog.Title>{t('organization.leaveOrg')}</Dialog.Title>
@@ -68,7 +74,12 @@ export function LeaveOrgDialog({
               <Button variant="ghost" size="sm" onPress={onClose}>
                 {t('common.cancel')}
               </Button>
-              <Button variant="danger" size="sm" onPress={handleLeave}>
+              <Button
+                variant="danger"
+                size="sm"
+                isDisabled={isPending}
+                onPress={() => void run(handleLeave)}
+              >
                 {t('drawer.leave')}
               </Button>
             </View>

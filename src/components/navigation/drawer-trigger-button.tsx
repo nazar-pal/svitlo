@@ -1,4 +1,4 @@
-import { DrawerActions } from '@react-navigation/native'
+import { DrawerActions } from 'expo-router/react-navigation'
 import { Host, Button as SwiftButton } from '@expo/ui/swift-ui'
 import { labelStyle } from '@expo/ui/swift-ui/modifiers'
 import { useNavigation } from 'expo-router'

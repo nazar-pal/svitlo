@@ -1,4 +1,5 @@
-import { Button, Dialog } from 'heroui-native'
+import { randomUUID } from 'expo-crypto'
+import { Button, Dialog, useToast } from 'heroui-native'
 import { View } from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 
@@ -10,6 +11,7 @@ import { createOrganization } from '@/data/client/mutations'
 import { insertOrganizationSchema } from '@/data/shared/validation'
 import { useForm, validateWithZod } from '@/lib/hooks/forms'
 import { useTranslation } from '@/lib/i18n'
+import { useSelectedOrg } from '@/lib/organization/use-selected-org'
 import { useLocalUser } from '@/lib/powersync'
 
 interface CreateOrgDialogProps {
@@ -18,7 +20,19 @@ interface CreateOrgDialogProps {
 }
 
 export function CreateOrgDialog({ isOpen, onClose }: CreateOrgDialogProps) {
+  const { t } = useTranslation()
   const localUser = useLocalUser()
+  const { toast } = useToast()
+  // Read here because portal children render outside SelectedOrgProvider.
+  const { setSelectedOrgId } = useSelectedOrg()
+
+  function handleCreated(org: { id: string; name: string }) {
+    setSelectedOrgId(org.id)
+    toast.show({
+      variant: 'success',
+      label: t('organization.orgCreated', { name: org.name })
+    })
+  }
 
   return (
     <Dialog
@@ -30,7 +44,11 @@ export function CreateOrgDialog({ isOpen, onClose }: CreateOrgDialogProps) {
       <Dialog.Portal>
         <BlurDialogOverlay />
         {localUser ? (
-          <DialogBody userId={localUser.id} onClose={onClose} />
+          <DialogBody
+            userId={localUser.id}
+            onCreated={handleCreated}
+            onClose={onClose}
+          />
         ) : null}
       </Dialog.Portal>
     </Dialog>
@@ -39,9 +57,11 @@ export function CreateOrgDialog({ isOpen, onClose }: CreateOrgDialogProps) {
 
 function DialogBody({
   userId,
+  onCreated,
   onClose
 }: {
   userId: string
+  onCreated: (org: { id: string; name: string }) => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -49,7 +69,12 @@ function DialogBody({
   const { submit, formError, isSubmitting, bind, form } = useForm({
     initial: { name: '' },
     build: values => validateWithZod(insertOrganizationSchema, values),
-    mutate: input => createOrganization(userId, input),
+    mutate: async input => {
+      const id = randomUUID()
+      const result = await createOrganization(userId, id, input)
+      if (result.ok) onCreated({ id, name: input.name })
+      return result
+    },
     onSuccess: () => close()
   })
 
@@ -63,7 +88,11 @@ function DialogBody({
   return (
     <KeyboardAvoidingView behavior="padding">
       <Dialog.Content>
-        <Dialog.Close variant="ghost" className="self-end" />
+        <Dialog.Close
+          variant="ghost"
+          className="self-end"
+          aria-label={t('common.close')}
+        />
         <View className="gap-5">
           <View className="gap-1.5">
             <Dialog.Title>{t('screens.newOrganization')}</Dialog.Title>

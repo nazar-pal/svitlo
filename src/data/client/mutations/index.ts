@@ -58,5 +58,3 @@ export const {
 } = maintenance
 export const { removeMember, leaveOrganization } = members
 export const { assignUserToGenerator, unassignUserFromGenerator } = assignments
-
-export { type MutationResult } from '@/data/shared/result'

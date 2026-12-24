@@ -14,9 +14,9 @@ export interface MemberRef {
 }
 
 // Both lifecycle policies surface the resolved `member` + `adminUserId` on
-// success so callers can drive `transferAssignmentsAndRemoveMember`
-// without null-guarding the fact payload a second time. Follows the
-// precedent set by `acceptInvitationPolicy` / `deleteOrganizationPolicy`.
+// success so callers can transfer the assignments and delete the membership
+// without null-guarding the facts a second time. Follows the precedent set
+// by `acceptInvitationPolicy` / `deleteOrganizationPolicy`.
 export type MemberLifecycleResult =
   | { ok: true; member: MemberRef; adminUserId: string }
   | Exclude<PolicyResult, { ok: true }>
@@ -43,49 +43,4 @@ export const leaveOrganizationPolicy = (facts: {
   if (!facts.member) return fail('NOT_MEMBER_OF_ORG')
   if (!facts.adminUserId) return fail('ORGANIZATION_NOT_FOUND')
   return { ok: true, member: facts.member, adminUserId: facts.adminUserId }
-}
-
-// Spec §4.5: assignments must transfer to admin before membership deletion.
-// Used by both the client mutation and the server handler — the write port
-// is side-specific but the run loop is shared.
-
-export interface MemberWritePort {
-  listAssignmentsForMemberInOrg(
-    userId: string,
-    organizationId: string
-  ): Promise<readonly { generatorId: string }[]>
-
-  reassignGeneratorAssignment(params: {
-    generatorId: string
-    fromUserId: string
-    toUserId: string
-    assignedAt: Date
-  }): Promise<void>
-
-  deleteMembership(membershipId: string): Promise<void>
-}
-
-export async function transferAssignmentsAndRemoveMember(
-  port: MemberWritePort,
-  params: {
-    member: MemberRef
-    adminUserId: string
-    now: Date
-  }
-): Promise<void> {
-  const assignments = await port.listAssignmentsForMemberInOrg(
-    params.member.userId,
-    params.member.organizationId
-  )
-
-  for (const a of assignments) {
-    await port.reassignGeneratorAssignment({
-      generatorId: a.generatorId,
-      fromUserId: params.member.userId,
-      toUserId: params.adminUserId,
-      assignedAt: params.now
-    })
-  }
-
-  await port.deleteMembership(params.member.id)
 }

@@ -52,3 +52,13 @@ export const canAccessGeneratorFact = (
     fact?.orgAdminUserId ?? null,
     fact?.hasAssignment ?? false
   )
+
+// Runs and maintenance records may only be edited or deleted by the person
+// who logged them or by the org admin. `ownerUserId` is null when the row is
+// missing; a missing generator fact fails closed for everyone but the owner.
+export const isOwnerOrGeneratorAdmin = (
+  userId: string,
+  ownerUserId: string | null,
+  fact: GeneratorAuthzFact | null | undefined
+): boolean =>
+  ownerUserId === userId || isOrgAdmin(userId, fact?.orgAdminUserId ?? null)

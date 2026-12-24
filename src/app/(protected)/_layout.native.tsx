@@ -1,5 +1,5 @@
 import { isLiquidGlassAvailable } from 'expo-glass-effect'
-import { Stack, type StackScreenProps } from 'expo-router'
+import { Stack, type NativeStackNavigationOptions } from 'expo-router'
 import React from 'react'
 
 import { ModalCloseButton } from '@/components/navigation/modal-close-button'
@@ -8,6 +8,12 @@ import { useAuthSession } from '@/lib/auth/session'
 import { useTranslation } from '@/lib/i18n'
 import { SelectedOrgProvider } from '@/lib/organization/use-selected-org'
 import { PowerSyncProvider } from '@/lib/powersync'
+
+// Puts the home screen behind a sheet that a deep link opens first, so saving,
+// deleting and swiping down have a screen to go back to.
+export const unstable_settings = {
+  anchor: '(drawer)'
+}
 
 const glassAvailable = isLiquidGlassAvailable()
 
@@ -19,13 +25,13 @@ const formSheetOptions = {
     ? { headerTransparent: true }
     : { headerBlurEffect: 'systemMaterial' }),
   headerLeft: () => <ModalCloseButton />
-} satisfies StackScreenProps['options']
+} satisfies NativeStackNavigationOptions
 
 const compactSheetOptions = {
   ...formSheetOptions,
   sheetAllowedDetents: [0.5, 1.0],
   sheetExpandsWhenScrolledToEdge: true
-} satisfies StackScreenProps['options']
+} satisfies NativeStackNavigationOptions
 
 const halfSheetOptions = {
   presentation: 'formSheet',
@@ -36,7 +42,7 @@ const halfSheetOptions = {
   ...(glassAvailable
     ? { headerTransparent: true }
     : { headerBlurEffect: 'systemMaterial' })
-} satisfies StackScreenProps['options']
+} satisfies NativeStackNavigationOptions
 
 export default function ProtectedLayout() {
   const { identity } = useAuthSession()
@@ -48,6 +54,8 @@ export default function ProtectedLayout() {
     <PowerSyncProvider userId={identity.userId}>
       <SelectedOrgProvider>
         <ReAuthBanner />
+        {/* A form whose row id is a query parameter needs dangerouslySingular:
+            without it, a link to another row changes the row under the open form. */}
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(drawer)" />
           <Stack.Screen name="re-auth" options={{ presentation: 'modal' }} />
@@ -89,6 +97,7 @@ export default function ProtectedLayout() {
           />
           <Stack.Screen
             name="generator/[id]/edit-template"
+            dangerouslySingular={(_, params) => String(params.templateId)}
             options={{
               ...formSheetOptions,
               title: t('screens.editTask')
@@ -100,6 +109,7 @@ export default function ProtectedLayout() {
           />
           <Stack.Screen
             name="generator/[id]/record-maintenance"
+            dangerouslySingular={(_, params) => String(params.templateId)}
             options={{
               ...compactSheetOptions,
               title: t('screens.recordMaintenance')
@@ -107,6 +117,7 @@ export default function ProtectedLayout() {
           />
           <Stack.Screen
             name="activity/edit-session"
+            dangerouslySingular={(_, params) => String(params.sessionId)}
             options={{
               ...compactSheetOptions,
               title: t('screens.editRun')
@@ -114,6 +125,7 @@ export default function ProtectedLayout() {
           />
           <Stack.Screen
             name="activity/edit-maintenance"
+            dangerouslySingular={(_, params) => String(params.recordId)}
             options={{
               ...compactSheetOptions,
               title: t('screens.editMaintenance')

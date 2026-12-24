@@ -1,16 +1,15 @@
 import { eq } from 'drizzle-orm'
 
 import { maintenanceRecords } from '@/data/server/db-schema'
-import type * as authzPolicy from '@/data/shared/authz/policy'
-import type { RecordRef } from '@/data/shared/maintenance'
 
-import { isOwnerOrGeneratorAdmin } from './checks'
 import { replayShieldNotFound } from './replay'
 import { transformSyncRow } from '../transform'
 import {
+  earlierOf,
   fail,
   isParseableDateString,
   ok,
+  withClockSkew,
   type Insert,
   type TableHandler
 } from './types'
@@ -36,7 +35,11 @@ export const handleMaintenanceRecords: TableHandler = async ctx => {
       .values({
         ...values,
         id,
-        performedByUserId: userId
+        performedByUserId: userId,
+        // A record dated in the future would hide overdue maintenance.
+        ...(values.performedAt && {
+          performedAt: earlierOf(values.performedAt, ctx.now())
+        })
       } as Insert<typeof maintenanceRecords>)
       .onConflictDoNothing()
     return ok
@@ -49,15 +52,6 @@ export const handleMaintenanceRecords: TableHandler = async ctx => {
     )
     if (shielded.status === 'consume') return shielded.result
 
-    const record = shielded.data.facts.record
-    if (!record) return fail('Record not found')
-    const allowed = isOwnerOrGeneratorAdmin({
-      userId,
-      ownerUserId: record.performedByUserId,
-      generatorFact: shielded.data.facts.authzGenerator
-    })
-    if (!allowed) return fail('Can only delete your own maintenance records')
-
     await db.delete(maintenanceRecords).where(eq(maintenanceRecords.id, id))
     return ok
   }
@@ -68,51 +62,28 @@ export const handleMaintenanceRecords: TableHandler = async ctx => {
     //   performedAt edit → { performed_at, notes? } from EditMaintenanceScreen
     // `performed_at` presence picks the richer rule (`updateRecord` enforces
     // the future-date check); plain notes edits keep using `deleteRecord`,
-    // whose policy is the exact "row exists + caller has access" gate we
+    // whose policy is the exact "row exists + caller may change it" gate we
     // need without dragging an irrelevant `performedAt` arg through.
     const fields: Partial<Insert<typeof maintenanceRecords>> = {}
     if ('notes' in data)
       fields.notes = data.notes == null ? null : String(data.notes)
 
-    // Both branches hand back the same fact bundle, kept whole so the
-    // `record` fed to the owner check and the `authzGenerator` backing its
-    // admin fallback provably come from the same decision result.
-    let facts: {
-      record: RecordRef | null
-      authzGenerator?: authzPolicy.GeneratorAuthzFact | null
-    }
+    let result: Awaited<ReturnType<typeof checks.deleteRecord>>
     if ('performed_at' in data) {
       const performedAt = data.performed_at
       if (!isParseableDateString(performedAt))
         return fail('Invalid performed_at')
-      const result = await checks.updateRecord({
+      result = await checks.updateRecord({
         userId,
         recordId: id,
         performedAt,
-        now: ctx.now()
+        now: withClockSkew(ctx.now())
       })
-      if (!result.ok)
-        return fail(
-          result.code === 'RECORD_NOT_FOUND' ? 'Record not found' : result.code
-        )
-      facts = result.facts
       fields.performedAt = new Date(performedAt)
     } else {
-      const result = await checks.deleteRecord({ userId, recordId: id })
-      if (!result.ok)
-        return fail(
-          result.code === 'RECORD_NOT_FOUND' ? 'Record not found' : result.code
-        )
-      facts = result.facts
+      result = await checks.deleteRecord({ userId, recordId: id })
     }
-
-    if (!facts.record) return fail('Record not found')
-    const allowed = isOwnerOrGeneratorAdmin({
-      userId,
-      ownerUserId: facts.record.performedByUserId,
-      generatorFact: facts.authzGenerator
-    })
-    if (!allowed) return fail('Can only edit your own maintenance records')
+    if (!result.ok) return fail(result.code)
 
     if (Object.keys(fields).length > 0)
       await db

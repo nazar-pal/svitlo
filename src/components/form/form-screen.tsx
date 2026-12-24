@@ -1,17 +1,16 @@
 import { Stack } from 'expo-router'
 import type { ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
-import { KeyboardToolbar } from 'react-native-keyboard-controller'
 import type { SFSymbol } from 'sf-symbols-typescript'
 
 import { FormError } from '@/components/form-error'
+import { FormKeyboardToolbar } from '@/components/form/form-keyboard-toolbar'
 import { HeaderSubmitButton } from '@/components/navigation/header-submit-button'
 import { KeyboardAwareScrollView } from '@/components/uniwind'
 
 interface FormScreenProps {
   onSubmit: () => void | Promise<void>
   isSubmitting: boolean
-  submitDisabled?: boolean
   submitIcon?: SFSymbol
   variant?: 'default' | 'scroll' | 'long-form'
   children: ReactNode
@@ -21,13 +20,11 @@ interface FormScreenProps {
 export function FormScreen({
   onSubmit,
   isSubmitting,
-  submitDisabled,
   submitIcon,
   variant = 'default',
   children,
   formError
 }: FormScreenProps) {
-  const isDisabled = isSubmitting || submitDisabled
   const body = (
     <View className="mx-auto w-full max-w-150 gap-7">
       {children}
@@ -46,7 +43,7 @@ export function FormScreen({
             <HeaderSubmitButton
               systemImage={submitIcon}
               onPress={() => onSubmit()}
-              isDisabled={isDisabled}
+              isDisabled={isSubmitting}
             />
           )
         }}
@@ -71,7 +68,7 @@ export function FormScreen({
           {body}
         </KeyboardAwareScrollView>
       )}
-      {variant === 'long-form' ? <KeyboardToolbar /> : null}
+      {variant === 'long-form' ? <FormKeyboardToolbar /> : null}
     </>
   )
 }

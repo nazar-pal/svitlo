@@ -5,15 +5,15 @@ import { useLocalUserId } from '@/lib/powersync/use-local-user'
 export function useUserOrgs() {
   const userId = useLocalUserId()
 
-  const { data: memberOrgIds } = useDrizzleQuery(
-    userId ? getUserMemberOrgIds(userId) : undefined
-  )
+  const { data: memberOrgIds, isLoading: isMembershipLoading } =
+    useDrizzleQuery(userId ? getUserMemberOrgIds(userId) : undefined)
 
   const memberIdSet = new Set(memberOrgIds.map(m => m.organizationId))
 
-  const { data: allOrgs, isLoading: isOrgsLoading } = useDrizzleQuery(
+  const { data: allOrgs, isLoading: isAllOrgsLoading } = useDrizzleQuery(
     getAllOrganizations()
   )
+  const isOrgsLoading = isAllOrgsLoading || isMembershipLoading
 
   const userOrgs = allOrgs.filter(
     org => org.adminUserId === userId || memberIdSet.has(org.id)

@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule } from 'expo-modules-core'
+import { requireOptionalNativeModule } from 'expo'
 
 // Hide the Expo dev menu floating action button so it does not intercept
 // taps on the navigation header in iOS dev builds. The dev menu is still

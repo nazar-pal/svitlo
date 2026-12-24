@@ -1,4 +1,7 @@
-import { maintenanceSuggestionSchema } from '@/data/shared/maintenance-suggestion'
+import {
+  maintenanceSuggestionSchema,
+  sanitizeSources
+} from '@/data/shared/maintenance-suggestion'
 
 function suggestion(tasks: unknown[]) {
   return {
@@ -130,5 +133,27 @@ describe('maintenanceSuggestionSchema — taskSchema superRefine', () => {
       const paths = result.error.issues.map(i => i.path)
       expect(paths).toContainEqual(['tasks', 1, 'triggerCalendarDays'])
     }
+  })
+})
+
+describe('sanitizeSources', () => {
+  it('keeps only https links whose host is what it looks like', () => {
+    expect(
+      sanitizeSources([
+        'https://honda.com/manual.pdf',
+        'http://honda.com/',
+        'https://honda.com@evil.example/',
+        'javascript:alert(1)',
+        'Honda owner manual',
+        ''
+      ])
+    ).toEqual(['https://honda.com/manual.pdf'])
+  })
+
+  it('removes duplicates and keeps the first five', () => {
+    const urls = [1, 1, 2, 3, 4, 5, 6].map(n => `https://example.com/${n}`)
+    expect(sanitizeSources(urls)).toEqual(
+      [1, 2, 3, 4, 5].map(n => `https://example.com/${n}`)
+    )
   })
 })

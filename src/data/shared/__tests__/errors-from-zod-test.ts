@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { failFromZod, mapZodIssueToError } from '../errors-from-zod'
+import { zPositiveInt, zPositiveReal } from '../validation/helpers'
 
 function firstIssueOf(result: z.ZodSafeParseResult<unknown>): z.core.$ZodIssue {
   if (result.success) throw new Error('expected parse to fail')
@@ -36,6 +37,14 @@ describe('mapZodIssueToError', () => {
       const schema = z.string().min(1, { error: 'definitely not a code' })
       const issue = firstIssueOf(schema.safeParse(''))
       expect(mapZodIssueToError(issue)).toEqual({ code: 'MUST_NOT_BE_EMPTY' })
+    })
+
+    it.each([
+      ['zPositiveReal', zPositiveReal],
+      ['zPositiveInt', zPositiveInt]
+    ])('maps NaN in %s to MUST_BE_POSITIVE', (_name, schema) => {
+      const issue = firstIssueOf(schema.safeParse(NaN))
+      expect(mapZodIssueToError(issue)).toEqual({ code: 'MUST_BE_POSITIVE' })
     })
   })
 

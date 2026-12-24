@@ -25,7 +25,7 @@ export function StartupCoordinator({
   children
 }: StartupCoordinatorProps) {
   const [state, dispatch] = useReducer(reduce, initialState)
-  const { phase, status: sessionStatus } = useAuthSession()
+  const { phase, status: sessionStatus, discardLocalAccount } = useAuthSession()
   const status = useStatus()
 
   const isLoadingAuth = phase === 'loading'
@@ -58,21 +58,14 @@ export function StartupCoordinator({
       })
       .catch(error => {
         if (cancelled) return
-        console.error(error)
-        dispatch({
-          type: 'INIT_FAILED',
-          message: error instanceof Error ? error.message : String(error)
-        })
+        console.error('[startup] could not open the local database', error)
+        dispatch({ type: 'INIT_FAILED', failure: 'open-failed' })
       })
 
-    const timer = setTimeout(
-      () =>
-        dispatch({
-          type: 'INIT_FAILED',
-          message: 'Database initialization timed out'
-        }),
-      INITIALIZING_DB_HARD_DEADLINE_MS
-    )
+    const timer = setTimeout(() => {
+      console.error('[startup] opening the local database timed out')
+      dispatch({ type: 'INIT_FAILED', failure: 'timed-out' })
+    }, INITIALIZING_DB_HARD_DEADLINE_MS)
 
     return () => {
       cancelled = true
@@ -80,17 +73,18 @@ export function StartupCoordinator({
     }
   }, [state.phase, runtime])
 
-  // Drive connect/disconnect from session status. Same semantics as the
-  // old PowerSyncProvider effect: connect when session is valid and the DB
-  // is open; cleanup disconnects on any transition away from valid.
+  // Connect while the database is open and the session is valid. A boolean, so
+  // that moving from first-sync to ready does not reconnect.
+  const shouldConnect =
+    (state.phase === 'first-sync' || state.phase === 'ready') &&
+    sessionStatus === 'valid'
   useEffect(() => {
-    if (state.phase !== 'first-sync' && state.phase !== 'ready') return
-    if (sessionStatus !== 'valid') return
+    if (!shouldConnect) return
     runtime.connect()
     return () => {
       runtime.disconnect()
     }
-  }, [state.phase, sessionStatus, runtime])
+  }, [shouldConnect, runtime])
 
   // Advance out of first-sync once PowerSync reports its initial sync is
   // complete. `hasSynced` only matters in first-sync — the reducer ignores
@@ -101,19 +95,43 @@ export function StartupCoordinator({
     dispatch({ type: 'SYNC_COMPLETED' })
   }, [state.phase, hasSynced])
 
-  const retry = () => dispatch({ type: 'RETRY' })
+  // The stored identity outlives the database: iOS keeps keychain items when
+  // the app is deleted. With no session to download the data again and nothing
+  // stored locally, the first sync can never finish, so go to sign-in.
+  useEffect(() => {
+    if (state.phase !== 'first-sync' || sessionStatus !== 'expired') return
+
+    let cancelled = false
+    runtime
+      .hasLocalData()
+      .then(hasLocalData => {
+        if (!cancelled && !hasLocalData) return discardLocalAccount()
+      })
+      .catch(error =>
+        console.error('[startup] could not inspect the local database', error)
+      )
+    return () => {
+      cancelled = true
+    }
+  }, [state.phase, sessionStatus, runtime, discardLocalAccount])
+
+  // PowerSync opens the database once per app start and remembers the failure.
+  const retry = () =>
+    state.failure === 'open-failed'
+      ? runtime.restartApp()
+      : dispatch({ type: 'RETRY' })
 
   return (
     <StartupStateContext.Provider value={state}>
       {children}
       {state.phase === 'first-sync' ? (
-        <View style={StyleSheet.absoluteFillObject}>
+        <View style={StyleSheet.absoluteFill}>
           <InitialSyncScreen progress={downloadProgress} />
         </View>
       ) : null}
       {state.phase === 'db-failed' ? (
-        <View style={StyleSheet.absoluteFillObject}>
-          <StartupErrorScreen message={state.error?.message} onRetry={retry} />
+        <View style={StyleSheet.absoluteFill}>
+          <StartupErrorScreen onRetry={retry} />
         </View>
       ) : null}
     </StartupStateContext.Provider>

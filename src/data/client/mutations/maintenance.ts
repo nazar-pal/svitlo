@@ -14,6 +14,7 @@ import {
 } from '@/data/shared/validation'
 
 import { cascadeDelete } from './cascade'
+import { changedTime } from './changed-time'
 import type { MutationContext } from './context'
 import { defineMutation } from './pipeline'
 
@@ -85,10 +86,6 @@ export function createMaintenanceMutations(ctx: MutationContext) {
       }
     }),
 
-    // Client gates on generator access only; the server handler layers an
-    // "admin or original recorder" rule on top as defence in depth. Local
-    // optimistic deletes by non-owners will reconcile with a sync-time
-    // rejection. See `handleMaintenanceRecords` for the server check.
     deleteMaintenanceRecord: defineMutation<[string, string]>(ctx, {
       check: (c, [userId, recordId]) =>
         c.checks.maintenance.deleteRecord({ userId, recordId }),
@@ -99,10 +96,6 @@ export function createMaintenanceMutations(ctx: MutationContext) {
       }
     }),
 
-    // Client gates on generator access only; the server handler layers an
-    // "admin or original recorder" rule on top as defence in depth. Local
-    // optimistic edits by non-owners will reconcile with a sync-time
-    // rejection. See `handleMaintenanceRecords` for the server check.
     updateMaintenanceRecord: defineMutation<
       [string, string, { performedAt: string; notes: string | null }]
     >(ctx, {
@@ -114,12 +107,22 @@ export function createMaintenanceMutations(ctx: MutationContext) {
           now: c.now()
         }),
       apply: async ({ db, args: [, recordId, input] }) => {
+        const stored = await db
+          .select({
+            performedAt: maintenanceRecords.performedAt,
+            notes: maintenanceRecords.notes
+          })
+          .from(maintenanceRecords)
+          .where(eq(maintenanceRecords.id, recordId))
+          .get()
+        if (!stored) return
+
+        const performedAt = changedTime(stored.performedAt, input.performedAt)
+        if (!performedAt && stored.notes === input.notes) return
+
         await db
           .update(maintenanceRecords)
-          .set({
-            performedAt: input.performedAt,
-            notes: input.notes
-          })
+          .set({ performedAt, notes: input.notes })
           .where(eq(maintenanceRecords.id, recordId))
       }
     }),

@@ -227,7 +227,8 @@ describe('deleteMaintenanceRecordPolicy', () => {
     expect(
       deleteMaintenanceRecordPolicy({
         recordExists: false,
-        hasGeneratorAccess: true
+        hasGeneratorAccess: true,
+        isOwnerOrAdmin: true
       })
     ).toEqual({ ok: false, code: 'RECORD_NOT_FOUND' })
   })
@@ -236,7 +237,8 @@ describe('deleteMaintenanceRecordPolicy', () => {
     expect(
       deleteMaintenanceRecordPolicy({
         recordExists: true,
-        hasGeneratorAccess: false
+        hasGeneratorAccess: false,
+        isOwnerOrAdmin: true
       })
     ).toEqual({ ok: false, code: 'NOT_AUTHORIZED_FOR_GENERATOR' })
   })
@@ -245,7 +247,8 @@ describe('deleteMaintenanceRecordPolicy', () => {
     expect(
       deleteMaintenanceRecordPolicy({
         recordExists: true,
-        hasGeneratorAccess: true
+        hasGeneratorAccess: true,
+        isOwnerOrAdmin: true
       })
     ).toEqual({ ok: true })
   })
@@ -261,6 +264,7 @@ describe('updateMaintenanceRecordPolicy', () => {
       updateMaintenanceRecordPolicy({
         recordExists: false,
         hasGeneratorAccess: true,
+        isOwnerOrAdmin: true,
         ...validInput,
         now: NOW
       })
@@ -272,6 +276,7 @@ describe('updateMaintenanceRecordPolicy', () => {
       updateMaintenanceRecordPolicy({
         recordExists: true,
         hasGeneratorAccess: false,
+        isOwnerOrAdmin: true,
         ...validInput,
         now: NOW
       })
@@ -283,6 +288,7 @@ describe('updateMaintenanceRecordPolicy', () => {
       updateMaintenanceRecordPolicy({
         recordExists: true,
         hasGeneratorAccess: true,
+        isOwnerOrAdmin: true,
         performedAt: '2026-04-10T15:00:00.000Z',
         now: NOW
       })
@@ -294,9 +300,35 @@ describe('updateMaintenanceRecordPolicy', () => {
       updateMaintenanceRecordPolicy({
         recordExists: true,
         hasGeneratorAccess: true,
+        isOwnerOrAdmin: true,
         ...validInput,
         now: NOW
       })
     ).toEqual({ ok: true })
+  })
+})
+
+describe("someone else's maintenance record", () => {
+  const facts = {
+    recordExists: true,
+    hasGeneratorAccess: true,
+    isOwnerOrAdmin: false
+  }
+
+  it('cannot be deleted', () => {
+    expect(deleteMaintenanceRecordPolicy(facts)).toEqual({
+      ok: false,
+      code: 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY'
+    })
+  })
+
+  it('cannot be edited', () => {
+    expect(
+      updateMaintenanceRecordPolicy({
+        ...facts,
+        performedAt: '2026-04-10T10:00:00.000Z',
+        now: NOW
+      })
+    ).toEqual({ ok: false, code: 'ONLY_OWNER_OR_ADMIN_CAN_MODIFY' })
   })
 })

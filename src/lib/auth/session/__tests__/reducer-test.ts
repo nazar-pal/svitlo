@@ -115,14 +115,16 @@ describe('reduce', () => {
   })
 
   describe('CLEARED', () => {
-    it('drops identity, stays bootstrapped, and resets status to unknown', () => {
+    it('drops identity and session, stays bootstrapped, and resets status to unknown', () => {
       const before = state({
         identity: identity('user-1'),
         identityBootstrapped: true,
+        session: sessionNamed('Alice'),
         status: 'valid'
       })
       const next = reduce(before, { type: 'CLEARED' })
       expect(next.identity).toBeNull()
+      expect(next.session).toBeNull()
       expect(next.identityBootstrapped).toBe(true)
       expect(next.status).toBe('unknown')
     })

@@ -1,12 +1,26 @@
 import { act, renderHook } from '@testing-library/react-native'
 import React from 'react'
 
+import { useAuthSession } from '@/lib/auth/session'
+
 import { createSyncOutbox } from '../sync-outbox'
 import {
   SyncOutboxProvider,
   useSyncOutbox,
   useSyncRejections
 } from '../sync-outbox-context'
+
+jest.mock('@/lib/auth/session', () => ({ useAuthSession: jest.fn() }))
+const useAuthSessionMock = useAuthSession as jest.Mock
+
+beforeEach(() => useAuthSessionMock.mockReturnValue({ phase: 'authenticated' }))
+
+const rejection = {
+  table: 'generators',
+  op: 'insert' as const,
+  id: 'g1',
+  reason: 'FK violation'
+}
 
 function wrap(outbox: ReturnType<typeof createSyncOutbox>) {
   return function Wrapper({ children }: { children: React.ReactNode }) {
@@ -15,21 +29,21 @@ function wrap(outbox: ReturnType<typeof createSyncOutbox>) {
 }
 
 describe('useSyncOutbox', () => {
-  it('throws when used outside a SyncOutboxProvider', () => {
+  it('throws when used outside a SyncOutboxProvider', async () => {
     const consoleErrorSpy = jest
       .spyOn(console, 'error')
       .mockImplementation(() => {})
 
-    expect(() => renderHook(() => useSyncOutbox())).toThrow(
+    await expect(renderHook(() => useSyncOutbox())).rejects.toThrow(
       'useSyncOutbox must be used inside SyncOutboxProvider'
     )
 
     consoleErrorSpy.mockRestore()
   })
 
-  it('returns the outbox instance provided to the provider', () => {
+  it('returns the outbox instance provided to the provider', async () => {
     const outbox = createSyncOutbox({ now: () => 1 })
-    const { result } = renderHook(() => useSyncOutbox(), {
+    const { result } = await renderHook(() => useSyncOutbox(), {
       wrapper: wrap(outbox)
     })
     expect(result.current).toBe(outbox)
@@ -37,15 +51,15 @@ describe('useSyncOutbox', () => {
 })
 
 describe('useSyncRejections', () => {
-  it('re-renders with the latest rejections after recordRejection', () => {
+  it('re-renders with the latest rejections after recordRejection', async () => {
     const outbox = createSyncOutbox({ now: () => 42 })
-    const { result } = renderHook(() => useSyncRejections(), {
+    const { result } = await renderHook(() => useSyncRejections(), {
       wrapper: wrap(outbox)
     })
 
     expect(result.current).toEqual([])
 
-    act(() =>
+    await act(() =>
       outbox.recordRejection({
         table: 'generator',
         op: 'insert',
@@ -65,23 +79,23 @@ describe('useSyncRejections', () => {
     ])
   })
 
-  it('returns a stable reference across renders when nothing changed', () => {
+  it('returns a stable reference across renders when nothing changed', async () => {
     const outbox = createSyncOutbox({ now: () => 1 })
-    const { result, rerender } = renderHook(() => useSyncRejections(), {
+    const { result, rerender } = await renderHook(() => useSyncRejections(), {
       wrapper: wrap(outbox)
     })
     const first = result.current
-    rerender({})
+    await rerender({})
     expect(result.current).toBe(first)
   })
 
-  it('returns a new reference after clear()', () => {
+  it('returns a new reference after clear()', async () => {
     const outbox = createSyncOutbox({ now: () => 1 })
-    const { result } = renderHook(() => useSyncRejections(), {
+    const { result } = await renderHook(() => useSyncRejections(), {
       wrapper: wrap(outbox)
     })
 
-    act(() =>
+    await act(() =>
       outbox.recordRejection({
         table: 'generator',
         op: 'insert',
@@ -91,8 +105,54 @@ describe('useSyncRejections', () => {
     )
     const populated = result.current
 
-    act(() => outbox.clear())
+    await act(() => outbox.clear())
     expect(result.current).not.toBe(populated)
     expect(result.current).toEqual([])
+  })
+})
+
+describe('SyncOutboxProvider', () => {
+  it('keeps rejections while signed in, even with an expired session', async () => {
+    const outbox = createSyncOutbox()
+    outbox.recordRejection(rejection)
+    useAuthSessionMock.mockReturnValue({
+      phase: 'authenticated',
+      status: 'expired'
+    })
+
+    const { result } = await renderHook(() => useSyncRejections(), {
+      wrapper: wrap(outbox)
+    })
+    expect(result.current).toHaveLength(1)
+  })
+
+  it('clears rejections on sign-out so the next account does not see them', async () => {
+    const outbox = createSyncOutbox()
+    outbox.recordRejection(rejection)
+    const { result, rerender } = await renderHook(() => useSyncRejections(), {
+      wrapper: wrap(outbox)
+    })
+    expect(result.current).toHaveLength(1)
+
+    useAuthSessionMock.mockReturnValue({ phase: 'anonymous' })
+    await rerender({})
+
+    expect(result.current).toEqual([])
+    expect(createSyncOutbox().getRejections()).toEqual([])
+  })
+
+  it('keeps the restored rejections while the account is still loading', async () => {
+    createSyncOutbox().recordRejection(rejection)
+    useAuthSessionMock.mockReturnValue({ phase: 'loading' })
+
+    const outbox = createSyncOutbox()
+    const { result, rerender } = await renderHook(() => useSyncRejections(), {
+      wrapper: wrap(outbox)
+    })
+    useAuthSessionMock.mockReturnValue({ phase: 'authenticated' })
+    await rerender({})
+
+    expect(result.current).toHaveLength(1)
+    expect(createSyncOutbox().getRejections()).toHaveLength(1)
   })
 })

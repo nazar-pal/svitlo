@@ -1,5 +1,5 @@
 import { isLiquidGlassAvailable } from 'expo-glass-effect'
-import { NativeTabs } from 'expo-router/unstable-native-tabs'
+import { NativeTabs } from 'expo-router/native-tabs'
 import { useThemeColor } from 'heroui-native'
 import { DynamicColorIOS, processColor } from 'react-native'
 
@@ -7,7 +7,7 @@ import { InvitationWatcher } from '@/components/invitation-watcher'
 import { useTranslation } from '@/lib/i18n'
 
 export const unstable_settings = {
-  initialRouteName: '(home)'
+  anchor: '(home)'
 }
 
 export default function AppTabs() {
@@ -59,10 +59,7 @@ export default function AppTabs() {
           <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" />
         </NativeTabs.Trigger>
 
-        <NativeTabs.Trigger
-          name="members"
-          role={isLiquidGlassAvailable() ? 'search' : undefined}
-        >
+        <NativeTabs.Trigger name="members">
           <NativeTabs.Trigger.Label selectedStyle={{ color: accentColor }}>
             {t('tabs.members')}
           </NativeTabs.Trigger.Label>

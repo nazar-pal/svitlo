@@ -1,0 +1,45 @@
+appId: com.devnazar.svitlo.dev
+
+tags:
+  - account
+
+---
+# Delete Account E2E Test
+# Verifies: deleting the account signs the user out, and the old credentials no
+# longer work.
+
+- runFlow: ../../subflows/setup-signed-in-user.yaml
+- runFlow: ../../subflows/create-test-generator.yaml
+
+- tapOn:
+    id: 'drawer-toggle'
+- extendedWaitUntil:
+    visible:
+      id: 'drawer-delete-account'
+    timeout: 30000
+- tapOn:
+    id: 'drawer-delete-account'
+- extendedWaitUntil:
+    visible: 'Delete your account\?'
+    timeout: 30000
+- takeScreenshot: delete-account-confirm
+# The drawer link behind the dialog has the same text
+- tapOn:
+    text: 'Delete Account'
+    above: 'Cancel'
+- extendedWaitUntil:
+    visible:
+      id: 'sign-in-email-link'
+    timeout: 60000
+
+- tapOn:
+    id: 'sign-in-email-link'
+- tapOn:
+    id: 'email-auth-email-input'
+- inputText: ${output.email}
+- pressKey: Enter
+- inputText: ${E2E_TEST_PASSWORD || 'TestPass123!'}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: '.*Invalid email or password.*'
+    timeout: 30000

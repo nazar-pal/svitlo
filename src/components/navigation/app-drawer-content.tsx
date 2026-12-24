@@ -1,12 +1,12 @@
-import { type DrawerContentComponentProps } from '@react-navigation/drawer'
+import { type DrawerContentComponentProps } from 'expo-router/drawer'
 import { ScrollView } from 'react-native'
 
 import { SafeAreaView } from '@/components/uniwind'
 
 import { DrawerFooter } from './drawer-footer'
 import { DrawerHeader } from './drawer-header'
-import { DrawerInvitationsSection } from './drawer-invitations-section'
 import { DrawerOrgSection } from './drawer-org-section'
+import { PendingInvitationsSection } from './pending-invitations-section'
 
 export function AppDrawerContent(props: DrawerContentComponentProps) {
   return (
@@ -18,7 +18,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
         showsVerticalScrollIndicator={false}
       >
         <DrawerOrgSection navigation={props.navigation} />
-        <DrawerInvitationsSection />
+        <PendingInvitationsSection />
       </ScrollView>
       <DrawerFooter />
     </SafeAreaView>

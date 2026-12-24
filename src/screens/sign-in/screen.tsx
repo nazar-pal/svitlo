@@ -1,4 +1,4 @@
-import { Link, useRouter } from 'expo-router'
+import { useRouter } from 'expo-router'
 import React from 'react'
 import { Pressable, Text, View } from 'react-native'
 
@@ -36,18 +36,22 @@ export default function SignInScreen() {
         />
 
         <View className="gap-3">
-          <Text className="text-muted text-center text-sm leading-6">
-            {t('auth.agreeToPolicy')}{' '}
-            <Link
-              href="/privacy-policy"
-              className="text-foreground font-semibold"
-            >
-              {t('auth.privacyPolicy')}
-            </Link>
-            .
-          </Text>
+          {/* One link, because VoiceOver cannot focus a link inside a text. */}
+          <Pressable
+            testID="sign-in-privacy-policy"
+            accessibilityRole="link"
+            onPress={() => router.push('/privacy-policy')}
+          >
+            <Text className="text-muted text-center text-sm leading-6">
+              {t('auth.agreeToPolicy')}{' '}
+              <Text className="text-foreground font-semibold">
+                {t('auth.privacyPolicyLink')}
+              </Text>
+              .
+            </Text>
+          </Pressable>
 
-          {/* TODO: enable in production once email verification is implemented */}
+          {/* The server accepts passwords only in development. */}
           {__DEV__ && (
             <Pressable
               testID="sign-in-email-link"

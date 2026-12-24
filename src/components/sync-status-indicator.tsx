@@ -1,20 +1,17 @@
 import { useStatus } from '@powersync/react-native'
+import { useNetworkState } from 'expo-network'
 import { SymbolView } from 'expo-symbols'
 import { Spinner, useThemeColor } from 'heroui-native'
 import { Text, View } from 'react-native'
 
 import { useAuthSession } from '@/lib/auth/session'
 import { useTranslation } from '@/lib/i18n'
-import { useSyncRejections } from '@/lib/powersync/sync-outbox-context'
+import { usePendingChangesCount } from '@/lib/powersync/use-pending-changes-count'
 
 import { type SyncStateKey, deriveSyncState } from './derive-sync-state'
+import { SyncRejections } from './sync-rejections'
 
 const stateDisplay = {
-  changesNotSynced: {
-    labelKey: 'sync.changesNotSynced' as const,
-    icon: 'exclamationmark.triangle.fill' as const,
-    color: 'text-warning' as const
-  },
   syncError: {
     labelKey: 'sync.syncError' as const,
     icon: 'exclamationmark.triangle.fill' as const,
@@ -54,25 +51,29 @@ function useSyncState() {
   const { t } = useTranslation()
   const status = useStatus()
   const { status: sessionStatus } = useAuthSession()
-  const rejections = useSyncRejections()
+  const network = useNetworkState()
+  const pendingChanges = usePendingChangesCount()
 
   const { key, loading } = deriveSyncState({
+    isOnline:
+      network.isConnected !== false && network.isInternetReachable !== false,
     connected: status.connected,
     connecting: status.connecting,
-    uploading: status.dataFlowStatus?.uploading ?? false,
-    uploadError: status.dataFlowStatus?.uploadError ?? null,
-    downloadError: status.dataFlowStatus?.downloadError ?? null,
-    sessionStatus,
-    rejectionsCount: rejections.length
+    uploading: status.uploading,
+    pendingChanges,
+    uploadError: status.uploadError ?? null,
+    downloadError: status.downloadError ?? null,
+    sessionStatus
   })
 
   const display = stateDisplay[key]
-  const label =
-    key === 'changesNotSynced'
-      ? t(display.labelKey, { count: rejections.length })
-      : t(display.labelKey)
 
-  return { label, icon: display.icon, color: display.color, loading }
+  return {
+    label: t(display.labelKey),
+    icon: display.icon,
+    color: display.color,
+    loading
+  }
 }
 
 export function SyncStatusIndicator() {
@@ -91,13 +92,16 @@ export function SyncStatusIndicator() {
         : mutedColor
 
   return (
-    <View className="flex-row items-center gap-1.5">
-      {loading ? (
-        <Spinner size="sm" />
-      ) : icon ? (
-        <SymbolView name={icon} size={12} tintColor={iconTint} />
-      ) : null}
-      <Text className={`text-xs ${color}`}>{label}</Text>
+    <View className="items-center gap-1.5">
+      <View className="flex-row items-center gap-1.5">
+        {loading ? (
+          <Spinner size="sm" />
+        ) : icon ? (
+          <SymbolView name={icon} size={12} tintColor={iconTint} />
+        ) : null}
+        <Text className={`text-xs ${color}`}>{label}</Text>
+      </View>
+      <SyncRejections />
     </View>
   )
 }

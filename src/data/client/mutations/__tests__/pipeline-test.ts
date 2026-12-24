@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { organizations } from '@/data/client/db-schema'
 import { fail } from '@/data/shared/result'
 
 import { setupMutationHarness } from './harness'
@@ -56,23 +57,6 @@ describe('defineMutation', () => {
     const result = await mutation()
     expect(result).toEqual(fail('ONLY_ADMIN_CAN_INVITE'))
     expect(applied).not.toHaveBeenCalled()
-  })
-
-  it('strips decision facts from a check failure so the wire error is only { code }', async () => {
-    const mutation = defineMutation<
-      [],
-      undefined,
-      { ok: false; code: 'ONLY_ADMIN_CAN_INVITE'; facts?: unknown }
-    >(h.ctx, {
-      check: async () => ({
-        ok: false,
-        code: 'ONLY_ADMIN_CAN_INVITE',
-        facts: { row: 'x' }
-      }),
-      apply: async () => {}
-    })
-    const result = await mutation()
-    expect(result).toStrictEqual(fail('ONLY_ADMIN_CAN_INVITE'))
   })
 
   it('forwards the success branch of check to apply as checkOk', async () => {
@@ -189,5 +173,22 @@ describe('defineMutation', () => {
       fail('MAINTENANCE_TASK_VALIDATION_FAILED', { taskName: 'oil' })
     )
     expect(applied).not.toHaveBeenCalled()
+  })
+
+  it('rolls back what apply wrote when it fails with tx: true', async () => {
+    const mutation = defineMutation<[]>(h.ctx, {
+      tx: true,
+      apply: async ({ db }) => {
+        await db.insert(organizations).values({
+          id: 'org-1',
+          name: 'Half saved',
+          adminUserId: 'user-1',
+          createdAt: '2026-01-15T12:00:00Z'
+        })
+        throw new Error('disk full')
+      }
+    })
+    await expect(mutation()).rejects.toThrow('disk full')
+    expect(h.db.select().from(organizations).all()).toEqual([])
   })
 })

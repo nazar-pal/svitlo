@@ -1,0 +1,31 @@
+appId: com.devnazar.svitlo.dev
+
+tags:
+  - generators
+  - ai
+
+---
+# AI Pre-fill E2E Test
+# Verifies: the consent prompt, the pre-filled plan, and that accepting it saves
+# the tasks. Needs `bun run ai:stub`; nothing is ever sent to Google.
+
+- runFlow: ../../subflows/setup-signed-in-user.yaml
+- runFlow: ../../subflows/start-ai-prefill.yaml
+
+- extendedWaitUntil:
+    visible: '.*Stub oil change.*'
+    timeout: 60000
+- takeScreenshot: ai-plan
+- tapOn:
+    id: 'header-submit'
+- extendedWaitUntil:
+    visible: ${output.genTitle}
+    timeout: 30000
+
+- tapOn:
+    id: 'home-actions-menu'
+- tapOn:
+    id: 'home-action-maintenance'
+- extendedWaitUntil:
+    visible: '.*Stub oil change.*'
+    timeout: 30000

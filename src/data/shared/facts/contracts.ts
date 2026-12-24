@@ -32,6 +32,11 @@ export interface OrgMemberInput {
   organizationId: string
 }
 
+export interface OrgEmailInput {
+  organizationId: string
+  inviteeEmail: string
+}
+
 // Re-exported so the registries can import every fact shape from one
 // place while the shapes stay owned by their domain modules — a field
 // added to `MemberRef` now reaches both registries and the `satisfies`
@@ -50,6 +55,8 @@ interface FactContracts {
   'authz.org': { input: string; fact: OrgAuthzFact | null }
   'organization.byId': { input: string; fact: OrganizationRef | null }
   'orgMembership.hasForUserAndOrg': { input: OrgMemberInput; fact: boolean }
+  // True for the org admin too, who has no organization_members row.
+  'orgMembership.hasForEmailAndOrg': { input: OrgEmailInput; fact: boolean }
   'orgMembership.byUserAndOrg': {
     input: OrgMemberInput
     fact: MemberRef | null
@@ -63,7 +70,7 @@ interface FactContracts {
   // `inviteeEmail` arrives pre-normalized (trim + lowercase) by the
   // `createInvitation` plan; both registries re-normalize as defence-in-depth.
   'invitation.byOrgAndEmail': {
-    input: { organizationId: string; inviteeEmail: string }
+    input: OrgEmailInput
     fact: InvitationRef | null
   }
   'maintenanceTemplate.byId': { input: string; fact: TemplateRef | null }

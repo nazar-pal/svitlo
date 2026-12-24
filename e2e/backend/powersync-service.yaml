@@ -1,0 +1,28 @@
+replication:
+  connections:
+    - type: postgresql
+      uri: postgresql://postgres:postgres@postgres:5432/main
+      sslmode: disable
+
+storage:
+  type: postgresql
+  uri: postgresql://postgres:postgres@postgres:5432/powersync_storage
+  sslmode: disable
+
+port: 8080
+
+sync_config:
+  path: sync-config.yaml
+
+client_auth:
+  jwks:
+    keys:
+      # base64url of POWERSYNC_PRIVATE_KEY in e2e/backend/local.env
+      - kty: oct
+        alg: HS256
+        kid: svitlo-dev-1
+        k: ZTJlLW9ubHktcG93ZXJzeW5jLXNpZ25pbmcta2V5LTAxMjM0NTY3ODk
+  audience: ['http://localhost:8089']
+
+telemetry:
+  disable_telemetry_sharing: true

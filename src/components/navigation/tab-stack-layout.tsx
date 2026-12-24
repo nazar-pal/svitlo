@@ -16,7 +16,7 @@ export function TabStackLayout({
     <Stack
       screenOptions={{
         headerShown: true,
-        headerLargeTitle: true,
+        headerLargeTitleEnabled: true,
         headerLargeTitleShadowVisible: false,
         headerShadowVisible: false,
         headerLeft: () => <DrawerTriggerButton />
@@ -28,11 +28,10 @@ export function TabStackLayout({
           title,
           gestureEnabled,
           headerShown: true,
-          headerStyle: {
-            backgroundColor: isLiquidGlassAvailable()
-              ? 'transparent'
-              : tabBarBackgroundColor
-          }
+          // Any headerStyle.backgroundColor disables the system glass header.
+          headerStyle: isLiquidGlassAvailable()
+            ? undefined
+            : { backgroundColor: tabBarBackgroundColor }
         }}
       />
     </Stack>

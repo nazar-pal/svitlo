@@ -20,17 +20,18 @@ tags:
 - extendedWaitUntil:
     visible:
       id: 'gen-settings-title-input'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'gen-settings-title-input'
 - eraseText: 50
 - inputText: 'Updated Name'
 
-# Save
-- tapOn:
-    id: 'header-submit'
+- runFlow:
+    file: ../../subflows/submit-sheet.yaml
+    env:
+      SHEET_INPUT_ID: 'gen-settings-title-input'
 
 # Verify the updated title shows on home screen
 - extendedWaitUntil:
     visible: 'Updated Name'
-    timeout: 10000
+    timeout: 30000

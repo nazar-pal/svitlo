@@ -1,0 +1,169 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a pull request cancels its older run. Every commit on main has
+  # its own group, because GitHub drops all but the newest pending run in a group.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+  EXPO_NO_TELEMETRY: 1
+  # Dummy values: env.ts needs them to be present, but nothing here connects to
+  # a real service. Optional keys (Google, Resend, Apple) are left out on purpose.
+  DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+  BETTER_AUTH_SECRET: ci-dummy-secret-ci-dummy-secret-ci
+  BETTER_AUTH_URL: https://ci.example.com
+  POWERSYNC_URL: https://powersync.example.com
+  POWERSYNC_PRIVATE_KEY: ci-dummy-key-ci-dummy-key-ci-dummy
+  EXPO_PUBLIC_API_URL: https://ci.example.com
+  EXPO_PUBLIC_APP_VARIANT: production
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Format
+            run: bun run format:check
+          - name: Lint
+            run: bun run lint
+          - name: Typecheck
+            run: bun run typecheck
+          - name: Unused code
+            run: bun run lint:unused
+          - name: Generated files are current
+            run: |
+              bun run gen:cascade-edges
+              bun run db:generate
+              git add --intent-to-add .
+              git diff --exit-code
+    steps:
+      - &checkout
+        name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &node
+        name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - &bun # Reads the version from "packageManager" in package.json.
+        name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - &cache
+        name: Cache packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+      - &install
+        name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+
+  unit:
+    name: Unit tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *cache
+      - *install
+      - name: Run unit tests
+        run: bun run test:unit --shard=${{ matrix.shard }}/3
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *cache
+      - *install
+      - name: Run integration tests
+        run: bun run test:integration
+
+  doctor:
+    name: Expo Doctor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *cache
+      - *install
+      - name: Check dependencies and config
+        run: bunx expo-doctor@1.21.9
+
+  web-export:
+    name: Web export
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *cache
+      - *install
+      - name: Export the website and API routes
+        run: bun run build:web
+      - name: Check the exported pages
+        run: |
+          grep -q '<title>Svitlo' 'dist/server/(web)/index.html'
+          grep -q 'Svitlo</title>' 'dist/server/(web)/privacy-policy.html'
+      - name: Check that the first screen shows without JavaScript
+        run: |
+          hero=$(grep -o 'class="landing-hero-bg".*' 'dist/server/(web)/index.html' | sed 's|</section>.*||')
+          grep -q '<h1' <<< "$hero"
+          if grep -qE 'opacity:0(\.0|[;"])' <<< "$hero"; then
+            echo '::error::The first screen of the landing page is exported invisible.'
+            exit 1
+          fi
+
+  ios-bundle:
+    name: iOS bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *cache
+      - *install
+      - name: Export the iOS JavaScript bundle
+        run: bunx expo export --platform ios --dump-assetmap
+      - name: Check that the landing page stays out of the app
+        run: |
+          test -s dist/assetmap.json
+          ls dist/_expo/static/js/ios/*.hbc
+          if grep -q 'assets/images/landing' dist/assetmap.json ||
+            grep -qa 'landing-hero-bg' dist/_expo/static/js/ios/*.hbc; then
+            echo '::error::The web landing page is bundled into the iOS app.'
+            exit 1
+          fi

@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useSyncExternalStore } from 'react'
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useSyncExternalStore
+} from 'react'
+
+import { useAuthSession } from '@/lib/auth/session'
 
 import type { SyncOutbox, SyncRejectionEntry } from './sync-outbox'
 
@@ -11,6 +18,13 @@ export function SyncOutboxProvider({
   outbox: SyncOutbox
   children: React.ReactNode
 }) {
+  // Rejections belong to the signed-in account, so the next one must not see
+  // them. An expired session keeps the identity and therefore the list.
+  const isSignedOut = useAuthSession().phase === 'anonymous'
+  useEffect(() => {
+    if (isSignedOut) outbox.clear()
+  }, [isSignedOut, outbox])
+
   return (
     <SyncOutboxContext.Provider value={outbox}>
       {children}

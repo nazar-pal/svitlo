@@ -1,11 +1,14 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
-import React, { useSyncExternalStore } from 'react'
+import React, { useEffect, useSyncExternalStore } from 'react'
 import { View } from 'react-native'
 
 // Mutable mock state for useStatus — must be `mock`-prefixed so
 // jest.mock's factory (which is hoisted above imports) can reference it.
 const mockPowerSyncStatus: {
-  snapshot: { hasSynced: boolean; downloadProgress: null }
+  snapshot: {
+    hasSynced: boolean
+    downloadProgress: { downloadedFraction: number } | null
+  }
   listeners: Set<() => void>
 } = {
   snapshot: { hasSynced: false, downloadProgress: null },
@@ -50,15 +53,17 @@ jest.mock('heroui-native', () => {
 
 jest.mock('@/lib/powersync/database', () => ({
   powersync: {
-    getAll: jest.fn(async () => [{ count: 0 }]),
+    getUploadQueueStats: jest.fn(async () => ({ count: 0, size: null })),
     disconnectAndClear: jest.fn(async () => {})
   }
 }))
 
 jest.mock('@/lib/auth/sign-out', () => ({
-  disconnectAndSignOut: jest.fn(async () => {})
+  disconnectAndSignOut: jest.fn(async () => ({ databaseCleared: true })),
+  deleteDatabaseFile: jest.fn()
 }))
 
+import { disconnectAndSignOut } from '@/lib/auth/sign-out'
 import type { LocalIdentity } from '@/lib/auth/offline-identity'
 import { AuthSessionProvider, useAuthSession } from '@/lib/auth/session'
 import type { IdentityStorage } from '@/lib/auth/session'
@@ -82,6 +87,8 @@ interface FakeRuntimeHandle {
   initMock: jest.Mock
   connectMock: jest.Mock
   disconnectMock: jest.Mock
+  hasLocalDataMock: jest.Mock
+  restartAppMock: jest.Mock
   resolveInit: () => void
   rejectInit: (error: Error) => void
   setHasSynced: (value: boolean) => void
@@ -101,11 +108,15 @@ function createFakePowerSyncRuntime(): FakeRuntimeHandle {
   )
   const connectMock = jest.fn<void, []>()
   const disconnectMock = jest.fn<void, []>()
+  const hasLocalDataMock = jest.fn<Promise<boolean>, []>(async () => true)
+  const restartAppMock = jest.fn<void, []>()
 
   const runtime: PowerSyncRuntime = {
     init: initMock,
     connect: connectMock,
-    disconnect: disconnectMock
+    disconnect: disconnectMock,
+    hasLocalData: hasLocalDataMock,
+    restartApp: restartAppMock
   }
 
   return {
@@ -113,6 +124,8 @@ function createFakePowerSyncRuntime(): FakeRuntimeHandle {
     initMock,
     connectMock,
     disconnectMock,
+    hasLocalDataMock,
+    restartAppMock,
     resolveInit: () => {
       const next = initResolvers.shift()
       if (!next) throw new Error('resolveInit called with no pending init()')
@@ -155,6 +168,7 @@ function createFakeSessionRuntime(
       Promise.resolve({ data: null, error: null })
     ),
     isOnline: jest.fn<Promise<boolean>, []>(() => Promise.resolve(true)),
+    hasStoredSession: async () => true,
     onConnectivityChange: () => () => {},
     onForeground: () => () => {}
   }
@@ -203,12 +217,14 @@ function Probe({
 }) {
   const state = useStartupState()
   const auth = useAuthSession()
-  probeRef.current = {
-    phase: state.phase,
-    signOut: auth.signOut,
-    markExpired: auth.markExpired,
-    setSession
-  }
+  useEffect(() => {
+    probeRef.current = {
+      phase: state.phase,
+      signOut: auth.signOut,
+      markExpired: auth.markExpired,
+      setSession
+    }
+  })
   return null
 }
 
@@ -217,7 +233,7 @@ interface RenderOptions {
   initialIdentity?: LocalIdentity | null
 }
 
-function renderCoordinator(
+async function renderCoordinator(
   handle: FakeRuntimeHandle,
   options: RenderOptions = {}
 ) {
@@ -233,7 +249,7 @@ function renderCoordinator(
       ? { version: 1, userId: 'user-1' }
       : options.initialIdentity
   )
-  const result = render(
+  const result = await render(
     <SessionRuntimeProvider runtime={sessionRuntime.runtime}>
       <AuthSessionProvider storage={storage}>
         <StartupCoordinator runtime={handle.runtime}>
@@ -263,7 +279,7 @@ beforeEach(() => {
 describe('StartupCoordinator', () => {
   it('advances through the happy path to ready and renders children', async () => {
     const fake = createFakePowerSyncRuntime()
-    renderCoordinator(fake)
+    await renderCoordinator(fake)
 
     // Wait until AuthSessionProvider finishes its async mount effect and
     // the coordinator advances into initializing-db.
@@ -285,9 +301,20 @@ describe('StartupCoordinator', () => {
     await waitFor(() => expect(probe().phase).toBe('ready'))
   })
 
+  it('keeps one connection when the first sync completes', async () => {
+    const fake = createFakePowerSyncRuntime()
+    await renderCoordinator(fake)
+    await act(async () => fake.resolveInit())
+    await act(async () => fake.setHasSynced(true))
+
+    expect(probe().phase).toBe('ready')
+    expect(fake.connectMock).toHaveBeenCalledTimes(1)
+    expect(fake.disconnectMock).not.toHaveBeenCalled()
+  })
+
   it('transitions to db-failed when init rejects', async () => {
     const fake = createFakePowerSyncRuntime()
-    const { getByText } = renderCoordinator(fake)
+    const { getByText, queryByText } = await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
 
@@ -296,7 +323,8 @@ describe('StartupCoordinator', () => {
     })
 
     await waitFor(() => expect(probe().phase).toBe('db-failed'))
-    expect(getByText('disk full')).toBeTruthy()
+    expect(getByText(/couldn't open the data/)).toBeTruthy()
+    expect(queryByText('disk full')).toBeNull()
     expect(getByText('Try Again')).toBeTruthy()
   })
 
@@ -304,7 +332,7 @@ describe('StartupCoordinator', () => {
     jest.useFakeTimers()
     try {
       const fake = createFakePowerSyncRuntime()
-      renderCoordinator(fake)
+      await renderCoordinator(fake)
 
       // AuthSessionProvider's async effect still needs to resolve —
       // flushing microtasks inside an act() unblocks it.
@@ -329,7 +357,7 @@ describe('StartupCoordinator', () => {
     jest.useFakeTimers()
     try {
       const fake = createFakePowerSyncRuntime()
-      renderCoordinator(fake)
+      await renderCoordinator(fake)
 
       // T1 starts when the first initializing-db effect runs.
       await act(async () => {
@@ -374,32 +402,70 @@ describe('StartupCoordinator', () => {
     }
   })
 
-  it('retries init from db-failed when Try Again is pressed', async () => {
+  it('restarts the app on Try Again after a failed open', async () => {
     const fake = createFakePowerSyncRuntime()
-    const { getByText } = renderCoordinator(fake)
+    const { getByText } = await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
     await act(async () => {
       fake.rejectInit(new Error('boom'))
     })
-    await waitFor(() => expect(probe().phase).toBe('db-failed'))
+    await fireEvent.press(getByText('Try Again'))
+
+    // PowerSync remembers the failure, so calling init() again cannot help.
+    expect(fake.restartAppMock).toHaveBeenCalledTimes(1)
     expect(fake.initMock).toHaveBeenCalledTimes(1)
+  })
 
-    await act(async () => {
-      fireEvent.press(getByText('Try Again'))
-    })
-    expect(probe().phase).toBe('initializing-db')
-    expect(fake.initMock).toHaveBeenCalledTimes(2)
+  it('waits for the same open again on Try Again after a timeout', async () => {
+    jest.useFakeTimers()
+    try {
+      const fake = createFakePowerSyncRuntime()
+      const { getByText } = await renderCoordinator(fake)
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(15_000)
+      })
+      expect(probe().phase).toBe('db-failed')
 
-    await act(async () => {
-      fake.resolveInit()
+      await fireEvent.press(getByText('Try Again'))
+      expect(probe().phase).toBe('initializing-db')
+      expect(fake.initMock).toHaveBeenCalledTimes(2)
+      expect(fake.restartAppMock).not.toHaveBeenCalled()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('goes to sign-in when the session expired and nothing is stored locally', async () => {
+    const fake = createFakePowerSyncRuntime()
+    fake.hasLocalDataMock.mockResolvedValue(false)
+    // A reinstall: the keychain still names the user, the server has no session.
+    await renderCoordinator(fake, {
+      initialSession: { data: null, isPending: false }
     })
+
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+
+    await waitFor(() => expect(probe().phase).toBe('unauthenticated'))
+  })
+
+  it('keeps an expired session that still has local data', async () => {
+    const fake = createFakePowerSyncRuntime()
+    await renderCoordinator(fake, {
+      initialSession: { data: null, isPending: false }
+    })
+
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+
+    expect(fake.hasLocalDataMock).toHaveBeenCalled()
     expect(probe().phase).toBe('first-sync')
   })
 
   it('collapses to unauthenticated when identity is lost during initializing-db', async () => {
     const fake = createFakePowerSyncRuntime()
-    renderCoordinator(fake)
+    await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
     expect(fake.initMock).toHaveBeenCalledTimes(1)
@@ -420,7 +486,7 @@ describe('StartupCoordinator', () => {
 
   it('connects when session is valid and disconnects on expiry', async () => {
     const fake = createFakePowerSyncRuntime()
-    renderCoordinator(fake)
+    await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
     await act(async () => {
@@ -438,7 +504,7 @@ describe('StartupCoordinator', () => {
 
   it('does not re-init when session status blips during first-sync', async () => {
     const fake = createFakePowerSyncRuntime()
-    renderCoordinator(fake)
+    await renderCoordinator(fake)
 
     await waitFor(() => expect(probe().phase).toBe('initializing-db'))
     await act(async () => {
@@ -463,5 +529,84 @@ describe('StartupCoordinator', () => {
     expect(probe().phase).toBe('first-sync')
     expect(fake.initMock).toHaveBeenCalledTimes(1)
     expect(fake.connectMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a fresh sign-in whose first download has not stored anything yet', async () => {
+    const fake = createFakePowerSyncRuntime()
+    fake.hasLocalDataMock.mockResolvedValue(false)
+    await renderCoordinator(fake)
+
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+
+    expect(probe().phase).toBe('first-sync')
+    expect(disconnectAndSignOut).not.toHaveBeenCalled()
+  })
+
+  it('neither connects nor signs out while the session is unconfirmed', async () => {
+    const fake = createFakePowerSyncRuntime()
+    fake.hasLocalDataMock.mockResolvedValue(false)
+    await renderCoordinator(fake, {
+      initialSession: { data: null, isPending: true }
+    })
+
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+
+    expect(probe().phase).toBe('first-sync')
+    expect(fake.connectMock).not.toHaveBeenCalled()
+    expect(disconnectAndSignOut).not.toHaveBeenCalled()
+  })
+
+  it('does not sign out when the session returns during the local data check', async () => {
+    const fake = createFakePowerSyncRuntime()
+    let answer: (hasLocalData: boolean) => void = () => {}
+    fake.hasLocalDataMock.mockReturnValue(
+      new Promise<boolean>(resolve => (answer = resolve))
+    )
+    await renderCoordinator(fake, {
+      initialSession: { data: null, isPending: false }
+    })
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+    await waitFor(() => expect(fake.hasLocalDataMock).toHaveBeenCalled())
+
+    await act(async () =>
+      probe().setSession({ data: validSession('user-1'), isPending: false })
+    )
+    expect(fake.connectMock).toHaveBeenCalledTimes(1)
+    await act(async () => answer(false))
+
+    expect(probe().phase).toBe('first-sync')
+    expect(disconnectAndSignOut).not.toHaveBeenCalled()
+  })
+
+  it('does not sign out when the local data check fails', async () => {
+    const fake = createFakePowerSyncRuntime()
+    fake.hasLocalDataMock.mockRejectedValue(new Error('disk I/O error'))
+    await renderCoordinator(fake, {
+      initialSession: { data: null, isPending: false }
+    })
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+
+    expect(fake.hasLocalDataMock).toHaveBeenCalled()
+    expect(probe().phase).toBe('first-sync')
+    expect(disconnectAndSignOut).not.toHaveBeenCalled()
+  })
+
+  it('shows the download progress until the first sync completes', async () => {
+    const fake = createFakePowerSyncRuntime()
+    mockPowerSyncStatus.snapshot = {
+      hasSynced: false,
+      downloadProgress: { downloadedFraction: 0.42 }
+    }
+    const { getByText, queryByText } = await renderCoordinator(fake)
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+    expect(getByText(/42%/)).toBeTruthy()
+
+    await act(async () => fake.setHasSynced(true))
+    expect(queryByText(/42%/)).toBeNull()
   })
 })

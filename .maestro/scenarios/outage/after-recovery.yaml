@@ -1,0 +1,12 @@
+appId: com.devnazar.svitlo.dev
+---
+# Part of e2e/scenarios/outage.sh: the run is still there once sync has caught up.
+- assertVisible: '.*Available.*'
+- tapOn:
+    id: 'drawer-toggle'
+- extendedWaitUntil:
+    visible:
+      id: 'drawer-content'
+    timeout: 30000
+- assertNotVisible:
+    id: 'sync-rejections'

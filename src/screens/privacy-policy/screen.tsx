@@ -5,7 +5,7 @@ import { formatDate, useTranslation } from '@/lib/i18n'
 const contactEmail = 'ua.nazar.palamarchuk.ua@gmail.com'
 
 export default function PrivacyPolicyPage() {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
 
   const sections = [
     {
@@ -16,6 +16,7 @@ export default function PrivacyPolicyPage() {
       title: t('privacy.whatWeDoNotCollectTitle'),
       body: t('privacy.whatWeDoNotCollectBody')
     },
+    { title: t('privacy.aiTitle'), body: t('privacy.aiBody') },
     {
       title: t('privacy.dataSharingTitle'),
       body: t('privacy.dataSharingBody')
@@ -38,37 +39,37 @@ export default function PrivacyPolicyPage() {
 
   return (
     <ScrollView
-      className="flex-1 bg-white"
-      contentContainerClassName="px-6 py-16"
+      className="bg-background flex-1"
+      contentContainerClassName="px-6 py-6 web:py-16"
     >
       <View className="mx-auto w-full max-w-180 gap-8">
         <View className="gap-3">
-          <Text className="text-center text-4xl font-bold tracking-tight text-gray-900">
+          <Text className="text-foreground text-center text-4xl font-bold tracking-tight">
             {t('privacy.title')}
           </Text>
-          <Text className="text-center text-lg text-gray-500">
+          <Text className="text-muted text-center text-lg">
             {t('privacy.subtitle')}
           </Text>
-          <Text className="text-center text-sm text-gray-400">
+          <Text className="text-muted text-center text-sm">
             {t('privacy.effectiveDate', {
-              date: formatDate(new Date(2026, 2, 14), 'PP')
+              date: formatDate(new Date(2026, 11, 24), 'PP', locale)
             })}
           </Text>
         </View>
 
-        <View className="rounded-2xl border border-gray-200 bg-gray-50 p-6">
-          <Text className="text-base leading-7 text-gray-600">
+        <View className="border-border bg-surface rounded-2xl border p-6">
+          <Text className="text-foreground text-base leading-7">
             {t('privacy.intro')}
           </Text>
         </View>
 
         {sections.map((section, i) => (
           <View key={i} className="gap-2">
-            <Text className="px-1 text-xl font-semibold text-gray-900">
+            <Text className="text-foreground px-1 text-xl font-semibold">
               {section.title}
             </Text>
-            <View className="rounded-2xl border border-gray-200 bg-gray-50 p-6">
-              <Text className="text-base leading-7 text-gray-600">
+            <View className="border-border bg-surface rounded-2xl border p-6">
+              <Text className="text-foreground text-base leading-7">
                 {section.body}
               </Text>
             </View>

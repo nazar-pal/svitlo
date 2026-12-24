@@ -1,0 +1,7 @@
+appId: com.devnazar.svitlo.dev
+---
+# First part of every scenario in e2e/scenarios: a signed-in user with one
+# generator.
+- evalScript: ${output.email = E2E_EMAIL}
+- runFlow: ../subflows/setup-signed-in-user.yaml
+- runFlow: ../subflows/create-test-generator.yaml

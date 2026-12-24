@@ -5,7 +5,6 @@ const config = getDefaultConfig(__dirname)
 
 const nativeOnlyPackages = [
   '@op-engineering/op-sqlite',
-  '@powersync/op-sqlite',
   '@powersync/react-native',
   'react-native-mmkv',
   '@expo/ui/swift-ui',

@@ -14,7 +14,6 @@ export function createUseQueryMock() {
   return {
     useQuery: (query: unknown) => {
       const React = require('react')
-      const { act } = require('@testing-library/react-native')
       const [data, setData] = React.useState([])
 
       // Stable identity for a drizzle query so rerenders with a changed query
@@ -31,9 +30,7 @@ export function createUseQueryMock() {
         const q = query as { execute: () => Promise<unknown[]> }
         let active = true
         q.execute().then((rows: unknown[]) => {
-          act(() => {
-            if (active) setData(rows)
-          })
+          if (active) setData(rows)
         })
         return () => {
           active = false

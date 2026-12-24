@@ -18,8 +18,7 @@ export interface OrganizationRef {
 // side effect (client: raw SQL tx; server: Postgres FK cascade) without a
 // second lookup.
 export type DeleteOrganizationResult =
-  | { ok: true; org: OrganizationRef }
-  | Exclude<PolicyResult, { ok: true }>
+  { ok: true; org: OrganizationRef } | Exclude<PolicyResult, { ok: true }>
 
 export const renameOrganizationPolicy = (facts: {
   org: OrganizationRef | null

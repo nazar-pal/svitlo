@@ -22,47 +22,49 @@ beforeEach(() => {
   jest.resetAllMocks()
 })
 
-it('returns null when there is no local user', () => {
+it('returns null when there is no local user', async () => {
   useLocalSearchParams.mockReturnValue({ id: 'gen-1' })
   useLocalUser.mockReturnValue(null)
 
-  const { result } = renderHook(() => useAuthedParams(['id']))
+  const { result } = await renderHook(() => useAuthedParams(['id']))
 
   expect(result.current).toBeNull()
 })
 
-it('returns null when a declared param is empty', () => {
+it('returns null when a declared param is empty', async () => {
   useLocalSearchParams.mockReturnValue({ id: '' })
   useLocalUser.mockReturnValue({ id: 'user-1' })
 
-  const { result } = renderHook(() => useAuthedParams(['id']))
+  const { result } = await renderHook(() => useAuthedParams(['id']))
 
   expect(result.current).toBeNull()
 })
 
-it('returns null when a declared param is missing from the URL', () => {
+it('returns null when a declared param is missing from the URL', async () => {
   useLocalSearchParams.mockReturnValue({})
   useLocalUser.mockReturnValue({ id: 'user-1' })
 
-  const { result } = renderHook(() => useAuthedParams(['id']))
+  const { result } = await renderHook(() => useAuthedParams(['id']))
 
   expect(result.current).toBeNull()
 })
 
-it('returns null when any of multiple params is empty', () => {
+it('returns null when any of multiple params is empty', async () => {
   useLocalSearchParams.mockReturnValue({ id: 'gen-1', templateId: '' })
   useLocalUser.mockReturnValue({ id: 'user-1' })
 
-  const { result } = renderHook(() => useAuthedParams(['id', 'templateId']))
+  const { result } = await renderHook(() =>
+    useAuthedParams(['id', 'templateId'])
+  )
 
   expect(result.current).toBeNull()
 })
 
-it('returns userId and params on happy path', () => {
+it('returns userId and params on happy path', async () => {
   useLocalSearchParams.mockReturnValue({ id: 'gen-1' })
   useLocalUser.mockReturnValue({ id: 'user-1' })
 
-  const { result } = renderHook(() => useAuthedParams(['id']))
+  const { result } = await renderHook(() => useAuthedParams(['id']))
 
   expect(result.current).toEqual({
     userId: 'user-1',

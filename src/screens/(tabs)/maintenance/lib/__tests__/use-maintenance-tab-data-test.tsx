@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
-import { renderHook, waitFor } from '@testing-library/react-native'
+import { act, renderHook, waitFor } from '@testing-library/react-native'
+import { AppState } from 'react-native'
 
 import {
   createTestDatabase,
@@ -19,14 +20,27 @@ import { generatorSessions } from '@/data/client/db-schema/generators'
 let mockDb: ReturnType<typeof drizzle>
 let mockSqlite: Database.Database
 
-jest.mock('@powersync/react-native', () =>
-  require('@/lib/hooks/__tests__/mock-use-query').createUseQueryMock()
-)
+// Records the options of every query and still runs it for real.
+const mockQueryOptions: unknown[] = []
+jest.mock('@powersync/react-native', () => {
+  const { useQuery } =
+    require('@/lib/hooks/__tests__/mock-use-query').createUseQueryMock()
+  return {
+    useQuery: (query: unknown, _params: unknown, options: unknown) => {
+      mockQueryOptions.push(options)
+      return useQuery(query)
+    }
+  }
+})
 
 jest.mock('@/lib/powersync/database', () => ({
   get db() {
     return mockDb
   }
+}))
+
+jest.mock('@/lib/powersync', () => ({
+  differential: jest.requireActual('@/lib/powersync/differential').differential
 }))
 
 jest.mock('@/lib/generator/use-generator-scope', () => ({
@@ -47,6 +61,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   jest.resetAllMocks()
+  jest.mocked(AppState.addEventListener).mockReturnValue({ remove: jest.fn() })
   resetDatabase(mockSqlite)
 })
 
@@ -88,7 +103,7 @@ describe('useMaintenanceTabData', () => {
     seedGenerator(mockDb)
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.isEmpty).toBe(true)
@@ -119,13 +134,43 @@ describe('useMaintenanceTabData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.overdue).toHaveLength(1)
       expect(result.current.overdue[0].taskName).toBe('Filter replacement')
       expect(result.current.isEmpty).toBe(false)
     })
+
+    jest.useRealTimers()
+  })
+
+  it('moves a task to overdue as time passes, without a data change', async () => {
+    jest.useFakeTimers()
+    jest.setSystemTime(new Date('2026-02-14T11:59:00Z'))
+
+    seedBaseScenario(mockDb)
+    seedGenerator(mockDb)
+    mockDb
+      .insert(maintenanceTemplates)
+      .values({
+        id: 'tmpl-soon',
+        generatorId: IDS.generator,
+        taskName: 'Filter replacement',
+        triggerType: 'calendar',
+        triggerCalendarDays: 30,
+        isOneTime: 0,
+        createdAt: '2026-01-15T12:00:00Z'
+      })
+      .run()
+    setupMocks()
+
+    const { result } = await renderHook(() => useMaintenanceTabData())
+    await waitFor(() => expect(result.current.dueSoon).toHaveLength(1))
+
+    await act(() => jest.advanceTimersByTime(2 * 60_000))
+    expect(result.current.dueSoon).toHaveLength(0)
+    expect(result.current.overdue).toHaveLength(1)
 
     jest.useRealTimers()
   })
@@ -153,7 +198,7 @@ describe('useMaintenanceTabData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.dueSoon).toHaveLength(1)
@@ -172,7 +217,7 @@ describe('useMaintenanceTabData', () => {
     seedMaintenanceTemplate(mockDb) // hours trigger, 100h interval, created 2026-01-15
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       // No sessions → 100h remaining → ok urgency with hoursRemaining set
@@ -193,7 +238,7 @@ describe('useMaintenanceTabData', () => {
     seedMaintenanceTemplate(mockDb)
     setupMocks({ visibleGeneratorIds: new Set(['gen-other']) })
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.isEmpty).toBe(true)
@@ -207,7 +252,7 @@ describe('useMaintenanceTabData', () => {
     seedGenerator(mockDb)
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.generatorsById.get(IDS.generator)).toBeDefined()
@@ -250,7 +295,7 @@ describe('useMaintenanceTabData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       // One-time template already performed → urgency 'ok' with null remaining
@@ -286,7 +331,7 @@ describe('useMaintenanceTabData', () => {
       .run()
     setupMocks()
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       // 120h of session time > 100h interval → overdue
@@ -310,12 +355,23 @@ describe('useMaintenanceTabData', () => {
       setGeneratorScope: setScope
     })
 
-    const { result } = renderHook(() => useMaintenanceTabData())
+    const { result } = await renderHook(() => useMaintenanceTabData())
 
     await waitFor(() => {
       expect(result.current.admin).toBe(true)
       expect(result.current.userOrgs).toHaveLength(1)
       expect(result.current.setGeneratorScope).toBe(setScope)
     })
+  })
+
+  it('passes a row comparator to every query', async () => {
+    setupMocks()
+    mockQueryOptions.length = 0
+
+    await renderHook(() => useMaintenanceTabData())
+
+    expect(mockQueryOptions).not.toHaveLength(0)
+    for (const options of mockQueryOptions)
+      expect(options).toHaveProperty('rowComparator')
   })
 })

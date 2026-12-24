@@ -4,8 +4,8 @@ import type {
 } from '@/data/client/db-schema/generators'
 import type { MaintenanceRecord } from '@/data/client/db-schema/maintenance'
 import type { Filter } from '@/lib/activity-filters'
+import type { TFunction } from 'i18next'
 
-jest.mock('@/lib/i18n', () => ({ t: (key: string) => key }))
 jest.mock('@/lib/utils/time', () => ({
   formatDuration: (ms: number) => `${Math.round(ms / 3600000)}h`
 }))
@@ -62,6 +62,7 @@ const defaultTemplates = [{ id: 'tmpl-1', taskName: 'Oil change' }]
 const defaultGenerators = [makeGenerator()]
 const allVisible = new Set(['gen-1'])
 const resolveName = () => 'Test User'
+const t = ((key: string) => key) as TFunction
 
 function build(
   sessions: GeneratorSession[],
@@ -72,6 +73,8 @@ function build(
     generators?: Generator[]
     visible?: Set<string>
     resolveName?: (uid: string) => string
+    canModify?: (ownerUserId: string) => boolean
+    t?: TFunction
   }
 ) {
   return buildActivityItems(
@@ -81,7 +84,9 @@ function build(
     opts?.generators ?? defaultGenerators,
     opts?.visible ?? allVisible,
     filter,
-    opts?.resolveName ?? resolveName
+    opts?.resolveName ?? resolveName,
+    opts?.canModify ?? (() => true),
+    opts?.t ?? t
   )
 }
 
@@ -200,5 +205,37 @@ describe('buildActivityItems', () => {
     )
     expect(resolve).toHaveBeenCalledWith('uid-session')
     expect(resolve).toHaveBeenCalledWith('uid-record')
+  })
+
+  it('marks only finished entries the viewer may modify as editable', () => {
+    const items = build(
+      [
+        makeSession({ id: 'mine', stoppedAt: '2026-01-15T10:30:00Z' }),
+        makeSession({ id: 'mine-open' }),
+        makeSession({
+          id: 'theirs',
+          startedByUserId: 'user-2',
+          stoppedAt: '2026-01-15T10:30:00Z'
+        })
+      ],
+      [
+        makeRecord({ id: 'my-record' }),
+        makeRecord({ id: 'their-record', performedByUserId: 'user-2' })
+      ],
+      'all',
+      { canModify: ownerUserId => ownerUserId === 'user-1' }
+    )
+
+    expect(items.filter(i => i.canEdit).map(i => i.id)).toEqual([
+      'my-record',
+      'mine'
+    ])
+  })
+
+  it('labels items with the translator it is given', () => {
+    const items = build([makeSession()], [], 'all', {
+      t: ((key: string) => `uk:${key}`) as TFunction
+    })
+    expect(items[0]).toMatchObject({ duration: 'uk:activity.inProgress' })
   })
 })

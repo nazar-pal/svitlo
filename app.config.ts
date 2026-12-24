@@ -29,7 +29,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   owner: EAS_APP_OWNER,
   name: getAppName(),
   slug: 'svitlo',
-  version: '1.0.7',
+  version: '1.1.0',
   orientation: 'portrait',
   platforms: ['ios', 'web'],
   icon: './assets/images/icon.png',
@@ -44,15 +44,38 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     icon: './assets/app.icon',
     supportsTablet: false,
     bundleIdentifier: getAppIdentifier(),
-    usesAppleSignIn: true
+    usesAppleSignIn: true,
+    // Keep in step with the privacy policy and the App Store privacy answers.
+    // Data collected by SDKs, such as the installation id that expo-updates sends
+    // to Expo, is left out: Apple asks for it in the App Store answers, not here.
+    // `pod install` merges the required-reason API entries into the same file.
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [
+        'NSPrivacyCollectedDataTypeName',
+        'NSPrivacyCollectedDataTypeEmailAddress',
+        'NSPrivacyCollectedDataTypeUserID',
+        'NSPrivacyCollectedDataTypeOtherUserContent',
+        // IP address and user agent stored with each sign-in session
+        'NSPrivacyCollectedDataTypeOtherDataTypes'
+      ].map(type => ({
+        NSPrivacyCollectedDataType: type,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: [
+          'NSPrivacyCollectedDataTypePurposeAppFunctionality'
+        ]
+      }))
+    }
   },
   web: {
     bundler: 'metro',
-    output: 'server',
+    output: 'static',
     favicon: './assets/images/favicon.png'
   },
   plugins: [
-    'expo-router',
+    ['expo-router', { apiRoutes: true }],
     [
       'expo-splash-screen',
       {
@@ -61,7 +84,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         imageWidth: 100
       }
     ],
-    'expo-secure-store',
+    // Nothing is locked behind Face ID, so do not declare the permission.
+    ['expo-secure-store', { faceIDPermission: false }],
     'expo-web-browser',
     'expo-apple-authentication',
     'expo-localization'
@@ -76,8 +100,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     reactCompiler: true
   },
   updates: {
-    url: 'https://u.expo.dev/b2d90d72-b3bf-4519-a298-bca139cf9ce9',
-    enableBsdiffPatchSupport: true
+    url: 'https://u.expo.dev/b2d90d72-b3bf-4519-a298-bca139cf9ce9'
   },
   runtimeVersion: {
     policy: 'appVersion'

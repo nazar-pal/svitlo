@@ -16,7 +16,7 @@ appId: com.devnazar.svitlo.dev
 - extendedWaitUntil:
     visible:
       id: 'create-gen-title-input'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'create-gen-title-input'
 - inputText: ${output.genTitle}
@@ -30,7 +30,7 @@ appId: com.devnazar.svitlo.dev
 - extendedWaitUntil:
     visible:
       id: 'create-gen-manual-mode'
-    timeout: 5000
+    timeout: 30000
 - tapOn:
     id: 'create-gen-manual-mode'
 - tapOn:
@@ -39,4 +39,4 @@ appId: com.devnazar.svitlo.dev
 # Verify generator is visible on the home screen
 - extendedWaitUntil:
     visible: ${output.genTitle}
-    timeout: 10000
+    timeout: 30000

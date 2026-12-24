@@ -1,13 +1,13 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { SymbolView } from 'expo-symbols'
 import { useThemeColor } from 'heroui-native'
-import { Text, View } from 'react-native'
+import { ScrollView, Text, View } from 'react-native'
 
 import { NativeTapOverlay } from '@/components/native-tap-overlay'
 import { SkiaProgressBar } from '@/components/skia-progress-bar'
 import type { Generator } from '@/data/client/db-schema'
 import { startSession, stopSession } from '@/data/client/mutations'
-import { isPolicyAllowed, policies, usePolicy } from '@/data/client/use-policy'
+import type { MutationResult } from '@/data/shared/result'
 import { confirmRestingStart, runMutation } from '@/lib/alerts'
 import {
   GENERATOR_STATUS_KEYS,
@@ -16,6 +16,7 @@ import {
 } from '@/lib/generator/status'
 import { useElapsedTimer } from '@/lib/generator/use-elapsed-time'
 import { useRestCountdown } from '@/lib/generator/use-rest-countdown'
+import { useSingleFlight } from '@/lib/hooks/use-single-flight'
 import { useTranslation } from '@/lib/i18n'
 import {
   formatMaintenanceLabel,
@@ -27,19 +28,31 @@ import { formatHours } from '@/lib/utils/time'
 import { formatAssignedNames } from '../lib/format-assigned-names'
 import { IdlePulse } from './idle-pulse'
 
+// The control flips between start and stop under the finger, so the second tap
+// of a double tap would undo the first.
+const TOGGLE_COOLDOWN_MS = 1000
+
 export interface HeroCardItem {
   generator: Generator
   statusInfo: GeneratorStatusInfo
   nextMaintenance: NextMaintenanceCardInfo | null
+  canOperate: boolean
   isMyActiveSession: boolean
   lifetimeHours: number
   assignedUserNames: string[]
 }
 
-interface HeroCardProps {
+interface ClockProps {
+  /** On screen and centred: the only card that ticks and animates. */
+  isActive: boolean
+  /** Changing it refreshes the time shown by inactive cards. */
+  clockSampleKey: string
+}
+
+interface HeroCardProps extends ClockProps {
   item: HeroCardItem
   userId: string
-  isVisible: boolean
+  isCurrent: boolean
 }
 
 function statusColorClass(status: GeneratorStatus): string {
@@ -63,10 +76,12 @@ function maintenanceLabelColor(urgency: MaintenanceUrgency): string {
 
 function StatusHeader({
   status,
-  isMyActiveSession
+  isMyActiveSession,
+  isCurrent
 }: {
   status: GeneratorStatus
   isMyActiveSession: boolean
+  isCurrent: boolean
 }) {
   const { t } = useTranslation()
   const successColor = useThemeColor('success')
@@ -84,6 +99,7 @@ function StatusHeader({
         </View>
       ) : null}
       <Text
+        testID={isCurrent ? 'home-status-label' : undefined}
         className={`${statusColorClass(status)} ml-auto text-xs font-semibold tracking-widest uppercase`}
       >
         {t(GENERATOR_STATUS_KEYS[status])}
@@ -119,24 +135,51 @@ function InfoRow({
   )
 }
 
+function TimerText({
+  colorClass,
+  children
+}: {
+  colorClass: string
+  children: string
+}) {
+  return (
+    <Text
+      className={`text-center text-[52px] leading-none font-bold tracking-tight ${colorClass}`}
+      style={{ fontVariant: ['tabular-nums'] }}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      maxFontSizeMultiplier={1.3}
+    >
+      {children}
+    </Text>
+  )
+}
+
+interface DisplayProps extends ClockProps {
+  isCurrent: boolean
+}
+
 function RunningDisplay({
   startedAt,
   consecutiveRunHours,
   maxConsecutiveRunHours,
   runWarningThresholdPct,
-  isVisible
-}: {
-  startedAt: string | null
+  isCurrent,
+  isActive,
+  clockSampleKey
+}: DisplayProps & {
+  startedAt: string
   consecutiveRunHours: number
   maxConsecutiveRunHours: number
   runWarningThresholdPct: number
-  isVisible: boolean
 }) {
   const { t } = useTranslation()
   const successColor = useThemeColor('success')
 
   const { elapsedTimeStr, elapsedHours } = useElapsedTimer(
-    isVisible ? startedAt : null
+    startedAt,
+    isActive,
+    clockSampleKey
   )
 
   const totalRunHours = consecutiveRunHours + elapsedHours
@@ -152,15 +195,12 @@ function RunningDisplay({
 
   return (
     <>
-      <Text
-        className={`text-13 text-center leading-none font-bold tracking-tight ${timeColor}`}
-        style={{ fontVariant: ['tabular-nums'] }}
-      >
-        {elapsedTimeStr}
-      </Text>
+      <TimerText colorClass={timeColor}>{elapsedTimeStr}</TimerText>
 
       <View className="size-24 items-center justify-center">
-        {isVisible ? <IdlePulse color={successColor} /> : null}
+        {isCurrent ? (
+          <IdlePulse color={successColor} active={isActive} />
+        ) : null}
         <View className="border-success/20 bg-success/8 size-18 items-center justify-center rounded-full border">
           <SymbolView name="stop.fill" size={28} tintColor={successColor} />
         </View>
@@ -181,12 +221,12 @@ function RunningDisplay({
         <View className="flex-row justify-between">
           <Text className="text-muted text-xs">
             {t('generator.elapsed', {
-              hours: formatHours(totalRunHours)
+              hours: formatHours(totalRunHours, t)
             })}
           </Text>
           <Text className="text-muted text-xs">
             {t('generator.max', {
-              hours: formatHours(maxConsecutiveRunHours)
+              hours: formatHours(maxConsecutiveRunHours, t)
             })}
           </Text>
         </View>
@@ -198,31 +238,33 @@ function RunningDisplay({
 function RestingDisplay({
   restEndsAt,
   requiredRestHours,
-  isVisible
-}: {
-  restEndsAt: Date | null
+  isCurrent,
+  isActive,
+  clockSampleKey
+}: DisplayProps & {
+  restEndsAt: Date
   requiredRestHours: number
-  isVisible: boolean
 }) {
   const { t } = useTranslation()
   const warningColor = useThemeColor('warning')
 
   const restCountdown = useRestCountdown(
-    isVisible ? restEndsAt : null,
-    requiredRestHours
+    restEndsAt,
+    requiredRestHours,
+    isActive,
+    clockSampleKey
   )
 
   return (
     <>
-      <Text
-        className="text-warning text-13 text-center leading-none font-bold tracking-tight"
-        style={{ fontVariant: ['tabular-nums'] }}
-      >
+      <TimerText colorClass="text-warning">
         {restCountdown.remainingFormatted}
-      </Text>
+      </TimerText>
 
       <View className="size-24 items-center justify-center">
-        {isVisible ? <IdlePulse color={warningColor} /> : null}
+        {isCurrent ? (
+          <IdlePulse color={warningColor} active={isActive} />
+        ) : null}
         <View className="border-warning/20 bg-warning/8 size-18 items-center justify-center rounded-full border">
           <SymbolView name="bolt.fill" size={28} tintColor={warningColor} />
         </View>
@@ -249,7 +291,7 @@ function RestingDisplay({
           </Text>
           <Text className="text-muted text-xs">
             {t('generator.required', {
-              hours: formatHours(requiredRestHours)
+              hours: formatHours(requiredRestHours, t)
             })}
           </Text>
         </View>
@@ -258,8 +300,15 @@ function RestingDisplay({
   )
 }
 
-export function HeroCard({ item, userId, isVisible }: HeroCardProps) {
+export function HeroCard({
+  item,
+  userId,
+  isCurrent,
+  isActive,
+  clockSampleKey
+}: HeroCardProps) {
   const { t } = useTranslation()
+  const { run, isPending } = useSingleFlight()
   const [mutedColor, accentColor, dangerColor, warningColor] = useThemeColor([
     'muted',
     'accent',
@@ -271,6 +320,7 @@ export function HeroCard({ item, userId, isVisible }: HeroCardProps) {
     generator,
     statusInfo,
     nextMaintenance,
+    canOperate,
     isMyActiveSession,
     lifetimeHours,
     assignedUserNames
@@ -278,37 +328,27 @@ export function HeroCard({ item, userId, isVisible }: HeroCardProps) {
 
   const { status, openSession, restEndsAt, consecutiveRunHours } = statusInfo
 
-  // Reactive authorization gates. Only the hook for the currently-relevant
-  // action subscribes — the other receives a null id and returns LOADING
-  // without opening a query. The mutation path's `runMutation` stays as a
-  // backstop for the race where local state lags a revoked assignment.
-  const isRunning = status === 'running'
-  const canStart = usePolicy(
-    policies.sessions.startSession,
-    userId && !isRunning ? { userId, generatorId: generator.id } : null
-  )
-  const canStop = usePolicy(
-    policies.sessions.stopSession,
-    userId && isRunning && openSession?.id
-      ? { userId, sessionId: openSession.id }
-      : null
-  )
-
-  const actionDisabled = !isPolicyAllowed(isRunning ? canStop : canStart)
-
   function maintenanceLabelText(info: NextMaintenanceCardInfo): string {
     if (info.urgency === 'overdue') return t('generator.overdue')
-    return formatMaintenanceLabel(info)
+    return formatMaintenanceLabel(info, t)
   }
 
-  async function handleStart() {
-    await runMutation(() => startSession(userId, generator.id))
+  const toggle = (mutation: () => Promise<MutationResult>) =>
+    void run(async () => {
+      if (await runMutation(mutation))
+        await new Promise(resolve => setTimeout(resolve, TOGGLE_COOLDOWN_MS))
+    })
+
+  const handleStart = () => toggle(() => startSession(userId, generator.id))
+
+  function handlePress() {
+    if (isPending) return
+    if (openSession) toggle(() => stopSession(userId, openSession.id))
+    else if (status === 'resting') confirmRestingStart(handleStart)
+    else handleStart()
   }
 
-  async function handleStop() {
-    if (!openSession) return
-    await runMutation(() => stopSession(userId, openSession.id))
-  }
+  const clock = { isCurrent, isActive, clockSampleKey }
 
   const maintenanceIconBg =
     nextMaintenance?.urgency === 'overdue'
@@ -325,58 +365,64 @@ export function HeroCard({ item, userId, isVisible }: HeroCardProps) {
         : mutedColor
 
   return (
-    <View className="flex-1 overflow-hidden">
-      {/* Content layer */}
-      <View className="flex-1 gap-4 p-5">
-        <StatusHeader status={status} isMyActiveSession={isMyActiveSession} />
+    <ScrollView
+      className="flex-1"
+      contentContainerClassName="grow gap-4 p-5"
+      contentInsetAdjustmentBehavior="never"
+      alwaysBounceVertical={false}
+      showsVerticalScrollIndicator={false}
+    >
+      <StatusHeader
+        status={status}
+        isMyActiveSession={isMyActiveSession}
+        isCurrent={isCurrent}
+      />
 
-        {/* Generator identity */}
-        <View className="gap-1">
-          <Text className="text-foreground text-xl font-bold" numberOfLines={1}>
-            {generator.model}
+      {/* Generator identity */}
+      <View className="gap-1">
+        <Text className="text-foreground text-xl font-bold" numberOfLines={1}>
+          {generator.model}
+        </Text>
+        {generator.description ? (
+          <Text className="text-muted text-sm" numberOfLines={2}>
+            {generator.description}
           </Text>
-          {generator.description ? (
-            <Text className="text-muted text-sm" numberOfLines={2}>
-              {generator.description}
-            </Text>
-          ) : null}
-        </View>
+        ) : null}
+      </View>
 
+      <View
+        testID={isCurrent ? 'home-start-stop-button' : undefined}
+        className="grow"
+      >
         <NativeTapOverlay
-          onPress={
-            status === 'running'
-              ? handleStop
-              : status === 'resting'
-                ? () => confirmRestingStart(handleStart)
-                : handleStart
-          }
-          disabled={actionDisabled}
-          accessibilityLabel={
+          onPress={handlePress}
+          disabled={!canOperate}
+          overlayLabel={
             status === 'running'
               ? t('generator.stopGenerator')
               : t('generator.startGenerator')
           }
-          className="flex-1 items-center justify-center gap-5 active:opacity-80"
+          className="grow items-center justify-center active:opacity-80"
         >
           <View className="w-full items-center justify-center gap-5">
-            {status === 'running' ? (
+            {openSession ? (
               <RunningDisplay
-                startedAt={openSession?.startedAt ?? null}
+                startedAt={openSession.startedAt}
                 consecutiveRunHours={consecutiveRunHours}
                 maxConsecutiveRunHours={generator.maxConsecutiveRunHours}
                 runWarningThresholdPct={generator.runWarningThresholdPct}
-                isVisible={isVisible}
+                {...clock}
               />
-            ) : status === 'resting' ? (
+            ) : restEndsAt ? (
               <RestingDisplay
                 restEndsAt={restEndsAt}
                 requiredRestHours={generator.requiredRestHours}
-                isVisible={isVisible}
+                {...clock}
               />
             ) : (
               <>
                 <View className="size-40 items-center justify-center">
-                  {isVisible ? <IdlePulse /> : null}
+                  {isCurrent ? <IdlePulse active={isActive} /> : null}
                   <View className="border-accent/20 bg-accent/8 size-30 items-center justify-center rounded-full border">
                     <SymbolView
                       name="bolt.fill"
@@ -392,36 +438,36 @@ export function HeroCard({ item, userId, isVisible }: HeroCardProps) {
             )}
           </View>
         </NativeTapOverlay>
-
-        {/* Info rows */}
-        <View className="bg-default/40 gap-px overflow-hidden rounded-2xl">
-          <InfoRow icon="clock.fill" iconColor={mutedColor}>
-            {t('generator.lifetimeHours', {
-              hours: formatHours(lifetimeHours)
-            })}
-          </InfoRow>
-
-          {nextMaintenance ? (
-            <InfoRow
-              icon="wrench.fill"
-              iconBgClass={maintenanceIconBg}
-              iconColor={maintenanceIconColor}
-            >
-              {nextMaintenance.taskName}
-              {' · '}
-              <Text className={maintenanceLabelColor(nextMaintenance.urgency)}>
-                {maintenanceLabelText(nextMaintenance)}
-              </Text>
-            </InfoRow>
-          ) : null}
-
-          {assignedUserNames.length > 0 ? (
-            <InfoRow icon="person.2.fill" iconColor={mutedColor}>
-              {formatAssignedNames(assignedUserNames)}
-            </InfoRow>
-          ) : null}
-        </View>
       </View>
-    </View>
+
+      {/* Info rows */}
+      <View className="bg-default/40 gap-px overflow-hidden rounded-2xl">
+        <InfoRow icon="clock.fill" iconColor={mutedColor}>
+          {t('generator.lifetimeHours', {
+            hours: formatHours(lifetimeHours, t)
+          })}
+        </InfoRow>
+
+        {nextMaintenance ? (
+          <InfoRow
+            icon="wrench.fill"
+            iconBgClass={maintenanceIconBg}
+            iconColor={maintenanceIconColor}
+          >
+            {nextMaintenance.taskName}
+            {' · '}
+            <Text className={maintenanceLabelColor(nextMaintenance.urgency)}>
+              {maintenanceLabelText(nextMaintenance)}
+            </Text>
+          </InfoRow>
+        ) : null}
+
+        {assignedUserNames.length > 0 ? (
+          <InfoRow icon="person.2.fill" iconColor={mutedColor}>
+            {formatAssignedNames(assignedUserNames)}
+          </InfoRow>
+        ) : null}
+      </View>
+    </ScrollView>
   )
 }

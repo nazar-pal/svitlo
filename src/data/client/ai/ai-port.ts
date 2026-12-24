@@ -20,16 +20,22 @@ export interface AlertErrorCopy {
   message: string
 }
 
+export type FailureReason =
+  'signed-out' | 'limit-reached' | 'timeout' | 'unavailable'
+
 export interface OrchestratorCopy {
   offline: AlertErrorCopy
-  timeoutMessage: string
-  fallbackErrorMessage: string
+  consentPrompt: AlertPromptCopy
   errorTitle: string
+  failureMessages: Record<FailureReason, string>
   genericPrompt: AlertPromptCopy
+  unavailablePrompt: AlertPromptCopy
 }
 
 export interface AIPort {
   checkConnectivity(): Promise<boolean>
+  hasConsent(): boolean
+  rememberConsent(): void
   requestPlan(
     req: SuggestionRequest,
     signal: AbortSignal
@@ -42,6 +48,7 @@ export interface AIPort {
 export type SuggestionResult =
   | { kind: 'offline' }
   | { kind: 'cancelled' }
-  | { kind: 'failed'; message: string }
+  | { kind: 'consent-declined' }
+  | { kind: 'failed'; reason: FailureReason }
   | { kind: 'rejected-generic'; plan: SuggestionPlan }
   | { kind: 'accepted'; plan: SuggestionPlan }

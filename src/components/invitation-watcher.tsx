@@ -1,48 +1,57 @@
 import { useToast } from 'heroui-native'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { InvitationDialog } from '@/components/invitation-dialog'
-import {
-  usePendingInvitations,
-  type InvitationDetails
-} from '@/lib/hooks/use-pending-invitations'
+import { getInvitationsByEmail } from '@/data/client/queries'
+import { useDrizzleQuery } from '@/lib/hooks/use-drizzle-query'
 import { t } from '@/lib/i18n'
+import { useLocalUser } from '@/lib/powersync'
+import { storage } from '@/lib/storage'
+
+const SEEN_IDS_KEY = 'seen-invitation-ids'
 
 export function InvitationWatcher() {
-  const pendingInvitations = usePendingInvitations()
+  const email = useLocalUser()?.email.toLowerCase()
+
+  // Mounted only once the email is known: a deferred query reports no rows and
+  // `isLoading: false`, which would clear the seen ids on every launch and
+  // announce all pending invitations again.
+  return email ? <NewInvitationToaster key={email} email={email} /> : null
+}
+
+function NewInvitationToaster({ email }: { email: string }) {
+  const { data: invitations, isLoading } = useDrizzleQuery(
+    getInvitationsByEmail(email)
+  )
   const { toast } = useToast()
-  const knownIdsRef = useRef<Set<string> | null>(null)
-  const [queue, setQueue] = useState<InvitationDetails[]>([])
+  const [openIds, setOpenIds] = useState<string[]>([])
 
   useEffect(() => {
-    const currentIds = new Set(pendingInvitations.map(inv => inv.id))
+    if (isLoading) return
 
-    if (knownIdsRef.current === null) {
-      knownIdsRef.current = currentIds
-      return
-    }
+    // Kept on disk so each invitation is announced once, not on every launch.
+    const seenIds = storage.getString(SEEN_IDS_KEY)?.split(',') ?? []
+    const ids = invitations.map(inv => inv.id)
+    storage.set(SEEN_IDS_KEY, ids.join(','))
 
-    const newInvitations = pendingInvitations.filter(
-      inv => !knownIdsRef.current!.has(inv.id)
-    )
-
-    knownIdsRef.current = currentIds
-
-    if (newInvitations.length === 0) return
+    const newIds = ids.filter(id => !seenIds.includes(id))
+    if (newIds.length === 0) return
 
     toast.show({
       variant: 'accent',
       placement: 'top',
-      label: t('invitations.new', { count: newInvitations.length }),
-      description: t('invitations.pending', { count: newInvitations.length }),
+      label: t('invitations.new', { count: newIds.length }),
+      description: t('invitations.pending', { count: newIds.length }),
       actionLabel: t('invitations.view'),
       duration: 5000,
       onActionPress: ({ hide }) => {
         hide()
-        setQueue(newInvitations)
+        setOpenIds(newIds)
       }
     })
-  }, [pendingInvitations, toast])
+  }, [invitations, isLoading, toast])
 
-  return <InvitationDialog invitations={queue} onClose={() => setQueue([])} />
+  return (
+    <InvitationDialog invitationIds={openIds} onClose={() => setOpenIds([])} />
+  )
 }

@@ -1,6 +1,11 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
-import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import {
+  GestureDetector,
+  usePanGesture,
+  useSimultaneousGestures,
+  useTapGesture
+} from 'react-native-gesture-handler'
 import { SymbolView } from 'expo-symbols'
 import { useThemeColor } from 'heroui-native'
 import Animated, {
@@ -11,10 +16,15 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import { impactLight, impactMedium, notifySuccess } from '@/lib/haptics'
+import { useTranslation } from '@/lib/i18n'
 import { scheduleOnRN } from 'react-native-worklets'
 
-const ACTION_WIDTH = 78
-const FULL_SWIPE_RATIO = 0.6
+import {
+  ACTION_WIDTH,
+  FULL_SWIPE_RATIO,
+  resolveSwipeRelease
+} from './resolve-swipe-release'
+
 const BUTTON_SIZE = 54
 const BUTTON_RADIUS = 14
 
@@ -34,15 +44,22 @@ export interface SwipeableRowRef {
 
 interface SwipeableRowProps {
   children: React.ReactNode
+  /** Rows without it are not swipeable. */
   onDelete?: () => void
-  openRowRef?: React.MutableRefObject<SwipeableRowRef | null>
+  /** Same action as tapping the row's content, for VoiceOver. */
+  onPress?: () => void
+  accessibilityLabel?: string
+  openRowRef?: React.RefObject<SwipeableRowRef | null>
 }
 
 export function SwipeableRow({
   children,
   onDelete,
+  onPress,
+  accessibilityLabel,
   openRowRef
 }: SwipeableRowProps) {
+  const { t } = useTranslation()
   const dangerForeground = useThemeColor('danger-foreground')
   const translateX = useSharedValue(0)
   const rowWidth = useSharedValue(0)
@@ -51,124 +68,145 @@ export function SwipeableRow({
   const hasTriggeredRevealHaptic = useSharedValue(false)
   const hasTriggeredFullSwipeHaptic = useSharedValue(false)
   const [isOpen, setIsOpen] = useState(false)
-  const selfRef = useRef<SwipeableRowRef>({ close: () => {} })
 
   const fireRevealHaptic = () => impactMedium()
   const fireFullSwipeHaptic = () => notifySuccess()
   const fireDeletePressHaptic = () => impactLight()
 
-  const close = () => {
-    translateX.value = withSpring(0, CLOSE_SPRING)
-    setIsOpen(false)
+  // Only touches values that are stable for the row's lifetime, so the handle
+  // registered with sibling rows can be created once.
+  const [handle] = useState<SwipeableRowRef>(() => ({
+    close: () => {
+      translateX.set(withSpring(0, CLOSE_SPRING))
+      setIsOpen(false)
+    }
+  }))
 
-    if (openRowRef?.current === selfRef.current) openRowRef.current = null
+  const releaseOpenRow = () => {
+    if (openRowRef?.current === handle) openRowRef.current = null
   }
 
-  selfRef.current.close = close
+  const close = () => {
+    handle.close()
+    releaseOpenRow()
+  }
 
   const performDelete = () => {
-    translateX.value = withSpring(-rowWidth.value, CLOSE_SPRING, finished => {
-      if (finished) {
-        if (onDelete) scheduleOnRN(onDelete)
-        translateX.value = withSpring(0, CLOSE_SPRING)
-      }
-    })
+    translateX.set(
+      withSpring(-rowWidth.get(), CLOSE_SPRING, finished => {
+        if (finished) {
+          if (onDelete) scheduleOnRN(onDelete)
+          translateX.set(withSpring(0, CLOSE_SPRING))
+        }
+      })
+    )
     setIsOpen(false)
-    if (openRowRef?.current === selfRef.current) openRowRef.current = null
+    releaseOpenRow()
   }
 
   const closeOtherOpenRow = () => {
-    if (openRowRef?.current && openRowRef.current !== selfRef.current)
+    if (openRowRef?.current && openRowRef.current !== handle)
       openRowRef.current.close()
   }
 
   const registerOpen = () => {
     closeOtherOpenRow()
     setIsOpen(true)
-    if (openRowRef) openRowRef.current = selfRef.current
+    if (openRowRef) openRowRef.current = handle
   }
 
-  const tapToClose = Gesture.Tap()
-    .enabled(isOpen)
-    .onEnd(() => {
+  const tapToClose = useTapGesture({
+    enabled: isOpen,
+    onActivate: () => {
       scheduleOnRN(close)
-    })
+    }
+  })
 
-  const pan = Gesture.Pan()
-    .activeOffsetX([-10, 10])
-    .failOffsetY([-5, 5])
-    .onStart(() => {
-      contextX.value = translateX.value
-      hasTriggeredRevealHaptic.value = false
-      hasTriggeredFullSwipeHaptic.value = false
+  const pan = usePanGesture({
+    activeOffsetX: [-10, 10],
+    failOffsetY: [-5, 5],
+    onActivate: () => {
+      contextX.set(translateX.get())
+      hasTriggeredRevealHaptic.set(false)
+      hasTriggeredFullSwipeHaptic.set(false)
       scheduleOnRN(closeOtherOpenRow)
-    })
-    .onUpdate(event => {
-      const next = contextX.value + event.translationX
-      translateX.value = Math.min(0, next)
+    },
+    onUpdate: event => {
+      const next = contextX.get() + event.translationX
+      translateX.set(Math.min(0, next))
 
-      const absX = Math.abs(translateX.value)
-      const fullSwipeThreshold = rowWidth.value * FULL_SWIPE_RATIO
+      const absX = Math.abs(translateX.get())
+      const fullSwipeThreshold = rowWidth.get() * FULL_SWIPE_RATIO
 
-      if (absX >= ACTION_WIDTH && !hasTriggeredRevealHaptic.value) {
-        hasTriggeredRevealHaptic.value = true
+      if (absX >= ACTION_WIDTH && !hasTriggeredRevealHaptic.get()) {
+        hasTriggeredRevealHaptic.set(true)
         scheduleOnRN(fireRevealHaptic)
       }
 
-      if (absX >= fullSwipeThreshold && !hasTriggeredFullSwipeHaptic.value) {
-        hasTriggeredFullSwipeHaptic.value = true
+      if (absX >= fullSwipeThreshold && !hasTriggeredFullSwipeHaptic.get()) {
+        hasTriggeredFullSwipeHaptic.set(true)
         scheduleOnRN(fireFullSwipeHaptic)
       } else if (
         absX < fullSwipeThreshold &&
-        hasTriggeredFullSwipeHaptic.value
+        hasTriggeredFullSwipeHaptic.get()
       ) {
-        hasTriggeredFullSwipeHaptic.value = false
+        hasTriggeredFullSwipeHaptic.set(false)
       }
-    })
-    .onEnd(event => {
-      const absX = Math.abs(translateX.value)
-      const fullSwipeThreshold = rowWidth.value * FULL_SWIPE_RATIO
+    },
+    onDeactivate: event => {
+      const release = resolveSwipeRelease(
+        Math.abs(translateX.get()),
+        event.velocityX,
+        rowWidth.get()
+      )
 
-      const fastFlick = Math.abs(event.velocityX) > 1500 && absX > ACTION_WIDTH
-      if (absX >= fullSwipeThreshold || fastFlick) {
-        translateX.value = withSpring(
-          -rowWidth.value,
-          { ...CLOSE_SPRING, velocity: event.velocityX },
-          finished => {
-            if (finished) scheduleOnRN(performDelete)
-          }
+      if (release === 'delete') {
+        translateX.set(
+          withSpring(
+            -rowWidth.get(),
+            { ...CLOSE_SPRING, velocity: event.velocityX },
+            finished => {
+              if (finished) scheduleOnRN(performDelete)
+            }
+          )
         )
         return
       }
 
-      if (absX >= ACTION_WIDTH / 2) {
-        translateX.value = withSpring(-ACTION_WIDTH, {
-          ...SNAP_SPRING,
-          velocity: event.velocityX
-        })
+      if (release === 'open') {
+        translateX.set(
+          withSpring(-ACTION_WIDTH, {
+            ...SNAP_SPRING,
+            velocity: event.velocityX
+          })
+        )
 
         scheduleOnRN(registerOpen)
       } else {
-        translateX.value = withSpring(0, {
-          ...CLOSE_SPRING,
-          velocity: event.velocityX
-        })
+        translateX.set(
+          withSpring(0, {
+            ...CLOSE_SPRING,
+            velocity: event.velocityX
+          })
+        )
 
-        if (contextX.value < 0) scheduleOnRN(close)
+        if (contextX.get() < 0) scheduleOnRN(close)
       }
-    })
+    }
+  })
+  const gesture = useSimultaneousGestures(pan, tapToClose)
 
   const contentStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }]
+    transform: [{ translateX: translateX.get() }]
   }))
 
   const actionStyle = useAnimatedStyle(() => ({
-    width: Math.abs(translateX.value)
+    width: Math.abs(translateX.get())
   }))
 
   const buttonStyle = useAnimatedStyle(() => {
-    const absX = Math.abs(translateX.value)
-    const fullSwipeThreshold = rowWidth.value * FULL_SWIPE_RATIO
+    const absX = Math.abs(translateX.get())
+    const fullSwipeThreshold = rowWidth.get() * FULL_SWIPE_RATIO
 
     const progress = interpolate(
       absX,
@@ -179,7 +217,7 @@ export function SwipeableRow({
 
     return {
       width: interpolate(progress, [0, 1], [BUTTON_SIZE, absX]),
-      height: interpolate(progress, [0, 1], [BUTTON_SIZE, rowHeight.value]),
+      height: interpolate(progress, [0, 1], [BUTTON_SIZE, rowHeight.get()]),
       borderRadius: interpolate(progress, [0, 1], [BUTTON_RADIUS, 0])
     }
   })
@@ -190,20 +228,21 @@ export function SwipeableRow({
     <View
       className="overflow-hidden"
       onLayout={event => {
-        rowWidth.value = event.nativeEvent.layout.width
-        rowHeight.value = event.nativeEvent.layout.height
+        rowWidth.set(event.nativeEvent.layout.width)
+        rowHeight.set(event.nativeEvent.layout.height)
       }}
     >
       <Animated.View
         className="absolute top-0 right-0 bottom-0 items-center justify-center"
         style={actionStyle}
+        accessibilityElementsHidden={!isOpen}
       >
         <AnimatedPressable
           onPress={() => {
             fireDeletePressHaptic()
             performDelete()
           }}
-          accessibilityLabel="Delete"
+          accessibilityLabel={t('common.delete')}
           accessibilityRole="button"
           className="bg-danger items-center justify-center"
           style={buttonStyle}
@@ -215,11 +254,21 @@ export function SwipeableRow({
           />
         </AnimatedPressable>
       </Animated.View>
-      <GestureDetector gesture={Gesture.Simultaneous(pan, tapToClose)}>
+      <GestureDetector gesture={gesture}>
         <Animated.View
           className="bg-background"
           style={contentStyle}
           pointerEvents={isOpen ? 'box-only' : 'auto'}
+          // VoiceOver users cannot swipe the row open, so the whole row is one
+          // element that carries delete as a custom action.
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityActions={[{ name: 'delete', label: t('common.delete') }]}
+          onAccessibilityAction={event => {
+            if (event.nativeEvent.actionName === 'delete') onDelete()
+          }}
+          onAccessibilityTap={onPress}
         >
           {children}
         </Animated.View>

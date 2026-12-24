@@ -1,0 +1,11 @@
+appId: com.devnazar.svitlo.dev
+---
+# Part of e2e/scenarios/deleted-while-editing.sh, run after the record has been
+# deleted on the server.
+- assertVisible: '.*EDITED.*'
+- tapOn:
+    id: 'header-submit'
+- extendedWaitUntil:
+    visible: '.*Record not found.*'
+    timeout: 20000
+- assertVisible: '.*EDITED.*'

@@ -1,0 +1,27 @@
+appId: com.devnazar.svitlo.dev
+
+tags:
+  - generators
+  - ai
+
+---
+# AI Failure E2E Test
+# Verifies: when the AI service fails, the user is told and can still create the
+# generator by hand. The stub fails on purpose when the model says "error".
+
+- runFlow: ../../subflows/setup-signed-in-user.yaml
+- evalScript: ${output.genModel = 'Stub error'}
+- runFlow: ../../subflows/start-ai-prefill.yaml
+
+- extendedWaitUntil:
+    visible: 'AI is unavailable'
+    timeout: 60000
+- takeScreenshot: ai-unavailable
+- tapOn: 'No Thanks'
+- tapOn:
+    id: 'create-gen-manual-mode'
+- tapOn:
+    id: 'header-submit'
+- extendedWaitUntil:
+    visible: ${output.genTitle}
+    timeout: 30000

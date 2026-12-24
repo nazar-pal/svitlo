@@ -15,13 +15,13 @@ import { defineMutation } from './pipeline'
 export function createOrganizationMutations(ctx: MutationContext) {
   return {
     createOrganization: defineMutation<
-      [string, InsertOrganizationInput],
+      [string, string, InsertOrganizationInput],
       InsertOrganizationInput
     >(ctx, {
-      parse: ([, input]) => insertOrganizationSchema.safeParse(input),
-      apply: async ({ ctx: c, db, args: [userId], parsed }) => {
+      parse: ([, , input]) => insertOrganizationSchema.safeParse(input),
+      apply: async ({ ctx: c, db, args: [userId, orgId], parsed }) => {
         await db.insert(organizations).values({
-          id: c.newId(),
+          id: orgId,
           name: parsed.name,
           adminUserId: userId,
           createdAt: c.now().toISOString()

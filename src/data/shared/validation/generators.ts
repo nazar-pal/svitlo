@@ -10,8 +10,8 @@ export const insertGeneratorSchema = z.object({
   maxConsecutiveRunHours: zPositiveReal,
   requiredRestHours: zPositiveReal,
   runWarningThresholdPct: z
-    .number()
-    .int()
+    .number({ error: 'MIN_PERCENT' })
+    .int({ error: 'MUST_BE_POSITIVE_INT' })
     .min(1, { error: 'MIN_PERCENT' })
     .max(100, { error: 'MAX_PERCENT' })
     .default(80)
@@ -27,8 +27,8 @@ export const updateGeneratorSchema = z
     maxConsecutiveRunHours: zPositiveReal,
     requiredRestHours: zPositiveReal,
     runWarningThresholdPct: z
-      .number()
-      .int()
+      .number({ error: 'MIN_PERCENT' })
+      .int({ error: 'MUST_BE_POSITIVE_INT' })
       .min(1, { error: 'MIN_PERCENT' })
       .max(100, { error: 'MAX_PERCENT' })
   })

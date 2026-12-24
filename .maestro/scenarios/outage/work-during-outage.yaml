@@ -1,0 +1,25 @@
+appId: com.devnazar.svitlo.dev
+---
+# Part of e2e/scenarios/outage.sh, run while the database is unreachable. The
+# app must keep working and must not report the writes as rejected.
+- tapOn:
+    id: 'home-start-stop-button'
+- extendedWaitUntil:
+    visible: '.*Running.*'
+    timeout: 30000
+- tapOn:
+    id: 'home-start-stop-button'
+- extendedWaitUntil:
+    visible: '.*Available.*'
+    timeout: 30000
+- tapOn:
+    id: 'drawer-toggle'
+- extendedWaitUntil:
+    visible:
+      id: 'drawer-content'
+    timeout: 30000
+- takeScreenshot: during-outage
+- assertNotVisible:
+    id: 'sync-rejections'
+- tapOn:
+    point: '90%,50%'
