@@ -1,7 +1,7 @@
 import { Canvas, Fill, Shader, Skia, vec } from '@shopify/react-native-skia'
 import { Button } from 'heroui-native'
 import { useEffect } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import {
   Easing,
   useDerivedValue,
@@ -147,7 +147,7 @@ export function AiLoader({ label, onCancel }: AiLoaderProps) {
 
   return (
     <View className="items-center gap-3 py-10">
-      <Canvas style={styles.canvas}>
+      <Canvas style={{ width: CANVAS_SIZE, height: CANVAS_SIZE }}>
         <Fill>
           <Shader source={loaderSource} uniforms={uniforms} />
         </Fill>
@@ -161,10 +161,3 @@ export function AiLoader({ label, onCancel }: AiLoaderProps) {
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  canvas: {
-    width: CANVAS_SIZE,
-    height: CANVAS_SIZE
-  }
-})

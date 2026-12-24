@@ -206,7 +206,6 @@ export default function MembersScreen() {
                         <MemberRow
                           person={person}
                           userId={userId}
-                          foregroundColor={foregroundColor}
                           onRemove={handleRemoveMember}
                         />
                       </View>
@@ -229,7 +228,6 @@ export default function MembersScreen() {
                         <PendingInvitationRow
                           invitation={inv}
                           userId={userId}
-                          foregroundColor={foregroundColor}
                           onCancel={handleCancelInvitation}
                         />
                       </View>
@@ -250,15 +248,14 @@ export default function MembersScreen() {
 function MemberRow({
   person,
   userId,
-  foregroundColor,
   onRemove
 }: {
   person: MemberListPerson
   userId: string
-  foregroundColor: string
   onRemove: (memberId: string) => void
 }) {
   const { t } = useTranslation()
+  const foregroundColor = useThemeColor('foreground')
   const { memberId } = person
   const policy = usePolicy(
     policies.members.removeMember,
@@ -308,15 +305,14 @@ function MemberRow({
 function PendingInvitationRow({
   invitation,
   userId,
-  foregroundColor,
   onCancel
 }: {
   invitation: MemberListInvitation
   userId: string
-  foregroundColor: string
   onCancel: (invitationId: string) => void
 }) {
   const { t } = useTranslation()
+  const foregroundColor = useThemeColor('foreground')
   const policy = usePolicy(
     policies.invitations.cancelInvitation,
     userId && invitation.id

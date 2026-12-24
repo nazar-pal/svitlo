@@ -3,9 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 const mockPush = jest.fn()
 jest.mock('@powersync/react-native', () => ({ useQuery: jest.fn() }))
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
-jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0 })
-}))
 jest.mock('@/lib/auth/session', () => ({ useAuthSession: jest.fn() }))
 jest.mock('heroui-native', () => {
   const { Pressable, Text, View } = jest.requireActual('react-native')

@@ -1,6 +1,6 @@
 import { useStatus } from '@powersync/react-native'
 import React, { createContext, useContext, useEffect, useReducer } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 
 import { useAuthSession } from '@/lib/auth/session'
 
@@ -125,12 +125,12 @@ export function StartupCoordinator({
     <StartupStateContext.Provider value={state}>
       {children}
       {state.phase === 'first-sync' ? (
-        <View style={StyleSheet.absoluteFill}>
+        <View className="absolute inset-0">
           <InitialSyncScreen progress={downloadProgress} />
         </View>
       ) : null}
       {state.phase === 'db-failed' ? (
-        <View style={StyleSheet.absoluteFill}>
+        <View className="absolute inset-0">
           <StartupErrorScreen onRetry={retry} />
         </View>
       ) : null}
