@@ -30,4 +30,16 @@ describe('useSingleFlight', () => {
     })
     expect(retry).toHaveBeenCalledTimes(1)
   })
+
+  it('is pending until the task settles', async () => {
+    let finish = () => {}
+    const task = () => new Promise<void>(resolve => (finish = resolve))
+    const { result } = await renderHook(() => useSingleFlight())
+
+    await act(async () => void result.current.run(task))
+    expect(result.current.isPending).toBe(true)
+
+    await act(async () => finish())
+    expect(result.current.isPending).toBe(false)
+  })
 })

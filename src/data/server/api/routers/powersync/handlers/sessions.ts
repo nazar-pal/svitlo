@@ -35,15 +35,20 @@ async function insertSession(ctx: WriteContext): Promise<MutationResult> {
   const generatorId = values.generatorId as string
 
   // Replay path: the id is generated on the caller's device, so a row the
-  // caller started under it is this same write, already applied.
-  const existing = await db.query.generatorSessions.findFirst({
-    where: eq(generatorSessions.id, id),
-    columns: { startedByUserId: true }
-  })
-  if (existing)
-    return existing.startedByUserId === userId
+  // caller started under it is this same write, already applied. An earlier
+  // upload may store it at any moment, so a start that is refused looks again.
+  const findStoredResult = async () => {
+    const stored = await db.query.generatorSessions.findFirst({
+      where: eq(generatorSessions.id, id),
+      columns: { startedByUserId: true }
+    })
+    if (!stored) return null
+    return stored.startedByUserId === userId
       ? ok
       : fail('Session id already in use')
+  }
+  const storedResult = await findStoredResult()
+  if (storedResult) return storedResult
 
   // A row that arrives with `stopped_at` is a finished run: logged by hand,
   // or started and stopped offline. It never competes with the open session.
@@ -67,13 +72,11 @@ async function insertSession(ctx: WriteContext): Promise<MutationResult> {
       return fail(result.code)
   } else {
     const result = await checks.sessions.startSession({ userId, generatorId })
-    if (!result.ok) return fail(result.code)
+    if (!result.ok) return (await findStoredResult()) ?? fail(result.code)
     values.startedAt = earlierOf(values.startedAt ?? ctx.now(), ctx.now())
   }
 
-  // Targets the id only: when two members start at the same moment, the loser
-  // must violate `generator_sessions_one_active_per_generator` and be reported.
-  await db
+  const inserted = await db
     .insert(generatorSessions)
     .values({
       ...values,
@@ -81,8 +84,12 @@ async function insertSession(ctx: WriteContext): Promise<MutationResult> {
       startedByUserId: userId,
       stoppedByUserId: values.stoppedAt ? userId : null
     } as Insert<typeof generatorSessions>)
-    .onConflictDoNothing({ target: generatorSessions.id })
-  return ok
+    .onConflictDoNothing()
+    .returning({ id: generatorSessions.id })
+  if (inserted.length > 0) return ok
+
+  // Either this same write or a colleague's start was stored a moment earlier.
+  return (await findStoredResult()) ?? fail('GENERATOR_ALREADY_ACTIVE')
 }
 
 function stopWithin(startedAt: Date, stoppedAt: Date, now: Date): Date {
@@ -97,7 +104,7 @@ async function updateSession(ctx: WriteContext): Promise<MutationResult> {
   const { db, id, data } = ctx
   const session = await db.query.generatorSessions.findFirst({
     where: eq(generatorSessions.id, id),
-    columns: { startedAt: true, stoppedAt: true, stoppedByUserId: true }
+    columns: { startedAt: true, stoppedAt: true }
   })
   if (!session) return fail('SESSION_NOT_FOUND')
 
@@ -110,24 +117,29 @@ async function updateSession(ctx: WriteContext): Promise<MutationResult> {
 interface StoredSession {
   startedAt: Date
   stoppedAt: Date | null
-  stoppedByUserId: string | null
 }
 
 async function stopSession(
   { db, userId, id, data, checks, now }: WriteContext,
   session: StoredSession
 ): Promise<MutationResult> {
-  const result = await checks.sessions.stopSession({ userId, sessionId: id })
-  if (!result.ok) {
-    // Replay path: the caller's stop is already stored, by a lost-ack upload
-    // or folded into the insert. Its time may have been edited since.
-    if (
-      result.code === 'SESSION_ALREADY_STOPPED' &&
-      session.stoppedByUserId === userId
-    )
-      return ok
-    return fail(result.code)
+  // Replay path: the caller's stop is already stored, by another upload of this
+  // write or folded into the insert. Its time may have been edited since.
+  const alreadyStoppedResult = async () => {
+    const stored = await db.query.generatorSessions.findFirst({
+      where: eq(generatorSessions.id, id),
+      columns: { stoppedByUserId: true }
+    })
+    return stored?.stoppedByUserId === userId
+      ? ok
+      : fail('SESSION_ALREADY_STOPPED')
   }
+
+  const result = await checks.sessions.stopSession({ userId, sessionId: id })
+  if (!result.ok)
+    return result.code === 'SESSION_ALREADY_STOPPED'
+      ? alreadyStoppedResult()
+      : fail(result.code)
 
   if (data.stopped_at == null) return ok
   if (!isParseableDateString(data.stopped_at)) return fail('Invalid stopped_at')
@@ -148,7 +160,7 @@ async function stopSession(
       and(eq(generatorSessions.id, id), isNull(generatorSessions.stoppedAt))
     )
     .returning({ id: generatorSessions.id })
-  return stopped.length > 0 ? ok : fail('SESSION_ALREADY_STOPPED')
+  return stopped.length > 0 ? ok : alreadyStoppedResult()
 }
 
 async function editSessionTimes(

@@ -31,6 +31,15 @@ it('ticks every second while active', async () => {
   expect(result.current.elapsedTimeStr).toBe('6:00:05')
 })
 
+it('follows the clock when it is set back while active', async () => {
+  const { result } = await renderElapsed({ active: true, sampleKey: '0' })
+  await act(() => jest.advanceTimersByTime(5000))
+
+  jest.setSystemTime(new Date('2026-01-15T11:40:00Z'))
+  await act(() => jest.advanceTimersByTime(1000))
+  expect(result.current.elapsedTimeStr).toBe('5:40:01')
+})
+
 it('shows the real elapsed time while inactive, without ticking', async () => {
   const { result } = await renderElapsed({ active: false, sampleKey: '0' })
   expect(result.current.elapsedTimeStr).toBe('6:00:00')

@@ -23,7 +23,10 @@ export function PendingInvitationsSection() {
             {pendingInvitations.map((details, index) => (
               <View key={details.id}>
                 {index > 0 ? <Separator className="mx-4" /> : null}
-                <ListGroup.Item onPress={() => setOpenIds([details.id])}>
+                <ListGroup.Item
+                  accessibilityRole="button"
+                  onPress={() => setOpenIds([details.id])}
+                >
                   <ListGroup.ItemPrefix>
                     <SymbolView
                       name="envelope.fill"

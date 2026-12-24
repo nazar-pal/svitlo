@@ -66,6 +66,26 @@ describe('handleMaintenanceTemplates', () => {
     expect(row!.createdAt).toEqual(new Date(stored))
   })
 
+  it('insert: a lost-ack replay returns ok', async () => {
+    await seedTemplate(fixture.testDb.db)
+    const result = await handleMaintenanceTemplates(
+      fixture.makeCtx({
+        op: 'insert',
+        id: IDS.template,
+        data: {
+          generator_id: IDS.generator,
+          task_name: 'Oil change',
+          trigger_type: 'hours',
+          trigger_hours_interval: '100',
+          is_one_time: 0
+        }
+      })
+    )
+    expect(result).toEqual({ ok: true })
+    const rows = await fixture.testDb.db.select().from(maintenanceTemplates)
+    expect(rows).toHaveLength(1)
+  })
+
   it('update: admin updates', async () => {
     await seedTemplate(fixture.testDb.db)
     const result = await handleMaintenanceTemplates(

@@ -55,6 +55,8 @@ export function SuggestionCard({
   return (
     <View className={`py-3 ${!item.selected ? 'opacity-40' : ''}`}>
       <ControlField
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: item.selected }}
         isSelected={item.selected}
         onSelectedChange={() => {
           selection()
@@ -142,6 +144,8 @@ export function SuggestionCard({
           ) : null}
 
           <ControlField
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: item.isOneTime }}
             isSelected={item.isOneTime}
             onSelectedChange={() => {
               selection()

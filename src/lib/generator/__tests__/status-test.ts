@@ -147,6 +147,26 @@ describe('computeGeneratorStatus', () => {
     expect(result.status).toBe('resting')
     expect(result.consecutiveRunHours).toBe(8)
   })
+
+  it('has no rest end once the rest is over', () => {
+    const sessions = [session('2026-01-15T04:00:00Z', '2026-01-15T12:00:00Z')]
+    const after = new Date('2026-01-15T16:00:00Z')
+    expect(computeGeneratorStatus(gen(8, 4), sessions, after)).toMatchObject({
+      status: 'available',
+      restEndsAt: null
+    })
+  })
+
+  it('starts a new block after a pause of exactly the required rest', () => {
+    const sessions = [
+      session('2026-01-15T04:00:00Z', '2026-01-15T12:00:00Z'), // 8h
+      session('2026-01-15T16:00:00Z', null)
+    ]
+    const now = new Date('2026-01-15T17:00:00Z')
+    expect(
+      computeGeneratorStatus(gen(8, 4), sessions, now).consecutiveRunHours
+    ).toBe(0)
+  })
 })
 
 describe('computeGeneratorStatus with overlapping sessions', () => {
@@ -249,5 +269,16 @@ describe('computeLifetimeHours', () => {
     const sessions = [session('2026-01-15T10:00:30Z', null)]
     const now = new Date('2026-01-15T10:00:00Z')
     expect(computeLifetimeHours(sessions, now)).toBe(0)
+  })
+
+  it('ignores a finished run that ends before it starts', () => {
+    const sessions = [
+      session('2026-01-15T10:00:00Z', '2026-01-15T12:00:00Z'),
+      session('2026-01-20T10:00:00Z', '2026-01-19T10:00:00Z')
+    ]
+    expect(computeLifetimeHours(sessions, NOW)).toBe(2)
+    expect(
+      computeGeneratorStatus(gen(8, 4), sessions, NOW).consecutiveRunHours
+    ).toBe(2)
   })
 })

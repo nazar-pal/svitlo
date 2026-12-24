@@ -27,10 +27,13 @@ function readHandler(filename: string): string {
 }
 
 function hasUpdateBranch(source: string): boolean {
-  // Imperative: `if (op === 'update')`. Declarative: a top-level `update: {`
-  // key inside `defineTableHandler(...)`.
+  // Imperative: `if (op === 'update')`, `if (op !== 'update')` or
+  // `case 'update':`. Declarative: a top-level `update: {` key inside
+  // `defineTableHandler(...)`.
   return (
-    /op\s*===?\s*['"]update['"]/.test(source) || /\bupdate:\s*\{/.test(source)
+    /op\s*[!=]==?\s*['"]update['"]/.test(source) ||
+    /\bcase\s+['"]update['"]\s*:/.test(source) ||
+    /\bupdate:\s*\{/.test(source)
   )
 }
 
@@ -111,6 +114,10 @@ function validatesUpdates(source: string): boolean {
 
 describe('update validation conformance', () => {
   for (const [handler, strategy] of Object.entries(UPDATE_VALIDATION)) {
+    it(`${handler} has a recognised update branch`, () => {
+      expect(hasUpdateBranch(readHandler(handler))).toBe(true)
+    })
+
     if (strategy === 'zod') {
       it(`${handler} validates updates via Zod`, () => {
         const source = readHandler(handler)

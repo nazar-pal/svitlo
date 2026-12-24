@@ -574,21 +574,33 @@ describe('handleGeneratorSessions', () => {
 
   // ── open runs ──────────────────────────────────────────────────────────────
 
-  it('insert: moves a start in the future back to now', async () => {
+  it.each([
+    {
+      name: 'moves a start in the future back to now',
+      startedAt: '2026-01-15T21:00:00Z',
+      stored: NOW
+    },
+    {
+      name: 'keeps the start of a run that was uploaded later',
+      startedAt: '2026-01-15T10:00:00Z',
+      stored: new Date('2026-01-15T10:00:00Z')
+    }
+  ])('insert: $name', async ({ startedAt, stored }) => {
     const id = crypto.randomUUID()
     const result = await handleGeneratorSessions(
       fixture.makeCtx({
         op: 'insert',
         id,
         now: () => NOW,
-        data: {
-          generator_id: IDS.generator,
-          started_at: '2026-01-15T21:00:00Z'
-        }
+        data: { generator_id: IDS.generator, started_at: startedAt }
       })
     )
     expect(result.ok).toBe(true)
-    expect((await getSession(id))!.startedAt).toEqual(NOW)
+    expect(await getSession(id)).toMatchObject({
+      startedAt: stored,
+      stoppedAt: null,
+      stoppedByUserId: null
+    })
   })
 
   it('insert: reports the start that loses a race instead of dropping it', async () => {
@@ -602,10 +614,43 @@ describe('handleGeneratorSessions', () => {
       .spyOn(ctx.checks.sessions, 'startSession')
       .mockResolvedValue({ ok: true })
 
-    await expect(handleGeneratorSessions(ctx)).rejects.toMatchObject({
-      cause: { constraint: 'generator_sessions_one_active_per_generator' }
+    expect(await handleGeneratorSessions(ctx)).toEqual({
+      ok: false,
+      error: 'GENERATOR_ALREADY_ACTIVE'
     })
+    const rows = await fixture.testDb.db.select().from(generatorSessions)
+    expect(rows).toMatchObject([{ id: IDS.session }])
   })
+
+  it.each(['before', 'after'])(
+    'insert: accepts a retry when the first upload is stored just %s the check',
+    async moment => {
+      const makeStartCtx = () =>
+        fixture.makeCtx({
+          op: 'insert',
+          id: IDS.session,
+          data: { generator_id: IDS.generator }
+        })
+      const storeFirstUpload = async () =>
+        expect(await handleGeneratorSessions(makeStartCtx())).toEqual({
+          ok: true
+        })
+      const retry = makeStartCtx()
+      const { startSession } = retry.checks.sessions
+      jest
+        .spyOn(retry.checks.sessions, 'startSession')
+        .mockImplementation(async args => {
+          if (moment === 'before') await storeFirstUpload()
+          const result = await startSession(args)
+          if (moment === 'after') await storeFirstUpload()
+          return result
+        })
+
+      expect(await handleGeneratorSessions(retry)).toEqual({ ok: true })
+      const rows = await fixture.testDb.db.select().from(generatorSessions)
+      expect(rows).toHaveLength(1)
+    }
+  )
 
   it("insert: rejects the id of a colleague's session and leaves it intact", async () => {
     await seedAssignment(fixture.testDb.db)
@@ -623,22 +668,49 @@ describe('handleGeneratorSessions', () => {
 
   // ── stops ──────────────────────────────────────────────────────────────────
 
-  const stop = (stoppedAt: string, userId: string = IDS.admin) =>
-    handleGeneratorSessions(
-      fixture.makeCtx({
-        op: 'update',
-        id: IDS.session,
-        userId,
-        now: () => NOW,
-        data: { stopped_at: stoppedAt, stopped_by_user_id: userId }
-      })
-    )
+  const makeStopCtx = (stoppedAt: string, userId: string = IDS.admin) =>
+    fixture.makeCtx({
+      op: 'update',
+      id: IDS.session,
+      userId,
+      now: () => NOW,
+      data: { stopped_at: stoppedAt, stopped_by_user_id: userId }
+    })
+
+  const stop = (stoppedAt: string, userId?: string) =>
+    handleGeneratorSessions(makeStopCtx(stoppedAt, userId))
 
   it('update: a lost-ack replay of a stop returns ok', async () => {
     await seedSession(fixture.testDb.db)
     expect(await stop('2026-01-15T14:00:00Z')).toEqual({ ok: true })
     expect(await stop('2026-01-15T14:00:00Z')).toEqual({ ok: true })
   })
+
+  it.each(['before', 'after'])(
+    'update: accepts a retry when the first upload is stored just %s the check',
+    async moment => {
+      await seedSession(fixture.testDb.db)
+      const stoppedAt = '2026-01-15T14:00:00Z'
+      const storeFirstUpload = async () =>
+        expect(await stop(stoppedAt)).toEqual({ ok: true })
+      const retry = makeStopCtx(stoppedAt)
+      const { stopSession } = retry.checks.sessions
+      jest
+        .spyOn(retry.checks.sessions, 'stopSession')
+        .mockImplementation(async args => {
+          if (moment === 'before') await storeFirstUpload()
+          const result = await stopSession(args)
+          if (moment === 'after') await storeFirstUpload()
+          return result
+        })
+
+      expect(await handleGeneratorSessions(retry)).toEqual({ ok: true })
+      expect(await getSession(IDS.session)).toMatchObject({
+        stoppedAt: new Date(stoppedAt),
+        stoppedByUserId: IDS.admin
+      })
+    }
+  )
 
   it("update: a late stop does not overwrite a colleague's stop", async () => {
     await seedAssignment(fixture.testDb.db)
@@ -658,16 +730,7 @@ describe('handleGeneratorSessions', () => {
   it('update: reports the stop that loses a race and keeps the first one', async () => {
     await seedAssignment(fixture.testDb.db)
     await seedSession(fixture.testDb.db)
-    const ctx = fixture.makeCtx({
-      op: 'update',
-      id: IDS.session,
-      userId: IDS.member,
-      now: () => NOW,
-      data: {
-        stopped_at: '2026-01-15T16:00:00Z',
-        stopped_by_user_id: IDS.member
-      }
-    })
+    const ctx = makeStopCtx('2026-01-15T16:00:00Z', IDS.member)
     // Both requests read an open session before either stop was stored.
     jest
       .spyOn(ctx.checks.sessions, 'stopSession')

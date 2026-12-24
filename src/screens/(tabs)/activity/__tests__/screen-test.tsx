@@ -191,3 +191,10 @@ it('offers no actions on rows the viewer may not edit', async () => {
   expect(confirmDeleteSession).not.toHaveBeenCalled()
   expect(confirmDeleteRecord).not.toHaveBeenCalled()
 })
+
+it('says that a run is still active', async () => {
+  await setup([
+    { ...run, isInProgress: true, canEdit: false, duration: 'In progress' }
+  ])
+  expect(screen.getByText('Active')).toBeOnTheScreen()
+})

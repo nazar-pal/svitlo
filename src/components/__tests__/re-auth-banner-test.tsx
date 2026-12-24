@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 
+const mockPush = jest.fn()
 jest.mock('@powersync/react-native', () => ({ useQuery: jest.fn() }))
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0 })
 }))
@@ -68,4 +69,11 @@ describe('ReAuthBanner', () => {
 
     expect(screen.getByText('Sign In')).toBeOnTheScreen()
   })
+})
+
+it('opens the sign-in sheet', async () => {
+  setState('expired', 0)
+  await render(<ReAuthBanner />)
+  await fireEvent.press(screen.getByText('Sign In'))
+  expect(mockPush).toHaveBeenCalledWith('/(protected)/re-auth')
 })

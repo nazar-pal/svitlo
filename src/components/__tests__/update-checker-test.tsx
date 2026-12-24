@@ -125,3 +125,25 @@ describe('UpdateChecker', () => {
     expect(mockShow).toHaveBeenCalledTimes(1)
   })
 })
+
+it('restarts into the update when the toast action is pressed', async () => {
+  const reload = jest.mocked(Updates.reloadAsync).mockResolvedValue()
+  useUpdatesMock.mockReturnValue({
+    isUpdatePending: true,
+    currentlyRunning: { updateId: 'running' },
+    downloadedUpdate: { updateId: 'new' }
+  })
+  await render(<UpdateChecker />)
+  const hide = jest.fn()
+  mockShow.mock.lastCall[0].onActionPress({ hide })
+
+  expect(hide).toHaveBeenCalledTimes(1)
+  expect(reload).toHaveBeenCalledTimes(1)
+})
+
+it('does not start a second check while one is running', async () => {
+  checkMock.mockReturnValue(new Promise(() => {}))
+  await render(<UpdateChecker />)
+  await foreground()
+  expect(checkMock).toHaveBeenCalledTimes(1)
+})

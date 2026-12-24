@@ -140,4 +140,19 @@ describe('SyncOutboxProvider', () => {
     expect(result.current).toEqual([])
     expect(createSyncOutbox().getRejections()).toEqual([])
   })
+
+  it('keeps the restored rejections while the account is still loading', async () => {
+    createSyncOutbox().recordRejection(rejection)
+    useAuthSessionMock.mockReturnValue({ phase: 'loading' })
+
+    const outbox = createSyncOutbox()
+    const { result, rerender } = await renderHook(() => useSyncRejections(), {
+      wrapper: wrap(outbox)
+    })
+    useAuthSessionMock.mockReturnValue({ phase: 'authenticated' })
+    await rerender({})
+
+    expect(result.current).toHaveLength(1)
+    expect(createSyncOutbox().getRejections()).toHaveLength(1)
+  })
 })

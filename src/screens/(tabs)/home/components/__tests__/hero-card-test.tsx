@@ -171,3 +171,15 @@ it('exposes stable test ids on the current card', async () => {
   expect(screen.getByTestId('home-start-stop-button')).toBeOnTheScreen()
   expect(screen.getByTestId('home-status-label')).toHaveTextContent('Running')
 })
+
+it('counts earlier runs without enough rest towards the run limit', async () => {
+  // 6 h of this run plus 2 h before it reach the 8 h limit exactly.
+  await render(
+    card({
+      ...running,
+      statusInfo: { ...running.statusInfo, consecutiveRunHours: 2 }
+    })
+  )
+  expect(screen.getByText('8h elapsed')).toBeOnTheScreen()
+  expect(screen.getByText('6:00:00').props.className).toContain('text-danger')
+})

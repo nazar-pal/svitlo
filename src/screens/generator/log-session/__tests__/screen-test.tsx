@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import { logManualSession } from '@/data/client/mutations'
-import { fail } from '@/data/shared/result'
+import { fail, ok } from '@/data/shared/result'
 
 import LogSessionScreen from '../screen'
 
@@ -81,4 +81,20 @@ it('keeps the end range valid when the clock moves back mid-edit', async () => {
   const [, endPicker] = screen.getAllByTestId('date-picker')
   expect(endPicker.props.range).toEqual({ start, end: start })
   jest.useRealTimers()
+})
+
+it('saves the picked times and closes', async () => {
+  logMock.mockResolvedValue(ok)
+  await render(<LogSessionScreen />)
+  const [startPicker, endPicker] = screen.getAllByTestId('date-picker')
+  await fireEvent(startPicker, 'dateChange', new Date('2026-01-10T08:00:00Z'))
+  await fireEvent(endPicker, 'dateChange', new Date('2026-01-10T09:30:00Z'))
+  await fireEvent.press(screen.getByTestId('submit'))
+
+  expect(logMock).toHaveBeenCalledWith('user-1', {
+    generatorId: 'gen-1',
+    startedAt: '2026-01-10T08:00:00.000Z',
+    stoppedAt: '2026-01-10T09:30:00.000Z'
+  })
+  expect(mockBack).toHaveBeenCalledTimes(1)
 })

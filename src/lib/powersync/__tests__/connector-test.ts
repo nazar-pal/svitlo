@@ -201,7 +201,7 @@ describe('createPowerSyncConnector — fetchCredentials', () => {
     expect(transport.calls.token).toBe(1)
   })
 
-  it('asks the server every time, because the SDK caches the token itself', async () => {
+  it('asks the server every time, as the SDK requires', async () => {
     let counter = 0
     const transport = fakeTransport({
       token: async () => ({
@@ -418,7 +418,12 @@ describe('createPowerSyncConnector — uploadData', () => {
         return { ok: true }
       }
     })
-    const connector = createPowerSyncConnector({ transport, outbox })
+    const onAuthExpired = jest.fn()
+    const connector = createPowerSyncConnector({
+      transport,
+      outbox,
+      onAuthExpired
+    })
     const { db, pending } = fakeQueuedDatabase([
       [
         { op: UpdateType.PUT, table: 'generators', id: 'g1', opData: {} },
@@ -432,6 +437,7 @@ describe('createPowerSyncConnector — uploadData', () => {
     ])
 
     await expect(connector.uploadData(db)).rejects.toThrow('Forbidden')
+    expect(onAuthExpired).not.toHaveBeenCalled()
     expect(pending()).toBe(1)
     expect(outbox.getRejections()).toEqual([])
 
@@ -610,7 +616,7 @@ describe('createPowerSyncConnector — uploadData', () => {
   })
 })
 
-describe('abortSyncRequests', () => {
+describe('createPowerSyncConnector — stalled requests', () => {
   // Like a request on a dead connection: only its signal can end it.
   const neverAnswer = (_input: unknown, options?: { signal?: AbortSignal }) =>
     new Promise<never>((_resolve, reject) => {
@@ -626,7 +632,7 @@ describe('abortSyncRequests', () => {
     tokenMock.mockReset()
   })
 
-  it('ends a stalled upload, keeps it queued and lets the next connector send it', async () => {
+  it('abortSyncRequests ends a stalled upload, keeps it queued and lets the next connector send it', async () => {
     applyWriteMock.mockImplementationOnce(neverAnswer)
     const { db, pending } = fakeQueuedDatabase([
       [
@@ -652,7 +658,7 @@ describe('abortSyncRequests', () => {
     expect(pending()).toBe(0)
   })
 
-  it('ends a stalled token request', async () => {
+  it('abortSyncRequests ends a stalled token request', async () => {
     tokenMock.mockImplementationOnce(neverAnswer)
     const onAuthExpired = jest.fn()
 
@@ -664,6 +670,108 @@ describe('abortSyncRequests', () => {
     await failure
 
     expect(onAuthExpired).not.toHaveBeenCalled()
+  })
+
+  describe('time limit', () => {
+    let limits: AbortController[]
+    let timeoutSpy: jest.SpyInstance
+
+    beforeEach(() => {
+      limits = []
+      timeoutSpy = jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+        const limit = new AbortController()
+        limits.push(limit)
+        return limit.signal
+      })
+    })
+
+    afterEach(() => {
+      timeoutSpy.mockRestore()
+    })
+
+    it('gives up on an upload without an answer and keeps it queued', async () => {
+      applyWriteMock
+        .mockResolvedValueOnce({ ok: false, error: 'SOME_CODE' })
+        .mockImplementationOnce(neverAnswer)
+      const onAuthExpired = jest.fn()
+      const { db, pending } = fakeQueuedDatabase([
+        [
+          { op: UpdateType.PUT, table: 'generators', id: 'g1', opData: {} },
+          { op: UpdateType.PUT, table: 'generators', id: 'g2', opData: {} }
+        ]
+      ])
+
+      const connector = createPowerSyncConnector({ outbox, onAuthExpired })
+      const failure = expect(connector.uploadData(db)).rejects.toThrow(
+        'Aborted'
+      )
+      await new Promise(setImmediate)
+      // Each write has its own limit.
+      expect(timeoutSpy.mock.calls).toEqual([[30_000], [30_000]])
+      limits[1].abort()
+      await failure
+
+      expect(pending()).toBe(1)
+      expect(outbox.getRejections()).toEqual([])
+      expect(onAuthExpired).not.toHaveBeenCalled()
+    })
+
+    it('gives up on a token request without an answer', async () => {
+      tokenMock.mockImplementationOnce(neverAnswer)
+      const onAuthExpired = jest.fn()
+
+      const connector = createPowerSyncConnector({ outbox, onAuthExpired })
+      const failure = expect(connector.fetchCredentials()).rejects.toThrow(
+        'Aborted'
+      )
+      limits[0].abort()
+      await failure
+
+      expect(timeoutSpy).toHaveBeenCalledWith(30_000)
+      expect(onAuthExpired).not.toHaveBeenCalled()
+    })
+  })
+})
+
+describe('createPowerSyncConnector — default transport', () => {
+  const applyWriteMock = jest.mocked(rpcClient.powersync.applyWrite)
+  const tokenMock = jest.mocked(rpcClient.powersync.token)
+
+  it('sends every field of a write to the server', async () => {
+    applyWriteMock.mockReset().mockResolvedValue({ ok: true })
+    const tx = fakeCrudTransaction([
+      {
+        op: UpdateType.PUT,
+        table: 'generators',
+        id: 'g1',
+        opData: { title: 'Honda' }
+      },
+      { op: UpdateType.DELETE, table: 'generators', id: 'g2' }
+    ])
+
+    await createPowerSyncConnector({ outbox }).uploadData(fakeDatabase(tx))
+
+    expect(applyWriteMock.mock.calls.map(([input]) => input)).toEqual([
+      { table: 'generators', op: 'insert', id: 'g1', data: { title: 'Honda' } },
+      { table: 'generators', op: 'delete', id: 'g2', data: undefined }
+    ])
+  })
+
+  it('turns the token response into credentials', async () => {
+    const expiresAt = '2026-07-04T18:05:00.000Z'
+    tokenMock.mockReset().mockResolvedValue({
+      endpoint: 'https://ps.test.local',
+      token: 'tok',
+      expiresAt
+    })
+
+    expect(
+      await createPowerSyncConnector({ outbox }).fetchCredentials()
+    ).toEqual({
+      endpoint: 'https://ps.test.local',
+      token: 'tok',
+      expiresAt: new Date(expiresAt)
+    })
   })
 })
 
@@ -882,6 +990,20 @@ describe('createPowerSyncConnector — rejected item names', () => {
         previousValues: { name: 'Old' }
       })
     ).toBe('Old')
+  })
+
+  it.each([
+    ['maintenance_templates', 'task_name'],
+    ['invitations', 'invitee_email']
+  ])('names %s after its own %s', async (table, column) => {
+    expect(
+      await rejectedItem({
+        op: UpdateType.PUT,
+        table,
+        id: 'x',
+        opData: { [column]: 'Label' }
+      })
+    ).toBe('Label')
   })
 
   it('names a run after its generator, also when the run was deleted', async () => {

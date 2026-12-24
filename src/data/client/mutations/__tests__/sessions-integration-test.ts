@@ -1,6 +1,9 @@
 import { eq } from 'drizzle-orm'
 
-import { generatorSessions } from '@/data/client/db-schema/generators'
+import {
+  generators,
+  generatorSessions
+} from '@/data/client/db-schema/generators'
 
 import { setupMutationHarness } from './harness'
 import {
@@ -61,6 +64,20 @@ describe('startSession', () => {
       .where(eq(generatorSessions.generatorId, IDS.generator))
       .all()
     expect(rows).toHaveLength(0)
+  })
+
+  it('starts a generator while another one is running', async () => {
+    const [generator] = h.db.select().from(generators).all()
+    h.db
+      .insert(generators)
+      .values({ ...generator, id: 'gen-2' })
+      .run()
+    seedActiveSession(h.db) // on the first generator
+    expect(await startSession(IDS.adminUser, 'gen-2')).toEqual({ ok: true })
+    expect(await startSession(IDS.adminUser, IDS.generator)).toEqual({
+      ok: false,
+      error: { code: 'GENERATOR_ALREADY_ACTIVE' }
+    })
   })
 })
 
@@ -190,6 +207,62 @@ describe('updateSession', () => {
       .all()
     expect(session.startedAt).toBe('2026-01-15T10:00:00Z')
     expect(session.stoppedAt).toBe('2026-01-15T12:00:00Z')
+  })
+
+  it('the member who logged a run can edit it', async () => {
+    seedAssignment(h.db)
+    seedStoppedSession(h.db)
+    h.db
+      .update(generatorSessions)
+      .set({ startedByUserId: IDS.memberUser })
+      .run()
+    const result = await updateSession(IDS.memberUser, IDS.session.stopped, {
+      startedAt: '2026-01-15T08:00:00Z',
+      stoppedAt: '2026-01-15T09:00:00Z'
+    })
+    expect(result.ok).toBe(true)
+  })
+})
+
+describe('updateSession on a run synced from the server', () => {
+  const synced = {
+    startedAt: '2026-01-15T10:00:00.123456Z',
+    stoppedAt: '2026-01-15T12:00:00.000000Z'
+  }
+  const untouched = {
+    startedAt: '2026-01-15T10:00:00.123Z',
+    stoppedAt: '2026-01-15T12:00:00.000Z'
+  }
+
+  beforeEach(() => {
+    seedStoppedSession(h.db)
+    h.db.update(generatorSessions).set(synced).run()
+  })
+
+  it.each([
+    { stoppedAt: '2026-01-15T11:30:00.000Z' },
+    { startedAt: '2026-01-15T09:00:00.000Z' }
+  ])('writes only the time that changed: %j', async edit => {
+    const result = await updateSession(IDS.adminUser, IDS.session.stopped, {
+      ...untouched,
+      ...edit
+    })
+    expect(result.ok).toBe(true)
+    expect(h.db.select().from(generatorSessions).all()).toMatchObject([
+      { ...synced, ...edit }
+    ])
+  })
+
+  it('succeeds without a write when neither time changed', async () => {
+    const update = jest.spyOn(h.db, 'update')
+    const result = await updateSession(
+      IDS.adminUser,
+      IDS.session.stopped,
+      untouched
+    )
+    expect(result.ok).toBe(true)
+    expect(update).not.toHaveBeenCalled()
+    update.mockRestore()
   })
 })
 

@@ -28,3 +28,10 @@ it('refreshes when the app returns to the foreground', async () => {
   await act(() => onChange('active'))
   expect(result.current.now).toEqual(new Date('2026-01-18T08:00:00Z'))
 })
+
+it('refreshes on request, before the next minute', async () => {
+  const { result } = await renderHook(() => useNow())
+  jest.setSystemTime(new Date('2026-01-15T12:00:10Z'))
+  await act(() => result.current.resample())
+  expect(result.current.now).toEqual(new Date('2026-01-15T12:00:10Z'))
+})

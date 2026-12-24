@@ -1,4 +1,8 @@
-import { organizations } from '@/data/server/db-schema'
+import { inspect } from 'node:util'
+
+import { sql } from 'drizzle-orm'
+
+import { organizations, session } from '@/data/server/db-schema'
 import {
   closeServerDatabase,
   createTestServerDatabase,
@@ -49,31 +53,53 @@ const post = (path: string, body: object, headers = {}) =>
     body: JSON.stringify(body)
   })
 
-it('refuses a session cookie that is still cached as soon as the account is deleted', async () => {
-  const signUp = await handleAuthRequest(
+const rpc = (cookie: string, procedure: string, input?: object) =>
+  POST(post(`/api/rpc/${procedure}`, { json: input }, { cookie }))
+
+async function signUp() {
+  const response = await handleAuthRequest(
     post('/api/auth/sign-up/email', {
       name: 'Someone',
       email: 'someone@test.com',
       password: 'correct horse battery'
     })
   )
-  const cookie = signUp.headers
+  return response.headers
     .getSetCookie()
     .map(setCookie => setCookie.split(';')[0])
     .join('; ')
+}
+
+it('refuses a session cookie that is still cached as soon as the account is deleted', async () => {
+  const cookie = await signUp()
   expect(cookie).toContain('session_data=')
-  const rpc = (procedure: string, input?: object) =>
-    POST(post(`/api/rpc/${procedure}`, { json: input }, { cookie }))
 
-  expect((await rpc('user/deleteAccount', {})).status).toBe(200)
+  expect((await rpc(cookie, 'user/deleteAccount', {})).status).toBe(200)
 
-  const write = await rpc('powersync/applyWrite', {
+  const write = await rpc(cookie, 'powersync/applyWrite', {
     table: 'organizations',
     op: 'insert',
     id: crypto.randomUUID(),
     data: { name: 'Late', created_at: new Date().toISOString() }
   })
-  const token = await rpc('powersync/token')
+  const token = await rpc(cookie, 'powersync/token')
   expect([write.status, token.status]).toEqual([401, 401])
   expect(await db.select().from(organizations)).toEqual([])
+})
+
+it('answers a failed session lookup with a 500 and keeps the token out of the logs', async () => {
+  const cookie = await signUp()
+  const [{ token }] = await db.select().from(session)
+  expect(cookie).toContain(token)
+
+  await db.execute(sql`ALTER TABLE "session" RENAME TO "session_away"`)
+  try {
+    expect((await rpc(cookie, 'powersync/token')).status).toBe(500)
+  } finally {
+    await db.execute(sql`ALTER TABLE "session_away" RENAME TO "session"`)
+  }
+
+  const logged = inspect(jest.mocked(console.error).mock.calls, { depth: null })
+  expect(logged).toContain('[rpc] session lookup failed:')
+  expect(logged).not.toContain(token)
 })

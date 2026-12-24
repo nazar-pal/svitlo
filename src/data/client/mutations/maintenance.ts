@@ -14,6 +14,7 @@ import {
 } from '@/data/shared/validation'
 
 import { cascadeDelete } from './cascade'
+import { changedTime } from './changed-time'
 import type { MutationContext } from './context'
 import { defineMutation } from './pipeline'
 
@@ -106,12 +107,22 @@ export function createMaintenanceMutations(ctx: MutationContext) {
           now: c.now()
         }),
       apply: async ({ db, args: [, recordId, input] }) => {
+        const stored = await db
+          .select({
+            performedAt: maintenanceRecords.performedAt,
+            notes: maintenanceRecords.notes
+          })
+          .from(maintenanceRecords)
+          .where(eq(maintenanceRecords.id, recordId))
+          .get()
+        if (!stored) return
+
+        const performedAt = changedTime(stored.performedAt, input.performedAt)
+        if (!performedAt && stored.notes === input.notes) return
+
         await db
           .update(maintenanceRecords)
-          .set({
-            performedAt: input.performedAt,
-            notes: input.notes
-          })
+          .set({ performedAt, notes: input.notes })
           .where(eq(maintenanceRecords.id, recordId))
       }
     }),

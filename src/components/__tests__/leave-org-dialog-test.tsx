@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
 
 jest.mock(
@@ -22,12 +22,17 @@ jest.mock('@/lib/powersync', () => ({ useLocalUserId: () => 'user-1' }))
 
 import { leaveOrganization } from '@/data/client/mutations'
 import { runMutation } from '@/lib/alerts'
+import { setLocaleChoice } from '@/lib/i18n'
 
 import { LeaveOrgDialog } from '../leave-org-dialog'
 
 const runMutationMock = runMutation as jest.Mock
 
 beforeEach(() => runMutationMock.mockReset())
+
+afterEach(async () => {
+  await act(async () => setLocaleChoice('en'))
+})
 
 describe('LeaveOrgDialog', () => {
   it('ignores a second tap while leaving is in flight', async () => {
@@ -55,5 +60,13 @@ describe('LeaveOrgDialog', () => {
     await waitFor(() => expect(onLeft).toHaveBeenCalledTimes(1))
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(leaveOrganization).toHaveBeenCalledWith('user-1', 'org-1')
+  })
+
+  it('names the close button in the app language', async () => {
+    setLocaleChoice('uk')
+    const { getByLabelText } = await render(
+      <LeaveOrgDialog orgId="org-1" onClose={() => {}} />
+    )
+    expect(getByLabelText('Закрити')).toBeTruthy()
   })
 })

@@ -223,8 +223,9 @@ describe('due status of one template', () => {
   it('uses current time for open sessions', () => {
     // Open session started 50h before NOW
     const sessions = [session('2026-01-30T10:00:00.000Z')]
-    // 100h interval, ~50h elapsed → ok
+    // 100h interval, 50h elapsed → ok
     const result = dueFor(template(), [], sessions)
+    expect(result.hoursRemaining).toBe(50)
     expect(result.urgency).toBe('ok')
   })
 
@@ -237,8 +238,9 @@ describe('due status of one template', () => {
     const sessions = [
       session('2026-01-20T00:00:00.000Z', '2026-02-01T08:00:00.000Z')
     ]
-    // Hours from 2026-01-25 to 2026-02-01T08:00 = ~176h. 100h interval → overdue
+    // Hours from 2026-01-25 to 2026-02-01T08:00 = 176h. 100h interval → overdue
     const result = dueFor(template(), records, sessions)
+    expect(result.hoursRemaining).toBe(-76)
     expect(result.urgency).toBe('overdue')
   })
 
@@ -283,6 +285,34 @@ describe('due status of one template', () => {
     const result = dueFor(template(), records, sessions)
     expect(result.urgency).toBe('ok')
     expect(result.hoursRemaining).toBe(76)
+  })
+
+  it('counts calendar days from the latest record, not from the creation', () => {
+    const tmpl = template({
+      triggerType: 'calendar',
+      triggerHoursInterval: null,
+      triggerCalendarDays: 30
+    })
+    const records = [record('tmpl-1', '2026-01-28T12:00:00.000Z')]
+    expect(dueFor(tmpl, records, [])).toMatchObject({
+      daysRemaining: 26,
+      urgency: 'ok'
+    })
+  })
+
+  it('ignores the records of other tasks', () => {
+    const sessions = [
+      session('2026-01-01T00:00:00.000Z', '2026-01-03T02:00:00.000Z') // 50h
+    ]
+    const records = [record('tmpl-other', '2026-01-20T00:00:00.000Z')]
+    expect(dueFor(template(), records, sessions).hoursRemaining).toBe(50)
+  })
+
+  it('is overdue at the exact moment the interval is used up', () => {
+    const sessions = [
+      session('2026-01-01T00:00:00.000Z', '2026-01-05T04:00:00.000Z') // 100h
+    ]
+    expect(dueFor(template(), [], sessions).urgency).toBe('overdue')
   })
 })
 
@@ -359,6 +389,20 @@ describe('computeAllMaintenanceItems', () => {
       'hours-closer',
       'days-closer'
     ])
+  })
+
+  it('compares hours and calendar tasks in the same unit', () => {
+    const templates = [
+      template({
+        id: 'in-29-days',
+        triggerType: 'calendar',
+        triggerHoursInterval: null,
+        triggerCalendarDays: 60
+      }),
+      template({ id: 'in-100-hours' })
+    ]
+    const items = computeAllMaintenanceItems(templates, [], [], NOW)
+    expect(items.map(i => i.templateId)).toEqual(['in-100-hours', 'in-29-days'])
   })
 })
 

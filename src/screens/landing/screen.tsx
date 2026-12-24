@@ -1,6 +1,6 @@
 import './landing.css'
 
-import { type SubmitEvent, useRef, useState } from 'react'
+import { type SubmitEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { z } from 'zod'
 
@@ -9,7 +9,11 @@ import { useTranslation } from '@/lib/i18n'
 
 import { APP_STORE_URL, TESTFLIGHT_URL } from './download-links'
 
-const CURRENT_YEAR = String(new Date().getFullYear())
+const subscribeToNothing = () => () => {}
+const getCurrentYear = () => String(new Date().getFullYear())
+// The exported page leaves the year out, because it may still be served after
+// the year changes.
+const getExportedYear = () => ''
 
 const iconSrc: string = require('../../../assets/images/landing/icon.webp')
 const appHomeLightSrc: string = require('../../../assets/images/landing/app-home-light.webp')
@@ -374,6 +378,11 @@ function PhoneShowcase() {
 
 export default function LandingScreen() {
   const { t } = useTranslation()
+  const currentYear = useSyncExternalStore(
+    subscribeToNothing,
+    getCurrentYear,
+    getExportedYear
+  )
 
   return (
     <div style={{ height: '100dvh', overflowY: 'auto' }}>
@@ -392,33 +401,30 @@ export default function LandingScreen() {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '0 24px',
+          // The vertical padding keeps the floating icon inside the section
+          // when the content is taller than the screen.
+          boxSizing: 'border-box',
+          padding: '32px 24px',
           position: 'relative',
           overflow: 'hidden'
         }}
       >
-        <motion.img
+        {/* The hero enters with CSS, not motion: motion would export it
+            invisible until the JavaScript has loaded. */}
+        <img
           src={iconSrc}
           alt="Svitlo"
-          className="landing-float landing-icon-glow"
+          className="landing-float landing-icon-glow landing-hero-icon"
           style={{
             width: 128,
             height: 128,
             borderRadius: 28,
             marginBottom: 40
           }}
-          initial={{ opacity: 0, scale: 0.5, rotate: -10 }}
-          animate={{ opacity: 1, scale: 1, rotate: 0 }}
-          transition={{
-            duration: 0.7,
-            type: 'spring',
-            stiffness: 160,
-            damping: 14
-          }}
         />
 
-        <motion.h1
-          className="landing-gradient-text"
+        <h1
+          className="landing-gradient-text landing-hero-title"
           style={{
             margin: 0,
             fontSize: 'clamp(2.5rem, 6vw, 4.5rem)',
@@ -428,14 +434,12 @@ export default function LandingScreen() {
             marginBottom: 24,
             lineHeight: 1.1
           }}
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.15 }}
         >
           {t('landing.heroTitle')}
-        </motion.h1>
+        </h1>
 
-        <motion.p
+        <p
+          className="landing-hero-tagline"
           style={{
             margin: 0,
             maxWidth: 520,
@@ -445,23 +449,18 @@ export default function LandingScreen() {
             color: 'rgba(255,255,255,0.55)',
             marginBottom: 40
           }}
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.3 }}
         >
           {t('landing.tagline')}
-        </motion.p>
+        </p>
 
-        <motion.div
+        <div
+          className="landing-hero-actions"
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             gap: 24
           }}
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.45 }}
         >
           <PlatformActions variant="hero" />
 
@@ -477,7 +476,7 @@ export default function LandingScreen() {
           >
             {t('landing.learnMore')} ↓
           </a>
-        </motion.div>
+        </div>
       </section>
 
       {/* ── Stats Strip ── */}
@@ -773,16 +772,14 @@ export default function LandingScreen() {
             <a href="/privacy-policy" className="landing-privacy-link">
               {t('auth.privacyPolicy')}
             </a>
-            {/* A page exported last year still holds last year's number. */}
             <p
-              suppressHydrationWarning
               style={{
                 fontSize: 12,
                 color: 'rgba(255,255,255,0.2)',
                 margin: 0
               }}
             >
-              {t('landing.copyright', { year: CURRENT_YEAR })}
+              {t('landing.copyright', { year: currentYear })}
             </p>
           </div>
         </motion.div>

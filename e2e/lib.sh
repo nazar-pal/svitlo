@@ -19,6 +19,22 @@ simulator() {
   echo "$booted"
 }
 
+# Stops the script unless the app server the flows open was started by
+# `bun run e2e:dev`, because the flows create users and delete accounts. Only
+# that command gives the server the local DATABASE_URL when it starts. The
+# environment of the server may hold secrets, so it must never be printed.
+require_local_server() {
+  local port=${METRO_PORT:-8081} database pids pid server
+  database=$(grep '^DATABASE_URL=' e2e/backend/local.env)
+  pids=$(lsof -ti "tcp:$port" -sTCP:LISTEN || true)
+  [ -n "$pids" ] || die "No app server runs on port $port. Start it with: bun run e2e:dev"
+  for pid in $pids; do
+    server=$(ps eww -o command= -p "$pid" || true)
+    [[ " $server " == *" $database "* ]] ||
+      die "The server on port $port does not use the local backend. Stop it, or choose another port with METRO_PORT, then run: bun run e2e:dev"
+  done
+}
+
 compose() { docker compose -f e2e/backend/compose.yaml "$@"; }
 
 # Runs SQL from the arguments (-c '...') or from standard input on the local database.

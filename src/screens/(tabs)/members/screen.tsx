@@ -17,7 +17,7 @@ import { useSelectedOrg } from '@/lib/organization/use-selected-org'
 import { useUserOrgs } from '@/lib/organization/use-user-orgs'
 import { getUserName } from '@/lib/utils/get-user-name'
 import { useLocalUserId } from '@/lib/powersync'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useRouter } from 'expo-router'
 import { SymbolView } from 'expo-symbols'
 import {
   Button,
@@ -26,6 +26,7 @@ import {
   Separator,
   useThemeColor
 } from 'heroui-native'
+import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 
 import {
@@ -40,8 +41,7 @@ export default function MembersScreen() {
   const { t } = useTranslation()
   const foregroundColor = useThemeColor('foreground')
   const router = useRouter()
-  const { q } = useLocalSearchParams<{ q?: string }>()
-  const searchText = q ?? ''
+  const [searchText, setSearchText] = useState('')
 
   const userId = useLocalUserId()
 
@@ -50,6 +50,10 @@ export default function MembersScreen() {
     selectedOrgId ? getOrganization(selectedOrgId) : undefined
   )
   const org = orgData[0]
+  // Without an organization the search bar is removed, and the next one starts
+  // empty.
+  if (!org && searchText !== '') setSearchText('')
+
   // Pending-invitations section gate — a direct admin check is enough here
   // because non-admins shouldn't see the section at all. The per-row Remove /
   // Cancel affordances use reactive policy hooks instead.
@@ -143,7 +147,7 @@ export default function MembersScreen() {
                 hintTextColor: foregroundColor,
                 placeholder: t('members.searchMembers'),
                 autoCapitalize: 'none',
-                onChangeText: e => router.setParams({ q: e.nativeEvent.text })
+                onChangeText: e => setSearchText(e.nativeEvent.text)
               }
             : undefined,
           headerRight: () =>

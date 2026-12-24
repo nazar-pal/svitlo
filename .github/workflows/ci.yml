@@ -137,6 +137,14 @@ jobs:
         run: |
           grep -q '<title>Svitlo' 'dist/server/(web)/index.html'
           grep -q 'Svitlo</title>' 'dist/server/(web)/privacy-policy.html'
+      - name: Check that the first screen shows without JavaScript
+        run: |
+          hero=$(grep -o 'class="landing-hero-bg".*' 'dist/server/(web)/index.html' | sed 's|</section>.*||')
+          grep -q '<h1' <<< "$hero"
+          if grep -qE 'opacity:0(\.0|[;"])' <<< "$hero"; then
+            echo '::error::The first screen of the landing page is exported invisible.'
+            exit 1
+          fi
 
   ios-bundle:
     name: iOS bundle

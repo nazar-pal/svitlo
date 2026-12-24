@@ -4,6 +4,7 @@ import React from 'react'
 import { type AppLocale, setLocaleChoice } from '@/lib/i18n'
 
 import PrivacyPolicyPage from '../screen'
+import PrivacyPolicyWebPage from '../web-page'
 
 // Loaded with require because @types/react-dom is not installed.
 const {
@@ -50,4 +51,10 @@ describe('PrivacyPolicyPage', () => {
     expect(tree).toContain('bg-background')
     expect(tree).not.toMatch(/(bg|text|border)-(white|black|gray-)/)
   })
+})
+
+it('names its own address as the canonical one', () => {
+  expect(renderToStaticMarkup(<PrivacyPolicyWebPage />)).toContain(
+    '<link rel="canonical" href="https://svitlo.expo.app/privacy-policy"/>'
+  )
 })

@@ -22,6 +22,7 @@ import { confirmDestructive } from '@/lib/alerts'
 import { useSheetForm, validateWithZod } from '@/lib/hooks/forms'
 import type { TextBinding } from '@/lib/hooks/forms/bind-field'
 import { useSelectedOrg } from '@/lib/organization/use-selected-org'
+import { useUserOrgs } from '@/lib/organization/use-user-orgs'
 import { useLocalUserId } from '@/lib/powersync'
 import { parseDecimal } from '@/lib/utils/parse-decimal'
 
@@ -44,8 +45,15 @@ export default function CreateGeneratorScreen() {
   const router = useRouter()
   const userId = useLocalUserId()
   const { selectedOrgId } = useSelectedOrg()
+  const { isOrgsLoading } = useUserOrgs()
+  const [organizationId, setOrganizationId] = useState<string | null>(null)
   const [step, setStep] = useState<Step>('basics')
   const [planKeptForModel, setPlanKeptForModel] = useState<string | null>(null)
+
+  // Keep the organization the sheet was opened for. A sync can change the
+  // selection, and the generator would then go to another organization.
+  if (organizationId === null && selectedOrgId !== null && !isOrgsLoading)
+    setOrganizationId(selectedOrgId)
 
   const ai = useAISuggestions({ userId, locale })
 
@@ -58,10 +66,12 @@ export default function CreateGeneratorScreen() {
         ...DEFAULT_LIMITS
       },
       build: values => {
-        if (!userId || !selectedOrgId) return null
+        if (!userId) return null
+        if (!organizationId)
+          return { ok: false, formError: t('errors.organizationNotFound') }
         const tasks = ai.validateTasks()
         const validated = validateWithZod(insertGeneratorSchema, {
-          organizationId: selectedOrgId,
+          organizationId,
           title: values.title,
           model: values.model,
           description: values.description || undefined,

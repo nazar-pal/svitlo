@@ -28,6 +28,8 @@ export const uk = {
     actions: 'Дії',
     close: 'Закрити',
     done: 'Готово',
+    previousField: 'Попереднє поле',
+    nextField: 'Наступне поле',
     discard: 'Відкинути',
     discardChanges: 'Відкинути зміни?',
     discardChangesDesc: 'Введені дані буде втрачено.',
@@ -74,7 +76,7 @@ export const uk = {
     noGeneratorsDesc: 'Вам ще не призначено жодного генератора.',
     addGenerator: 'Додати генератор',
     add: 'Додати',
-    myActiveSession: 'Моя активна сесія'
+    myActiveSession: 'Мій активний запуск'
   },
 
   activity: {
@@ -437,6 +439,7 @@ export const uk = {
 
   assignedMembers: {
     title: 'Призначені учасники',
+    assign: 'Призначити',
     noMembersAssigned: 'Учасників не призначено'
   },
 

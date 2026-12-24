@@ -150,3 +150,15 @@ describe('without an organization', () => {
     expect(screen.queryByTestId('maintenance-empty')).toBeNull()
   })
 })
+
+it('lists a task that is due soon, with the record shortcut', async () => {
+  await setup({
+    isEmpty: false,
+    dueSoon: [{ ...UPCOMING, urgency: 'due_soon' }]
+  })
+  expect(screen.getByText('Due Soon')).toBeOnTheScreen()
+  expect(screen.getByText('Oil change')).toBeOnTheScreen()
+
+  await fireEvent.press(screen.getByText('Record'))
+  expect(mockPush).toHaveBeenLastCalledWith(RECORD)
+})

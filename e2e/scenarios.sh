@@ -20,6 +20,7 @@ for name in "${names[@]}"; do
 done
 
 e2e/dev-client.sh --check
+require_local_server
 failed=()
 # Maestro exits normally on Ctrl-C, so without this the next scenario would start.
 trap 'exit 130' INT

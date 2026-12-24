@@ -166,4 +166,56 @@ describe('useDeleteAccount', () => {
     expect(confirmMock).not.toHaveBeenCalled()
     expect(deleteAccountMock).not.toHaveBeenCalled()
   })
+
+  it('keeps local data when the server answers the session check with an error', async () => {
+    deleteAccountMock.mockRejectedValue(new Error('500'))
+    getSessionMock.mockResolvedValue({ data: null, error: { status: 500 } })
+
+    await deleteAccount()
+
+    expect(discardLocalAccount).not.toHaveBeenCalled()
+    expect(alert).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks the database, not the cached cookie, whether the session is gone', async () => {
+    deleteAccountMock.mockRejectedValue(new Error('network connection lost'))
+
+    await deleteAccount()
+
+    expect(getSessionMock).toHaveBeenCalledWith({
+      query: { disableCookieCache: true }
+    })
+  })
+
+  it('says so and deletes nothing when the sign-in methods cannot be read', async () => {
+    listAccountsMock.mockResolvedValue({ data: null, error: { status: 500 } })
+
+    await deleteAccount()
+
+    expect(deleteAccountMock).not.toHaveBeenCalled()
+    expect(discardLocalAccount).not.toHaveBeenCalled()
+    expect(alert).toHaveBeenCalledTimes(1)
+  })
+
+  it('can be tried again after a failure', async () => {
+    deleteAccountMock.mockRejectedValueOnce(new Error('500'))
+    const { result } = await renderHook(() => useDeleteAccount())
+
+    await act(async () => result.current.deleteAccount())
+    expect(result.current.isDeleting).toBe(false)
+
+    await act(async () => result.current.deleteAccount())
+    expect(discardLocalAccount).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks once when the button is tapped twice', async () => {
+    confirmMock.mockImplementation(() => {})
+    const { result } = await renderHook(() => useDeleteAccount())
+    await act(async () => {
+      result.current.deleteAccount()
+      result.current.deleteAccount()
+    })
+
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+  })
 })

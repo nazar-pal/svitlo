@@ -127,6 +127,28 @@ describe('deleteAccount', () => {
     expect(await db.select().from(invitations)).toHaveLength(1)
   })
 
+  it('leaves the assignments and memberships of other people alone', async () => {
+    const { db } = fixture.testDb
+    await seedAssignment(db)
+
+    await deleteAccount(fixture.makeCtx().db, IDS.outsider)
+
+    expect(await db.select().from(generatorUserAssignments)).toHaveLength(1)
+    expect(await db.select().from(organizationMembers)).toHaveLength(1)
+  })
+
+  it('removes the profile picture', async () => {
+    const { db } = fixture.testDb
+    await db
+      .update(user)
+      .set({ image: 'https://example.com/me.jpg' })
+      .where(eq(user.id, IDS.member))
+
+    await deleteAccount(fixture.makeCtx().db, IDS.member)
+
+    expect((await findUser(IDS.member))?.image).toBeNull()
+  })
+
   it('changes nothing when one of the steps fails', async () => {
     const { db } = fixture.testDb
     await db.execute(

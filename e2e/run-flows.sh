@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 . e2e/lib.sh
 
 e2e/dev-client.sh --check
+require_local_server
 warn_if_busy
 
 report=$(mktemp -d)/report.xml

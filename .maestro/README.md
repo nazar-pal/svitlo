@@ -52,6 +52,10 @@ of your own by hand, start it with `bun run ai:stub --queue .expo/ai-queue`: it
 writes each prompt to that folder and waits for you to put an answer next to it
 (see the comment at the top of `scripts/ai-stub-server.ts`).
 
+The backend applies the migrations and the sync config only when it is created.
+After either has changed, run `bun run e2e:backend:down` and then
+`bun run e2e:backend`.
+
 `bun run e2e:app` builds the development app only when the native code of the
 checkout has changed since the last build: a new native package, a patch or a
 change to `app.config.ts`. Such a build regenerates the `ios` folder. The flows
@@ -99,7 +103,10 @@ with the helpers of `e2e/lib.sh`, and put its Maestro steps in
 `bun run e2e:dev` takes its settings from `e2e/backend/local.env`, which wins
 over `.env.local`. Do not run the flows against `bun run dev` or the server that
 a plain `bun run ios` starts: they use the database in `.env.local`, and the
-flows create users and delete accounts.
+flows create users and delete accounts. The `bun run e2e` commands and
+`bun run e2e:scenarios` refuse to start when the server on `METRO_PORT` was not
+started by `bun run e2e:dev`. Calling `e2e/maestro.sh` or a script in
+`e2e/scenarios` directly skips this check.
 
 ## Authoring conventions
 

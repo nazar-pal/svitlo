@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native'
+import { fireEvent, render, screen } from '@testing-library/react-native'
 
 // Query builders return the rows themselves, and `useDrizzleQuery` passes them on.
 jest.mock('@/data/client/queries', () => ({
@@ -72,13 +72,22 @@ jest.mock('@/components/swipeable-row', () => {
   const { View } = jest.requireActual('react-native')
   return { SwipeableRow: View }
 })
-jest.mock('@/lib/alerts', () => ({}))
+jest.mock('@/lib/alerts', () => ({
+  confirmDeleteRecord: jest.fn(),
+  confirmDeleteSession: jest.fn()
+}))
+const mockViewer = { userId: 'user-1', admin: false }
 jest.mock('@/lib/hooks/use-authed-params', () => ({
-  useAuthedParams: () => ({ userId: 'user-1', params: { id: 'gen-1' } })
+  useAuthedParams: () => ({
+    userId: mockViewer.userId,
+    params: { id: 'gen-1' }
+  })
 }))
 jest.mock('@/lib/organization/use-user-orgs', () => ({
-  useUserOrgs: () => ({ isAdmin: () => false })
+  useUserOrgs: () => ({ isAdmin: () => mockViewer.admin })
 }))
+
+import { confirmDeleteRecord, confirmDeleteSession } from '@/lib/alerts'
 
 import ActivityScreen from '../screen'
 
@@ -94,3 +103,25 @@ it('reads out everything a row shows, so similar rows can be told apart', async 
     )
   ).toBeOnTheScreen()
 })
+
+it.each([
+  { viewer: 'the author', userId: 'user-1', admin: false, canDelete: true },
+  { viewer: 'an admin', userId: 'user-2', admin: true, canDelete: true },
+  { viewer: 'another member', userId: 'user-2', admin: false, canDelete: false }
+])(
+  'lets $viewer delete the matching entry: $canDelete',
+  async ({ userId, admin, canDelete }) => {
+    jest.clearAllMocks()
+    Object.assign(mockViewer, { userId, admin })
+    await render(<ActivityScreen />)
+
+    await fireEvent(screen.getByLabelText(/^Run/), 'delete')
+    await fireEvent(screen.getByLabelText(/^Maintenance/), 'delete')
+
+    const calls = (id: string) => (canDelete ? [[userId, id]] : [])
+    expect(jest.mocked(confirmDeleteSession).mock.calls).toEqual(calls('run-1'))
+    expect(jest.mocked(confirmDeleteRecord).mock.calls).toEqual(
+      calls('record-1')
+    )
+  }
+)

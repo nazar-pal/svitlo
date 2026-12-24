@@ -107,7 +107,11 @@ export function InvitationDialog({
       <Dialog.Portal>
         <BlurDialogOverlay />
         <Dialog.Content>
-          <Dialog.Close variant="ghost" className="self-end" />
+          <Dialog.Close
+            variant="ghost"
+            className="self-end"
+            aria-label={t('common.close')}
+          />
           <View className="overflow-hidden">
             <Animated.View
               key={current?.id}

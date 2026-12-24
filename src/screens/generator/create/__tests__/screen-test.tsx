@@ -21,6 +21,8 @@ interface MockHeaderOptions {
   headerRight?: () => ReactNode
 }
 const mockHeaderOptions: MockHeaderOptions = {}
+let mockSelectedOrgId: string | null = 'org-1'
+let mockIsOrgsLoading = false
 const mockPort = {
   checkConnectivity: async () => true,
   hasConsent: () => true,
@@ -42,7 +44,10 @@ jest.mock('@/data/client/mutations', () => ({
 }))
 jest.mock('@/lib/powersync', () => ({ useLocalUserId: () => 'user-1' }))
 jest.mock('@/lib/organization/use-selected-org', () => ({
-  useSelectedOrg: () => ({ selectedOrgId: 'org-1' })
+  useSelectedOrg: () => ({ selectedOrgId: mockSelectedOrgId })
+}))
+jest.mock('@/lib/organization/use-user-orgs', () => ({
+  useUserOrgs: () => ({ isOrgsLoading: mockIsOrgsLoading })
 }))
 jest.mock('@/lib/hooks/forms/use-discard-guard', () => ({
   useDiscardGuard: () => () => {}
@@ -144,7 +149,16 @@ jest.mock('heroui-native', () => {
     }),
     Button: Press,
     Card: Object.assign(Box, { Body: Box, Title: Label, Description: Label }),
-    ControlField: Object.assign(Box, { Indicator: () => null }),
+    ControlField: Object.assign(
+      ({
+        children,
+        onSelectedChange
+      }: {
+        children?: ReactNode
+        onSelectedChange?: () => void
+      }) => <Pressable onPress={onSelectedChange}>{children}</Pressable>,
+      { Indicator: () => null }
+    ),
     Description: Label,
     FieldError: ({ children }: { children?: ReactNode }) =>
       use(Invalid) ? <Text>{children}</Text> : null,
@@ -207,7 +221,7 @@ function pressAlertButton(text: string) {
 }
 
 async function openDetails() {
-  await render(<CreateGeneratorScreen />)
+  const view = await render(<CreateGeneratorScreen />)
   await fireEvent.changeText(
     screen.getByTestId('create-gen-title-input'),
     'Yard'
@@ -217,6 +231,7 @@ async function openDetails() {
     'Honda EU2200i'
   )
   await fireEvent.press(submitButton())
+  return view
 }
 
 async function acceptPlan(overrides?: Partial<SuggestionPlan>) {
@@ -227,6 +242,8 @@ async function acceptPlan(overrides?: Partial<SuggestionPlan>) {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockSelectedOrgId = 'org-1'
+  mockIsOrgsLoading = false
   jest.spyOn(Alert, 'alert').mockImplementation(() => {})
 })
 
@@ -442,4 +459,136 @@ it('going back while researching cancels the request', async () => {
 
   await fireEvent.press(submitButton())
   expect(screen.getByText('Auto-fill with AI')).toBeTruthy()
+})
+
+it('saves everything the user entered and the plan suggested', async () => {
+  await render(<CreateGeneratorScreen />)
+  const type = (testID: string, text: string) =>
+    fireEvent.changeText(screen.getByTestId(testID), text)
+  await type('create-gen-title-input', 'Yard')
+  await type('create-gen-model-input', 'Honda EU2200i')
+  // Only the description is still empty.
+  await fireEvent.changeText(screen.getByDisplayValue(''), 'Behind the shed')
+  await fireEvent.press(submitButton())
+  await acceptPlan({
+    tasks: [
+      {
+        taskName: 'Oil change',
+        description: 'Break-in oil',
+        triggerType: 'whichever_first',
+        triggerHoursInterval: 20,
+        triggerCalendarDays: 30,
+        isOneTime: true
+      }
+    ]
+  })
+  await fireEvent.changeText(screen.getByDisplayValue('80'), '65')
+  await fireEvent.press(submitButton())
+
+  await waitFor(() => expect(createMock).toHaveBeenCalled())
+  expect(createMock).toHaveBeenCalledWith(
+    'user-1',
+    {
+      organizationId: 'org-1',
+      title: 'Yard',
+      model: 'Honda EU2200i',
+      description: 'Behind the shed',
+      maxConsecutiveRunHours: 12.5,
+      requiredRestHours: 3,
+      runWarningThresholdPct: 65
+    },
+    [
+      {
+        taskName: 'Oil change',
+        description: 'Break-in oil',
+        triggerType: 'whichever_first',
+        triggerHoursInterval: 20,
+        triggerCalendarDays: 30,
+        isOneTime: true
+      }
+    ]
+  )
+})
+
+it('leaves out a suggested task the user unticks', async () => {
+  await openDetails()
+  await acceptPlan()
+  await fireEvent.press(screen.getByText('Oil change'))
+  await fireEvent.press(submitButton())
+
+  await waitFor(() => expect(createMock).toHaveBeenCalled())
+  expect(createMock.mock.calls[0][2]).toEqual([])
+})
+
+it('explains that the daily AI limit is reached', async () => {
+  const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
+  mockPort.requestPlan.mockRejectedValue(new ORPCError('TOO_MANY_REQUESTS'))
+  await openDetails()
+  await fireEvent.press(screen.getByText('Auto-fill with AI'))
+
+  expect(await screen.findByText(/daily limit/)).toBeTruthy()
+  expect(screen.queryByText('Sign In')).toBeNull()
+  warnSpy.mockRestore()
+})
+
+it('starting over clears the errors of the dropped plan', async () => {
+  await openDetails()
+  await acceptPlan()
+  await fireEvent.changeText(screen.getByDisplayValue('3'), '0')
+  await fireEvent.press(submitButton())
+  expect(screen.getByText('Must be greater than 0')).toBeTruthy()
+
+  await fireEvent.press(screen.getByText('Start Over'))
+  await pressAlertButton('Start Over')
+  await fireEvent.press(screen.getByTestId('create-gen-manual-mode'))
+  expect(screen.queryByText('Must be greater than 0')).toBeNull()
+})
+
+it('does not leave the first step without a model', async () => {
+  await render(<CreateGeneratorScreen />)
+  await fireEvent.changeText(
+    screen.getByTestId('create-gen-title-input'),
+    'Yard'
+  )
+  await fireEvent.press(submitButton())
+
+  expect(screen.getByText('Model is required')).toBeTruthy()
+  expect(screen.queryByText('Auto-fill with AI')).toBeNull()
+})
+
+it('saves to the organization it was opened for when the selection changes', async () => {
+  const { rerender } = await openDetails()
+  await fireEvent.press(screen.getByTestId('create-gen-manual-mode'))
+
+  mockSelectedOrgId = 'org-2'
+  await rerender(<CreateGeneratorScreen />)
+  await fireEvent.press(submitButton())
+
+  await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1))
+  expect(createMock.mock.calls[0][1].organizationId).toBe('org-1')
+})
+
+it('ignores the selection until the organizations have loaded', async () => {
+  mockIsOrgsLoading = true
+  mockSelectedOrgId = 'org-2'
+  const { rerender } = await openDetails()
+  await fireEvent.press(screen.getByTestId('create-gen-manual-mode'))
+
+  mockIsOrgsLoading = false
+  mockSelectedOrgId = 'org-1'
+  await rerender(<CreateGeneratorScreen />)
+  await fireEvent.press(submitButton())
+
+  await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1))
+  expect(createMock.mock.calls[0][1].organizationId).toBe('org-1')
+})
+
+it('says so when there is no organization to save to', async () => {
+  mockSelectedOrgId = null
+  await openDetails()
+  await fireEvent.press(screen.getByTestId('create-gen-manual-mode'))
+  await fireEvent.press(submitButton())
+
+  expect(screen.getByText('Organization not found')).toBeTruthy()
+  expect(createMock).not.toHaveBeenCalled()
 })

@@ -60,6 +60,32 @@ describe('handleOrganizationMembers', () => {
     expect(await outsiderMemberships()).toHaveLength(1)
   })
 
+  it('insert: accepts a retry when the first upload uses the invitation meanwhile', async () => {
+    await seedInvitation(fixture.testDb.db, 'outsider@test.com')
+    const id = crypto.randomUUID()
+    const { invitations: query } = fixture.testDb.db.query
+    const findFirst = query.findFirst.bind(query)
+    // Stores the first upload right before the retry looks for the invitation.
+    const spy = jest
+      .spyOn(query, 'findFirst')
+      .mockImplementationOnce(config => {
+        const lookup = findFirst(config)
+        const execute = lookup.execute.bind(lookup)
+        jest.spyOn(lookup, 'execute').mockImplementation(async () => {
+          expect(await acceptAsOutsider(id)).toEqual({ ok: true })
+          return execute()
+        })
+        return lookup
+      })
+    try {
+      expect(await acceptAsOutsider(id)).toEqual({ ok: true })
+      expect(spy).toHaveBeenCalledTimes(2)
+    } finally {
+      spy.mockRestore()
+    }
+    expect(await outsiderMemberships()).toMatchObject([{ id }])
+  })
+
   it('insert: accepting is all or nothing', async () => {
     await seedInvitation(fixture.testDb.db, 'outsider@test.com')
     const { client } = fixture.testDb
@@ -143,6 +169,34 @@ describe('handleOrganizationMembers', () => {
       })
     )
     expect(result).toEqual({ ok: false, error: 'INVITATION_NOT_FOUND' })
+  })
+
+  // SECURITY: an invitation opens only the organization it was sent for
+  it('insert: an invitation counts only for its own organization', async () => {
+    const db = fixture.testDb.db
+    const organizationId = crypto.randomUUID()
+    await db.insert(organizations).values({
+      id: organizationId,
+      name: 'Another Org',
+      adminUserId: IDS.member
+    })
+    await db.insert(invitations).values({
+      organizationId,
+      inviteeEmail: 'outsider@test.com',
+      invitedByUserId: IDS.member
+    })
+
+    expect(await acceptAsOutsider()).toEqual({
+      ok: false,
+      error: 'INVITATION_NOT_FOUND'
+    })
+    expect(await outsiderMemberships()).toHaveLength(0)
+
+    await seedInvitation(db, 'outsider@test.com')
+    expect(await acceptAsOutsider()).toEqual({ ok: true })
+    expect(await db.select().from(invitations)).toMatchObject([
+      { organizationId }
+    ])
   })
 
   it('rejects non-admin non-self insert and creates no membership', async () => {
@@ -304,6 +358,34 @@ describe('handleOrganizationMembers', () => {
         where: eq(generatorUserAssignments.userId, IDS.admin)
       })
     expect(adminAssignment).toBeDefined()
+  })
+
+  it('delete: accepts a retry when the first upload removes the membership meanwhile', async () => {
+    await seedAssignment(fixture.testDb.db, IDS.member)
+    const makeLeaveCtx = () =>
+      fixture.makeCtx({
+        op: 'delete',
+        id: IDS.membership,
+        userId: IDS.member,
+        userEmail: 'member@test.com'
+      })
+    const retry = makeLeaveCtx()
+    const { leaveOrganization } = retry.checks.members
+    jest
+      .spyOn(retry.checks.members, 'leaveOrganization')
+      .mockImplementation(async args => {
+        expect(await handleOrganizationMembers(makeLeaveCtx())).toEqual({
+          ok: true
+        })
+        return leaveOrganization(args)
+      })
+
+    expect(await handleOrganizationMembers(retry)).toEqual({ ok: true })
+    const db = fixture.testDb.db
+    expect(await db.select().from(organizationMembers)).toHaveLength(0)
+    expect(await db.select().from(generatorUserAssignments)).toMatchObject([
+      { userId: IDS.admin }
+    ])
   })
 
   it('delete: already deleted returns ok', async () => {

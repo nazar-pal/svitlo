@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, type PressableProps, Text, View } from 'react-native'
 
 // Plain stand-ins for the HeroUI dialog, so a dialog test can read its text
 // and press its buttons without the native UI.
@@ -29,7 +29,10 @@ export const mockDialogModule = {
       Portal: Container,
       Overlay: Container,
       Content: Container,
-      Close: () => null,
+      // Like the library's, "Close" unless the caller passes its own label.
+      Close: (props: PressableProps) => (
+        <Pressable aria-label="Close" {...props} />
+      ),
       Title: Label,
       Description: Label
     }

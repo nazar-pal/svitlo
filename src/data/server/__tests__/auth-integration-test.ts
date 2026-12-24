@@ -226,6 +226,21 @@ describe('Sign in with Apple', () => {
     expect(await db.select().from(organizations)).toHaveLength(1)
   })
 
+  it('never logs the email of a user it could not save', async () => {
+    const auth = loadAuth({ dev: false })
+    await db.execute(
+      `ALTER TABLE "user" ADD CONSTRAINT refuse_users CHECK (false)`
+    )
+
+    const response = await signInWithApple(auth, 'olena@test.com')
+    await db.execute(`ALTER TABLE "user" DROP CONSTRAINT refuse_users`)
+
+    expect(response.status).toBeGreaterThanOrEqual(400)
+    const logged = jest.mocked(console.error).mock.calls.flat().join('\n')
+    expect(logged).toContain('refuse_users')
+    expect(logged).not.toContain('olena@test.com')
+  })
+
   it('creates no second organization when a new user signs in again', async () => {
     const auth = loadAuth({ dev: false })
 
@@ -319,6 +334,24 @@ describe('abuse protection', () => {
     const rows = await db.select().from(rateLimits)
     expect(rows).toEqual([
       expect.objectContaining({ key: 'auth:203.0.113.9|other', count: 3 })
+    ])
+  })
+
+  it('does not count session checks or let other requests use up the sign-in limit', async () => {
+    const auth = loadAuth({ dev: false })
+    const headers = { 'x-real-ip': '203.0.113.10' }
+
+    await auth.handleAuthRequest(
+      new Request('https://svitlo.test/api/auth/get-session', { headers })
+    )
+    expect(await db.select().from(rateLimits)).toEqual([])
+
+    await post(auth, '/a1', {}, headers)
+    await post(auth, '/sign-in/social', { provider: 'apple' }, headers)
+    const rows = await db.select({ key: rateLimits.key }).from(rateLimits)
+    expect(rows.map(row => row.key).sort()).toEqual([
+      'auth:203.0.113.10|/sign-in/social',
+      'auth:203.0.113.10|other'
     ])
   })
 })

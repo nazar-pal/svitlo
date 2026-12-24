@@ -57,6 +57,17 @@ describe('copy', () => {
   })
 
   it.each([
+    { copy: en, session: /session/i },
+    { copy: uk, session: /сесі/i }
+  ])('calls a generator run a run, not a session', ({ copy, session }) => {
+    const { home, activity, generator, errors } = copy
+    const texts = [home, activity, generator, errors].flatMap(section =>
+      Object.values(section)
+    )
+    expect(texts.filter(text => session.test(text))).toEqual([])
+  })
+
+  it.each([
     { copy: en, promise: /remind|alert|warned|never miss/i },
     { copy: uk, promise: /нагадуван|сповіщен|отримуйте попередження/i }
   ])(

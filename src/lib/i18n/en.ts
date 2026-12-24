@@ -13,6 +13,8 @@ export const en = {
     actions: 'Actions',
     close: 'Close',
     done: 'Done',
+    previousField: 'Previous field',
+    nextField: 'Next field',
     discard: 'Discard',
     discardChanges: 'Discard changes?',
     discardChangesDesc: 'What you entered will be lost.',
@@ -57,7 +59,7 @@ export const en = {
     noGeneratorsDesc: 'No generators assigned to you yet.',
     addGenerator: 'Add Generator',
     add: 'Add',
-    myActiveSession: 'My Active Session'
+    myActiveSession: 'My Active Run'
   },
 
   activity: {
@@ -404,6 +406,7 @@ export const en = {
 
   assignedMembers: {
     title: 'Assigned Members',
+    assign: 'Assign',
     noMembersAssigned: 'No members assigned'
   },
 

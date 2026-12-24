@@ -29,13 +29,17 @@ jest.mock(
 )
 jest.mock('heroui-native', () => {
   const Null = () => null
+  const { View } = jest.requireActual('react-native')
   return {
-    Tabs: Object.assign(Null, {
-      List: Null,
-      Indicator: Null,
-      Trigger: Null,
-      Label: Null
-    })
+    Tabs: Object.assign(
+      (props: object) => <View testID="trigger" {...props} />,
+      {
+        List: Null,
+        Indicator: Null,
+        Trigger: Null,
+        Label: Null
+      }
+    )
   }
 })
 jest.mock('@/lib/haptics', () => ({
@@ -145,5 +149,37 @@ describe('edit maintenance template', () => {
     expect(screen.getByText(message)).toBeOnTheScreen()
     expect(updateMock).not.toHaveBeenCalled()
     expect(mockBack).not.toHaveBeenCalled()
+  })
+})
+
+it('saves the days of a calendar task when creating it', async () => {
+  await render(<CreateTemplateScreen />)
+  await fireEvent.changeText(screen.getByTestId('Task Name'), 'Oil change')
+  await fireEvent(screen.getByTestId('trigger'), 'valueChange', 'calendar')
+  await fireEvent.changeText(screen.getByTestId('Calendar Days'), '30')
+  await fireEvent.press(screen.getByTestId('submit'))
+
+  expect(createMock).toHaveBeenCalledWith(
+    'user-1',
+    expect.objectContaining({
+      triggerType: 'calendar',
+      triggerCalendarDays: 30
+    })
+  )
+})
+
+it('replaces the hours by days when the trigger becomes calendar', async () => {
+  await render(<EditTemplateScreen />)
+  await fireEvent(screen.getByTestId('trigger'), 'valueChange', 'calendar')
+  await fireEvent.changeText(screen.getByTestId('Calendar Days'), '30')
+  await fireEvent.changeText(screen.getByTestId('Description'), 'Use 10W-30')
+  await fireEvent.press(screen.getByTestId('submit'))
+
+  expect(updateMock).toHaveBeenCalledWith('user-1', 'template-1', {
+    taskName: 'Oil change',
+    description: 'Use 10W-30',
+    triggerType: 'calendar',
+    triggerHoursInterval: null,
+    triggerCalendarDays: 30
   })
 })

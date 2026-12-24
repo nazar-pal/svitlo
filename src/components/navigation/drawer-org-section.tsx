@@ -59,6 +59,7 @@ export function DrawerOrgSection({ navigation }: DrawerOrgSectionProps) {
               >
                 <ListGroup.Item
                   testID={`drawer-org-${org.name}`}
+                  accessibilityRole="button"
                   accessibilityLabel={org.name}
                   accessibilityState={{ selected: org.id === selectedOrgId }}
                   className="flex-1"
@@ -108,6 +109,7 @@ export function DrawerOrgSection({ navigation }: DrawerOrgSectionProps) {
           <Separator className="mx-4" />
           <ListGroup.Item
             testID="drawer-create-org"
+            accessibilityRole="button"
             onPress={() => {
               navigation.dispatch(DrawerActions.closeDrawer())
               setIsCreateOrgOpen(true)

@@ -35,7 +35,7 @@ jest.mock('heroui-native', () => {
   const Null = () => null
   return {
     Card: Object.assign(Null, { Body: Null, Title: Null, Description: Null }),
-    TextArea: Null
+    TextArea: jest.requireActual('react-native').TextInput
   }
 })
 jest.mock('@/lib/haptics', () => ({ notifySuccess: jest.fn() }))
@@ -66,7 +66,7 @@ const session = {
   stoppedAt: '2026-01-10T12:00:00.000Z'
 }
 
-function mockEntity(entity: object) {
+function mockEntity<T extends { id: string }>(entity: T) {
   jest.mocked(useAuthedEntity).mockReturnValue({ userId: 'user-1', entity })
 }
 
@@ -97,6 +97,21 @@ describe('edit run', () => {
     expect(updateSessionMock).not.toHaveBeenCalled()
   })
 
+  it('saves the picked times and closes', async () => {
+    mockEntity(session)
+    await render(<EditSessionScreen />)
+    const [startPicker, endPicker] = screen.getAllByTestId('date-picker')
+    await fireEvent(startPicker, 'dateChange', new Date('2026-01-10T09:15:00Z'))
+    await fireEvent(endPicker, 'dateChange', new Date('2026-01-10T11:45:00Z'))
+    await fireEvent.press(screen.getByTestId('submit'))
+
+    expect(updateSessionMock).toHaveBeenCalledWith('user-1', 'session-1', {
+      startedAt: '2026-01-10T09:15:00.000Z',
+      stoppedAt: '2026-01-10T11:45:00.000Z'
+    })
+    expect(mockBack).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the end range valid when the run starts after this clock', async () => {
     const start = new Date(Date.now() + 5 * 60_000)
     const stop = new Date(start.getTime() + 60_000)
@@ -113,6 +128,33 @@ describe('edit run', () => {
 })
 
 describe('edit maintenance record', () => {
+  it('saves the changed date and notes', async () => {
+    mockEntity({
+      id: 'record-1',
+      generatorId: 'gen-1',
+      templateId: 'template-1',
+      performedAt: '2026-01-10T10:00:00.000Z',
+      notes: 'Oil'
+    })
+    await render(<EditMaintenanceScreen />)
+    await fireEvent(
+      screen.getByTestId('date-picker'),
+      'dateChange',
+      new Date('2026-01-09T08:00:00Z')
+    )
+    await fireEvent.changeText(
+      screen.getByDisplayValue('Oil'),
+      'Oil and filter'
+    )
+    await fireEvent.press(screen.getByTestId('submit'))
+
+    expect(updateRecordMock).toHaveBeenCalledWith('user-1', 'record-1', {
+      performedAt: '2026-01-09T08:00:00.000Z',
+      notes: 'Oil and filter'
+    })
+    expect(mockBack).toHaveBeenCalledTimes(1)
+  })
+
   it('closes without writing when nothing was changed', async () => {
     mockEntity({
       id: 'record-1',

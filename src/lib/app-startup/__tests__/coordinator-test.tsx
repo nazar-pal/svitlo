@@ -5,7 +5,10 @@ import { View } from 'react-native'
 // Mutable mock state for useStatus — must be `mock`-prefixed so
 // jest.mock's factory (which is hoisted above imports) can reference it.
 const mockPowerSyncStatus: {
-  snapshot: { hasSynced: boolean; downloadProgress: null }
+  snapshot: {
+    hasSynced: boolean
+    downloadProgress: { downloadedFraction: number } | null
+  }
   listeners: Set<() => void>
 } = {
   snapshot: { hasSynced: false, downloadProgress: null },
@@ -60,6 +63,7 @@ jest.mock('@/lib/auth/sign-out', () => ({
   deleteDatabaseFile: jest.fn()
 }))
 
+import { disconnectAndSignOut } from '@/lib/auth/sign-out'
 import type { LocalIdentity } from '@/lib/auth/offline-identity'
 import { AuthSessionProvider, useAuthSession } from '@/lib/auth/session'
 import type { IdentityStorage } from '@/lib/auth/session'
@@ -525,5 +529,84 @@ describe('StartupCoordinator', () => {
     expect(probe().phase).toBe('first-sync')
     expect(fake.initMock).toHaveBeenCalledTimes(1)
     expect(fake.connectMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a fresh sign-in whose first download has not stored anything yet', async () => {
+    const fake = createFakePowerSyncRuntime()
+    fake.hasLocalDataMock.mockResolvedValue(false)
+    await renderCoordinator(fake)
+
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+
+    expect(probe().phase).toBe('first-sync')
+    expect(disconnectAndSignOut).not.toHaveBeenCalled()
+  })
+
+  it('neither connects nor signs out while the session is unconfirmed', async () => {
+    const fake = createFakePowerSyncRuntime()
+    fake.hasLocalDataMock.mockResolvedValue(false)
+    await renderCoordinator(fake, {
+      initialSession: { data: null, isPending: true }
+    })
+
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+
+    expect(probe().phase).toBe('first-sync')
+    expect(fake.connectMock).not.toHaveBeenCalled()
+    expect(disconnectAndSignOut).not.toHaveBeenCalled()
+  })
+
+  it('does not sign out when the session returns during the local data check', async () => {
+    const fake = createFakePowerSyncRuntime()
+    let answer: (hasLocalData: boolean) => void = () => {}
+    fake.hasLocalDataMock.mockReturnValue(
+      new Promise<boolean>(resolve => (answer = resolve))
+    )
+    await renderCoordinator(fake, {
+      initialSession: { data: null, isPending: false }
+    })
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+    await waitFor(() => expect(fake.hasLocalDataMock).toHaveBeenCalled())
+
+    await act(async () =>
+      probe().setSession({ data: validSession('user-1'), isPending: false })
+    )
+    expect(fake.connectMock).toHaveBeenCalledTimes(1)
+    await act(async () => answer(false))
+
+    expect(probe().phase).toBe('first-sync')
+    expect(disconnectAndSignOut).not.toHaveBeenCalled()
+  })
+
+  it('does not sign out when the local data check fails', async () => {
+    const fake = createFakePowerSyncRuntime()
+    fake.hasLocalDataMock.mockRejectedValue(new Error('disk I/O error'))
+    await renderCoordinator(fake, {
+      initialSession: { data: null, isPending: false }
+    })
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+
+    expect(fake.hasLocalDataMock).toHaveBeenCalled()
+    expect(probe().phase).toBe('first-sync')
+    expect(disconnectAndSignOut).not.toHaveBeenCalled()
+  })
+
+  it('shows the download progress until the first sync completes', async () => {
+    const fake = createFakePowerSyncRuntime()
+    mockPowerSyncStatus.snapshot = {
+      hasSynced: false,
+      downloadProgress: { downloadedFraction: 0.42 }
+    }
+    const { getByText, queryByText } = await renderCoordinator(fake)
+    await waitFor(() => expect(probe().phase).toBe('initializing-db'))
+    await act(async () => fake.resolveInit())
+    expect(getByText(/42%/)).toBeTruthy()
+
+    await act(async () => fake.setHasSynced(true))
+    expect(queryByText(/42%/)).toBeNull()
   })
 })

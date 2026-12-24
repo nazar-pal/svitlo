@@ -186,4 +186,8 @@ describe('unavailablePlan', () => {
     expect(schedule('uk')).toEqual(schedule('en'))
     expect(schedule('en')).toHaveLength(4)
   })
+
+  it('uses the same Ukrainian word for oil as the task form', () => {
+    expect(JSON.stringify(unavailablePlan('uk'))).not.toMatch(/масл/i)
+  })
 })

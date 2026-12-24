@@ -69,6 +69,18 @@ describe('createInvitation', () => {
       .all()
     expect(rows).toHaveLength(0)
   })
+
+  it.each(['Member@Test.com', 'admin@test.com'])(
+    'refuses to invite %s, who is already in the organization',
+    async inviteeEmail => {
+      const result = await createInvitation(IDS.adminUser, {
+        organizationId: IDS.org,
+        inviteeEmail
+      })
+      expect(result).toEqual({ ok: false, error: { code: 'ALREADY_MEMBER' } })
+      expect(h.db.select().from(invitations).all()).toEqual([])
+    }
+  )
 })
 
 // ── acceptInvitation ────────────────────────────────────────────────────────

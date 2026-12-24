@@ -170,25 +170,6 @@ describe('powersyncRouter.applyWrite — rejection categorization', () => {
     })
   })
 
-  it('reports a start that lost a race with the code the client translates', async () => {
-    tableHandlers.generator_sessions = async () => {
-      throw new DrizzleQueryError(
-        'insert into "generator_sessions"',
-        [],
-        neonError(
-          'duplicate key value violates unique constraint',
-          '23505',
-          'generator_sessions_one_active_per_generator'
-        )
-      )
-    }
-
-    expect(await applyWrite('generator_sessions')).toEqual({
-      ok: false,
-      error: 'GENERATOR_ALREADY_ACTIVE'
-    })
-  })
-
   // drizzle-orm wraps the errors of single queries and puts the SQL and its
   // parameters into its own message. Handlers wrap those of `db.batch`.
   it('unwraps the driver error from a DrizzleQueryError', async () => {

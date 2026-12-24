@@ -887,4 +887,75 @@ describe('AuthSessionProvider', () => {
 
     await waitFor(() => expect(result.current.status).toBe('valid'))
   })
+
+  it('lets another person sign in and sign out after the first one signed out', async () => {
+    const { result, fake, storage } = await renderSignedIn()
+    await act(() => result.current.signOut())
+
+    await act(async () =>
+      fake.setSession({ data: validSession('user-2'), isPending: false })
+    )
+
+    expect(result.current.phase).toBe('authenticated')
+    expect(result.current.status).toBe('valid')
+    expect(storage.writeMock).toHaveBeenCalledWith('user-2')
+
+    await act(() => result.current.signOut())
+    expect(disconnectAndSignOutMock).toHaveBeenCalledTimes(2)
+    expect(result.current.phase).toBe('anonymous')
+  })
+
+  it('does not reset the database or reload the app after a clean sign-out', async () => {
+    const { result } = await renderSignedIn()
+    await act(() => result.current.signOut())
+
+    expect(result.current.phase).toBe('anonymous')
+    expect(deleteDatabaseFile).not.toHaveBeenCalled()
+    expect(reloadAppAsync).not.toHaveBeenCalled()
+  })
+
+  it('retries at least once a minute during a long outage', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+    jest.useFakeTimers()
+    try {
+      const fake = createFakeRuntime({ data: null, isPending: false })
+      fake.getSession.mockRejectedValue(new TypeError('Network request failed'))
+      await renderHook(() => useAuthSession(), {
+        wrapper: makeWrapper(
+          fake.runtime,
+          createFakeStorage({ version: 1, userId: 'user-1' }).storage
+        )
+      })
+      await act(() => jest.advanceTimersByTimeAsync(20 * 60_000))
+      const checks = fake.getSession.mock.calls.length
+
+      await act(() => jest.advanceTimersByTimeAsync(60_000))
+      expect(fake.getSession).toHaveBeenCalledTimes(checks + 1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('keeps one retry scheduled when several checks fail in a row', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+    jest.useFakeTimers()
+    try {
+      const fake = createFakeRuntime({ data: null, isPending: false })
+      fake.getSession.mockRejectedValue(new TypeError('Network request failed'))
+      await renderHook(() => useAuthSession(), {
+        wrapper: makeWrapper(
+          fake.runtime,
+          createFakeStorage({ version: 1, userId: 'user-1' }).storage
+        )
+      })
+      await act(() => jest.advanceTimersByTimeAsync(0))
+      for (let i = 0; i < 2; i++) await act(async () => fake.emitForeground())
+      expect(fake.getSession).toHaveBeenCalledTimes(3)
+
+      await act(() => jest.advanceTimersByTimeAsync(12_000))
+      expect(fake.getSession).toHaveBeenCalledTimes(4)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
 })

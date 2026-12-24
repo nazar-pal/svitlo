@@ -9,13 +9,17 @@ import { useResampledNow } from '@/lib/hooks/use-resampled-now'
  */
 export function useTickingNow(active: boolean, sampleKey: string): Date {
   const sampled = useResampledNow(`${active}:${sampleKey}`)
-  const [tick, setTick] = useState(sampled)
+  const [tick, setTick] = useState({ sampled, now: sampled })
 
   useEffect(() => {
     if (!active) return
-    const interval = setInterval(() => setTick(new Date()), 1000)
+    const interval = setInterval(
+      () => setTick({ sampled, now: new Date() }),
+      1000
+    )
     return () => clearInterval(interval)
-  }, [active])
+  }, [active, sampled])
 
-  return tick > sampled ? tick : sampled
+  // Matched by sample, not by time, because the phone's clock can move back.
+  return tick.sampled === sampled ? tick.now : sampled
 }

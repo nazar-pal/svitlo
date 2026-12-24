@@ -123,6 +123,20 @@ body {
   }
 }
 
+@keyframes landing-enter {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes landing-icon-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(-10deg);
+  }
+}
+
 /* ── Landing — backgrounds ── */
 
 .landing-hero-bg {
@@ -176,6 +190,48 @@ body {
   box-shadow:
     0 0 60px rgba(32, 138, 239, 0.3),
     0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+/* The icon and the title repeat their endless animation here, because a second
+   "animation" declaration replaces the first. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hero-icon {
+    /* The easing is a spring: it overshoots, then settles. */
+    animation:
+      landing-float 5s ease-in-out infinite,
+      landing-icon-enter 0.85s
+        linear(
+          0,
+          0.159,
+          0.476,
+          0.78,
+          0.993,
+          1.099,
+          1.124,
+          1.101,
+          1.061,
+          1.024,
+          0.999,
+          0.987,
+          0.985,
+          0.988,
+          0.993,
+          0.998,
+          1
+        )
+        backwards;
+  }
+  .landing-hero-title {
+    animation:
+      landing-gradient 8s ease-in-out infinite,
+      landing-enter 0.7s ease-out 0.15s backwards;
+  }
+  .landing-hero-tagline {
+    animation: landing-enter 0.7s ease-out 0.3s backwards;
+  }
+  .landing-hero-actions {
+    animation: landing-enter 0.7s ease-out 0.45s backwards;
+  }
 }
 
 .landing-dark-section {
@@ -269,6 +325,7 @@ body {
   gap: 28px;
   width: 100%;
   max-width: 460px;
+  margin: 0 auto;
 }
 
 .landing-download {

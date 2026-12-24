@@ -289,4 +289,21 @@ describe('buildGeneratorListModel', () => {
     // g2 accumulated ~24h << 500h → should be ok
     expect(g2?.urgency).toBe('ok')
   })
+
+  it('counts the hours of the next maintenance from the last record', () => {
+    const model = buildGeneratorListModel({
+      generators: [gen('g1')],
+      allSessions: [
+        session('s1', 'g1', '2026-01-10T00:00:00Z', '2026-01-16T00:00:00Z') // 144h
+      ],
+      allTemplates: [template('t1', 'g1')],
+      allRecords: [record('r1', 't1', 'g1', '2026-01-20T00:00:00Z')],
+      allAssignments: [],
+      now: new Date(NOW)
+    })
+    expect(model.nextMaintenanceByGenerator.get('g1')).toMatchObject({
+      urgency: 'ok',
+      hoursRemaining: 100
+    })
+  })
 })

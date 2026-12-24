@@ -63,6 +63,26 @@ describe('POST /api/waitlist', () => {
     )
   })
 
+  it.each([
+    [409, 200],
+    [500, 500]
+  ])('turns a Resend status of %s into %s', async (statusCode, status) => {
+    mockCreateContact.mockResolvedValue({ error: { statusCode } })
+
+    expect((await join()).status).toBe(status)
+  })
+
+  it('tries again without the locale when Resend does not know it', async () => {
+    mockCreateContact.mockResolvedValueOnce({ error: { statusCode: 422 } })
+
+    expect((await join()).status).toBe(200)
+    expect(mockCreateContact).toHaveBeenCalledTimes(2)
+    expect(mockCreateContact.mock.calls[0][0].properties).toEqual({
+      locale: 'uk'
+    })
+    expect(mockCreateContact.mock.calls[1][0]).not.toHaveProperty('properties')
+  })
+
   it('cannot be flooded by changing X-Forwarded-For', async () => {
     const statuses: number[] = []
     for (let i = 0; i < 6; i++)

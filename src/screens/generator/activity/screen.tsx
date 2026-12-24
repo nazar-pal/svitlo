@@ -2,7 +2,7 @@ import { differenceInMilliseconds, parseISO } from 'date-fns'
 import { Stack, useRouter } from 'expo-router'
 import { SymbolView } from 'expo-symbols'
 import { Chip, ListGroup, Separator, Tabs, useThemeColor } from 'heroui-native'
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { SwipeableRowRef } from '@/components/swipeable-row'
 import Animated, { LinearTransition } from 'react-native-reanimated'
@@ -26,7 +26,10 @@ import { getUserName } from '@/lib/utils/get-user-name'
 import { formatDuration } from '@/lib/utils/time'
 import { SwipeableRow } from '@/components/swipeable-row'
 
-import { buildActivityItems } from './lib/build-generator-activity-items'
+import {
+  type ActivityListItem,
+  buildActivityItems
+} from './lib/build-generator-activity-items'
 
 const ItemSeparator = () => <Separator className="mx-4" />
 
@@ -36,11 +39,6 @@ export default function ActivityScreen() {
   const ctx = useAuthedParams(['id'])
   const [filter, setFilter] = useState<Filter>('all')
   const openRowRef = useRef<SwipeableRowRef | null>(null)
-  const [mutedColor, successColor, warningColor] = useThemeColor([
-    'muted',
-    'success',
-    'warning'
-  ])
 
   const { data: sessions } = useDrizzleQuery(
     ctx ? getGeneratorSessions(ctx.params.id) : undefined
@@ -118,120 +116,150 @@ export default function ActivityScreen() {
             </Text>
           </View>
         }
-        renderItem={({ item }) => {
-          if (item.type === 'session') {
-            const { session } = item
-            const isInProgress = !session.stoppedAt
-            const duration = session.stoppedAt
-              ? formatDuration(
-                  differenceInMilliseconds(
-                    parseISO(session.stoppedAt),
-                    parseISO(session.startedAt)
-                  )
-                )
-              : t('activity.inProgress')
-            const startedAt = formatDate(
-              parseISO(session.startedAt),
-              t('formats.dateTimeShort')
-            )
-            const description = `${resolveUserName(session.startedByUserId)} · ${duration}`
-            const onPress = item.canEdit
-              ? () => {
-                  openRowRef.current?.close()
-                  router.push(`/activity/edit-session?sessionId=${session.id}`)
-                }
-              : undefined
-
-            return (
-              <SwipeableRow
-                onDelete={
-                  item.canEdit
-                    ? () => confirmDeleteSession(userId, session.id)
-                    : undefined
-                }
-                onPress={onPress}
-                accessibilityLabel={`${t('activity.run')} · ${startedAt} · ${description}`}
-                openRowRef={openRowRef}
-              >
-                <ListGroup.Item onPress={onPress}>
-                  <ListGroup.ItemPrefix>
-                    <SymbolView
-                      name="bolt.fill"
-                      size={16}
-                      tintColor={isInProgress ? successColor : mutedColor}
-                    />
-                  </ListGroup.ItemPrefix>
-                  <ListGroup.ItemContent>
-                    <ListGroup.ItemTitle>{startedAt}</ListGroup.ItemTitle>
-                    <ListGroup.ItemDescription>
-                      {description}
-                    </ListGroup.ItemDescription>
-                  </ListGroup.ItemContent>
-                  <Chip
-                    size="sm"
-                    variant="soft"
-                    color={isInProgress ? 'success' : undefined}
-                  >
-                    {isInProgress ? t('activity.active') : t('activity.run')}
-                  </Chip>
-                </ListGroup.Item>
-              </SwipeableRow>
-            )
-          }
-
-          const { record, templateName } = item
-          const performedAt = formatDate(
-            parseISO(record.performedAt),
-            t('formats.dateTimeShort')
-          )
-          const description = [
-            resolveUserName(record.performedByUserId),
-            templateName,
-            record.notes
-          ]
-            .filter(Boolean)
-            .join(' · ')
-          const onPress = item.canEdit
-            ? () => {
-                openRowRef.current?.close()
-                router.push(`/activity/edit-maintenance?recordId=${record.id}`)
-              }
-            : undefined
-
-          return (
-            <SwipeableRow
-              onDelete={
-                item.canEdit
-                  ? () => confirmDeleteRecord(userId, record.id)
-                  : undefined
-              }
-              onPress={onPress}
-              accessibilityLabel={`${t('activity.maintenance')} · ${performedAt} · ${description}`}
+        renderItem={({ item }) =>
+          item.type === 'session' ? (
+            <SessionRow
+              item={item}
+              userId={userId}
+              userName={resolveUserName(item.session.startedByUserId)}
               openRowRef={openRowRef}
-            >
-              <ListGroup.Item onPress={onPress}>
-                <ListGroup.ItemPrefix>
-                  <SymbolView
-                    name="wrench.fill"
-                    size={16}
-                    tintColor={warningColor}
-                  />
-                </ListGroup.ItemPrefix>
-                <ListGroup.ItemContent>
-                  <ListGroup.ItemTitle>{performedAt}</ListGroup.ItemTitle>
-                  <ListGroup.ItemDescription>
-                    {description}
-                  </ListGroup.ItemDescription>
-                </ListGroup.ItemContent>
-                <Chip size="sm" variant="soft" color="warning">
-                  {t('activity.maintenance')}
-                </Chip>
-              </ListGroup.Item>
-            </SwipeableRow>
+            />
+          ) : (
+            <MaintenanceRow
+              item={item}
+              userId={userId}
+              userName={resolveUserName(item.record.performedByUserId)}
+              openRowRef={openRowRef}
+            />
           )
-        }}
+        }
       />
     </>
+  )
+}
+
+function SessionRow({
+  item,
+  userId,
+  userName,
+  openRowRef
+}: {
+  item: Extract<ActivityListItem, { type: 'session' }>
+  userId: string
+  userName: string
+  openRowRef: RefObject<SwipeableRowRef | null>
+}) {
+  const { t } = useTranslation()
+  const router = useRouter()
+  const [mutedColor, successColor] = useThemeColor(['muted', 'success'])
+  const { session } = item
+  const isInProgress = !session.stoppedAt
+  const duration = session.stoppedAt
+    ? formatDuration(
+        differenceInMilliseconds(
+          parseISO(session.stoppedAt),
+          parseISO(session.startedAt)
+        )
+      )
+    : t('activity.inProgress')
+  const startedAt = formatDate(
+    parseISO(session.startedAt),
+    t('formats.dateTimeShort')
+  )
+  const description = `${userName} · ${duration}`
+  const onPress = item.canEdit
+    ? () => {
+        openRowRef.current?.close()
+        router.push(`/activity/edit-session?sessionId=${session.id}`)
+      }
+    : undefined
+
+  return (
+    <SwipeableRow
+      onDelete={
+        item.canEdit
+          ? () => confirmDeleteSession(userId, session.id)
+          : undefined
+      }
+      onPress={onPress}
+      accessibilityLabel={`${t('activity.run')} · ${startedAt} · ${description}`}
+      openRowRef={openRowRef}
+    >
+      <ListGroup.Item onPress={onPress}>
+        <ListGroup.ItemPrefix>
+          <SymbolView
+            name="bolt.fill"
+            size={16}
+            tintColor={isInProgress ? successColor : mutedColor}
+          />
+        </ListGroup.ItemPrefix>
+        <ListGroup.ItemContent>
+          <ListGroup.ItemTitle>{startedAt}</ListGroup.ItemTitle>
+          <ListGroup.ItemDescription>{description}</ListGroup.ItemDescription>
+        </ListGroup.ItemContent>
+        <Chip
+          size="sm"
+          variant="soft"
+          color={isInProgress ? 'success' : undefined}
+        >
+          {isInProgress ? t('activity.active') : t('activity.run')}
+        </Chip>
+      </ListGroup.Item>
+    </SwipeableRow>
+  )
+}
+
+function MaintenanceRow({
+  item,
+  userId,
+  userName,
+  openRowRef
+}: {
+  item: Extract<ActivityListItem, { type: 'maintenance' }>
+  userId: string
+  userName: string
+  openRowRef: RefObject<SwipeableRowRef | null>
+}) {
+  const { t } = useTranslation()
+  const router = useRouter()
+  const warningColor = useThemeColor('warning')
+  const { record, templateName } = item
+  const performedAt = formatDate(
+    parseISO(record.performedAt),
+    t('formats.dateTimeShort')
+  )
+  const description = [userName, templateName, record.notes]
+    .filter(Boolean)
+    .join(' · ')
+  const onPress = item.canEdit
+    ? () => {
+        openRowRef.current?.close()
+        router.push(`/activity/edit-maintenance?recordId=${record.id}`)
+      }
+    : undefined
+
+  return (
+    <SwipeableRow
+      onDelete={
+        item.canEdit ? () => confirmDeleteRecord(userId, record.id) : undefined
+      }
+      onPress={onPress}
+      accessibilityLabel={`${t('activity.maintenance')} · ${performedAt} · ${description}`}
+      openRowRef={openRowRef}
+    >
+      <ListGroup.Item onPress={onPress}>
+        <ListGroup.ItemPrefix>
+          <SymbolView name="wrench.fill" size={16} tintColor={warningColor} />
+        </ListGroup.ItemPrefix>
+        <ListGroup.ItemContent>
+          <ListGroup.ItemTitle>{performedAt}</ListGroup.ItemTitle>
+          <ListGroup.ItemDescription>{description}</ListGroup.ItemDescription>
+        </ListGroup.ItemContent>
+        <Chip size="sm" variant="soft" color="warning">
+          {t('activity.maintenance')}
+        </Chip>
+      </ListGroup.Item>
+    </SwipeableRow>
   )
 }
 

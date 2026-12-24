@@ -74,3 +74,12 @@ describe('CompleteNameScreen', () => {
     expect(updateUserMock).not.toHaveBeenCalled()
   })
 })
+
+it('saves the typed name', async () => {
+  updateUserMock.mockResolvedValue({ data: {}, error: null })
+  await render(<CompleteNameScreen />)
+  await fireEvent.changeText(screen.getByTestId('Name'), 'Olena')
+  await fireEvent.press(screen.getByText('Continue'))
+
+  expect(updateUserMock).toHaveBeenCalledWith({ name: 'Olena' })
+})

@@ -142,7 +142,8 @@ describe('SyncStatusIndicator', () => {
   })
 
   it('announces a new rejection, but not the ones restored at launch', async () => {
-    const outbox = createSyncOutbox()
+    let now = 0
+    const outbox = createSyncOutbox({ now: () => ++now })
     outbox.recordRejection(rejectedRun)
     const { queryByText } = await renderIndicator(outbox)
     expect(showToast).not.toHaveBeenCalled()

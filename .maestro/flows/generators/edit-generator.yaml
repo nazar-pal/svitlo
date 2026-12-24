@@ -26,9 +26,10 @@ tags:
 - eraseText: 50
 - inputText: 'Updated Name'
 
-# Save
-- tapOn:
-    id: 'header-submit'
+- runFlow:
+    file: ../../subflows/submit-sheet.yaml
+    env:
+      SHEET_INPUT_ID: 'gen-settings-title-input'
 
 # Verify the updated title shows on home screen
 - extendedWaitUntil:

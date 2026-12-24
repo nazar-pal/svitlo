@@ -7,9 +7,20 @@ interface Storage {
 
 const PREFIX = 'svitlo:'
 
-const hasLocalStorage =
-  typeof localStorage !== 'undefined' &&
-  typeof localStorage.getItem === 'function'
+// A browser that blocks site data throws when localStorage is read, also
+// inside typeof.
+function canUseLocalStorage() {
+  try {
+    return (
+      typeof localStorage !== 'undefined' &&
+      typeof localStorage.getItem === 'function'
+    )
+  } catch {
+    return false
+  }
+}
+
+const hasLocalStorage = canUseLocalStorage()
 
 export const storage: Storage = {
   getString(key) {

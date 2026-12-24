@@ -88,7 +88,11 @@ function DialogBody({
   return (
     <KeyboardAvoidingView behavior="padding">
       <Dialog.Content>
-        <Dialog.Close variant="ghost" className="self-end" />
+        <Dialog.Close
+          variant="ghost"
+          className="self-end"
+          aria-label={t('common.close')}
+        />
         <View className="gap-5">
           <View className="gap-1.5">
             <Dialog.Title>{t('screens.newOrganization')}</Dialog.Title>

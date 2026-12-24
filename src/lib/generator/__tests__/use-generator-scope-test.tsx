@@ -268,4 +268,66 @@ describe('useGeneratorScope', () => {
     for (const options of mockQueryOptions)
       expect(options).toHaveProperty('rowComparator')
   })
+
+  it('resets the filter when the organization changes', async () => {
+    seedBaseScenario(mockDb)
+    seedGenerator(mockDb)
+    seedSecondGenerator()
+    seedOtherOrg()
+    setupMocks()
+    const { result, rerender } = await renderHook(() => useGeneratorScope())
+    await waitFor(() =>
+      expect(result.current.availableGenerators).toHaveLength(2)
+    )
+    await act(() => result.current.setGeneratorScope('my'))
+    expect(result.current.effectiveScope).toBe('my')
+
+    setupMocks({ selectedOrgId: 'org-2' })
+    await rerender(undefined)
+    await waitFor(() =>
+      expect(result.current.visibleGeneratorIds).toEqual(
+        new Set(['other-1', 'other-2'])
+      )
+    )
+    expect(result.current.effectiveScope).toBe('org')
+  })
+
+  it('leaves out generators assigned in other organizations', async () => {
+    seedBaseScenario(mockDb)
+    seedGenerator(mockDb)
+    seedAssignment(mockDb, IDS.memberUser)
+    seedOtherOrg()
+    mockDb
+      .insert(generatorUserAssignments)
+      .values({
+        id: 'assign-elsewhere',
+        generatorId: 'other-1',
+        userId: IDS.memberUser,
+        assignedAt: '2026-01-15T12:00:00Z'
+      })
+      .run()
+    setupMocks({ userId: IDS.memberUser, isAdmin: false })
+    const { result } = await renderHook(() => useGeneratorScope())
+    await waitFor(() =>
+      expect(result.current.availableGenerators).toHaveLength(1)
+    )
+    expect(result.current.visibleGeneratorIds).toEqual(new Set([IDS.generator]))
+  })
 })
+
+function seedOtherOrg() {
+  for (const id of ['other-1', 'other-2'])
+    mockDb
+      .insert(generators)
+      .values({
+        id,
+        organizationId: 'org-2',
+        title: id,
+        model: 'X',
+        maxConsecutiveRunHours: 6,
+        requiredRestHours: 3,
+        runWarningThresholdPct: 80,
+        createdAt: '2026-01-15T12:00:00Z'
+      })
+      .run()
+}

@@ -5,14 +5,20 @@ jest.mock('heroui-native', () => {
   const { Pressable, Text } = jest.requireActual('react-native')
   function Button({
     children,
+    isDisabled,
     onPress
   }: {
     children: React.ReactNode
+    isDisabled?: boolean
     onPress?: () => void
     variant?: string
   }) {
     return (
-      <Pressable accessibilityRole="button" onPress={onPress}>
+      <Pressable
+        accessibilityRole="button"
+        disabled={isDisabled}
+        onPress={onPress}
+      >
         <Text>{children}</Text>
       </Pressable>
     )
@@ -68,5 +74,18 @@ describe('StartupErrorScreen', () => {
     await fireEvent.press(getByText('Sign Out'))
 
     expect(signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('blocks Try Again and a second Sign Out while signing out', async () => {
+    const onRetry = jest.fn()
+    signOut.mockReturnValue(new Promise(() => {}))
+    const { getByText } = await render(<StartupErrorScreen onRetry={onRetry} />)
+
+    await fireEvent.press(getByText('Sign Out'))
+    await fireEvent.press(getByText('Sign Out'))
+    await fireEvent.press(getByText('Try Again'))
+
+    expect(signOut).toHaveBeenCalledTimes(1)
+    expect(onRetry).not.toHaveBeenCalled()
   })
 })

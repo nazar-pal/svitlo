@@ -30,12 +30,20 @@ const rpcHandler = new RPCHandler(appRouter, {
 })
 
 const handler = async (req: Request) => {
-  // The cached session cookie outlives a deleted account or a sign-out by
-  // minutes, so ask the database.
-  const session = await auth.api.getSession({
-    headers: req.headers,
-    query: { disableCookieCache: true }
-  })
+  let session
+  try {
+    // The cached session cookie outlives a deleted account or a sign-out by
+    // minutes, so ask the database.
+    session = await auth.api.getSession({
+      headers: req.headers,
+      query: { disableCookieCache: true }
+    })
+  } catch (error) {
+    // Left uncaught, the host could record the session token with the error.
+    // Not a 401: the app would take the session for expired.
+    console.error('[rpc] session lookup failed:', describeServerError(error))
+    return Response.json({ message: 'Internal server error' }, { status: 500 })
+  }
 
   const { matched, response } = await rpcHandler.handle(req, {
     prefix: '/api/rpc',

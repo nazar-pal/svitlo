@@ -143,7 +143,10 @@ Where: `invitations.inviteeUserId` in both `db-schema/organizations.ts` files,
 The server now always writes null to `invitee_user_id`, but the server for app
 version 1.0.7 filled it, and no migration clears those values. The column is
 still in both schemas and still synced, although nothing in the current code
-reads it.
+reads it. Version 1.0.7 chooses an invitation's label from this column, so it
+shows "Waiting for user to sign up" for every invitation created by the current
+server, even when the invited person already has an account. Accepting the
+invitation still works.
 
 Why it stays: the value is an internal id that nothing uses, and it goes away
 with the invitation. Removing the column needs a PowerSync deploy and would

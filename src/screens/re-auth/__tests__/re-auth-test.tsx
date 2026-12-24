@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { Alert } from 'react-native'
+import { act, fireEvent, screen } from '@testing-library/react-native'
+import { Stack, router } from 'expo-router'
+import { renderRouter } from 'expo-router/testing-library'
+import { Alert, Text } from 'react-native'
 
-const mockBack = jest.fn()
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack }) }))
 jest.mock('@/lib/auth/session', () => ({
   useAuthSession: () => ({ identity: { version: 1, userId: 'owner' } })
 }))
@@ -63,27 +63,50 @@ beforeEach(() => {
   })
 })
 
+async function openReAuth() {
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      index: () => <Text>home</Text>,
+      're-auth': ReAuthScreen,
+      'generator/create': () => <Text>new generator</Text>
+    },
+    { initialUrl: '/' }
+  )
+  await act(async () => router.push('/re-auth'))
+  expect(screen).toHavePathname('/re-auth')
+}
+
 describe('ReAuthScreen', () => {
   it('closes after the same account signs in', async () => {
-    await render(<ReAuthScreen />)
+    await openReAuth()
     await act(async () => finishAppleSignIn('owner'))
 
-    expect(mockBack).toHaveBeenCalledTimes(1)
+    expect(screen).toHavePathname('/')
     expect(signOutFromServer).not.toHaveBeenCalled()
   })
 
+  it('leaves the next screen open when the user left before sign-in finished', async () => {
+    await openReAuth()
+    await fireEvent.press(screen.getByText('Not now'))
+    await act(async () => router.push('/generator/create'))
+    await act(async () => finishAppleSignIn('owner'))
+
+    expect(screen).toHavePathname('/generator/create')
+  })
+
   it('refuses another account, signs it out and stays open', async () => {
-    await render(<ReAuthScreen />)
+    await openReAuth()
     await act(async () => finishAppleSignIn('someone-else'))
 
     expect(alert).toHaveBeenCalledTimes(1)
     expect(signOutFromServer).toHaveBeenCalledTimes(1)
-    expect(mockBack).not.toHaveBeenCalled()
+    expect(screen).toHavePathname('/re-auth')
   })
 
   it('reports an unreachable server in the development email form', async () => {
     signInMock.mockRejectedValue(new TypeError('Network request failed'))
-    await render(<ReAuthScreen />)
+    await openReAuth()
 
     await fireEvent.press(screen.getByText(/email/))
     await fireEvent.changeText(screen.getByTestId('Email'), 'a@test.com')
@@ -98,7 +121,7 @@ describe('ReAuthScreen', () => {
   it('has no email form in a release build', async () => {
     Object.assign(globalThis, { __DEV__: false })
     try {
-      await render(<ReAuthScreen />)
+      await openReAuth()
       expect(screen.queryByText(/email/)).toBeNull()
     } finally {
       Object.assign(globalThis, { __DEV__: true })

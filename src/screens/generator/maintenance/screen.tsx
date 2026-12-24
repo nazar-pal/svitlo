@@ -129,6 +129,7 @@ export default function MaintenanceScreen() {
               <View key={template.id}>
                 {index > 0 ? <Separator className="mx-4" /> : null}
                 <ListGroup.Item
+                  accessibilityRole="button"
                   onPress={() =>
                     router.push(
                       `/generator/${generatorId}/template-details?templateId=${template.id}`

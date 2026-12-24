@@ -54,6 +54,8 @@ export default function ProtectedLayout() {
     <PowerSyncProvider userId={identity.userId}>
       <SelectedOrgProvider>
         <ReAuthBanner />
+        {/* A form whose row id is a query parameter needs dangerouslySingular:
+            without it, a link to another row changes the row under the open form. */}
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(drawer)" />
           <Stack.Screen name="re-auth" options={{ presentation: 'modal' }} />
@@ -95,6 +97,7 @@ export default function ProtectedLayout() {
           />
           <Stack.Screen
             name="generator/[id]/edit-template"
+            dangerouslySingular={(_, params) => String(params.templateId)}
             options={{
               ...formSheetOptions,
               title: t('screens.editTask')
@@ -106,6 +109,7 @@ export default function ProtectedLayout() {
           />
           <Stack.Screen
             name="generator/[id]/record-maintenance"
+            dangerouslySingular={(_, params) => String(params.templateId)}
             options={{
               ...compactSheetOptions,
               title: t('screens.recordMaintenance')
@@ -113,6 +117,7 @@ export default function ProtectedLayout() {
           />
           <Stack.Screen
             name="activity/edit-session"
+            dangerouslySingular={(_, params) => String(params.sessionId)}
             options={{
               ...compactSheetOptions,
               title: t('screens.editRun')
@@ -120,6 +125,7 @@ export default function ProtectedLayout() {
           />
           <Stack.Screen
             name="activity/edit-maintenance"
+            dangerouslySingular={(_, params) => String(params.recordId)}
             options={{
               ...compactSheetOptions,
               title: t('screens.editMaintenance')

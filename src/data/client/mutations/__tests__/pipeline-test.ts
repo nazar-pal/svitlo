@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { organizations } from '@/data/client/db-schema'
 import { fail } from '@/data/shared/result'
 
 import { setupMutationHarness } from './harness'
@@ -172,5 +173,22 @@ describe('defineMutation', () => {
       fail('MAINTENANCE_TASK_VALIDATION_FAILED', { taskName: 'oil' })
     )
     expect(applied).not.toHaveBeenCalled()
+  })
+
+  it('rolls back what apply wrote when it fails with tx: true', async () => {
+    const mutation = defineMutation<[]>(h.ctx, {
+      tx: true,
+      apply: async ({ db }) => {
+        await db.insert(organizations).values({
+          id: 'org-1',
+          name: 'Half saved',
+          adminUserId: 'user-1',
+          createdAt: '2026-01-15T12:00:00Z'
+        })
+        throw new Error('disk full')
+      }
+    })
+    await expect(mutation()).rejects.toThrow('disk full')
+    expect(h.db.select().from(organizations).all()).toEqual([])
   })
 })

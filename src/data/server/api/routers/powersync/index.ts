@@ -139,12 +139,6 @@ export const powersyncRouter = {
         if (error instanceof InvalidWireValueError) return fail(error.message)
 
         const failure = findDatabaseFailure(error)
-        // Two members started the generator at the same moment.
-        if (
-          failure?.constraint === 'generator_sessions_one_active_per_generator'
-        )
-          return fail('GENERATOR_ALREADY_ACTIVE')
-
         if (failure?.sqlState && isPermanentSqlState(failure.sqlState)) {
           const rejection: SyncRejection = {
             code: failure.sqlState,

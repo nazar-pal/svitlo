@@ -65,3 +65,16 @@ it('turns resting into available when the rest ends, with no data change', async
   await act(() => jest.advanceTimersByTime(1000))
   expect(status()).toBe('available')
 })
+
+it('does not keep re-rendering once the rest is over', async () => {
+  jest.useFakeTimers()
+  jest.setSystemTime(new Date('2026-01-15T17:00:00Z'))
+  let renders = 0
+  await renderHook(() => {
+    renders++
+    return useHomeData()
+  })
+  const before = renders
+  for (let i = 0; i < 20; i++) await act(() => jest.advanceTimersByTime(1))
+  expect(renders).toBe(before)
+})

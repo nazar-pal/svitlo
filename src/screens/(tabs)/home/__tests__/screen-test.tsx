@@ -1,5 +1,6 @@
-import { act, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Dimensions } from 'react-native'
+import { scrollTo } from 'react-native-reanimated'
 
 import { storage } from '@/lib/storage'
 
@@ -9,7 +10,9 @@ import HomeScreen from '../screen'
 let mockItems: { generator: { id: string } }[] = []
 let mockUserOrgs = [{ id: 'org-1' }]
 let mockIsFocused = true
+let mockAdmin = false
 const mockScreenOptions = jest.fn()
+const mockPush = jest.fn()
 interface ScrollHandlers {
   onMomentumEnd: (event: { contentOffset: { x: number } }) => void
 }
@@ -20,7 +23,7 @@ jest.mock('../lib/use-home-data', () => ({
     userOrgs: mockUserOrgs,
     selectedOrgId: 'org-1',
     isOrgsLoading: false,
-    admin: false,
+    admin: mockAdmin,
     items: mockItems
   })
 }))
@@ -32,7 +35,7 @@ jest.mock('expo-router', () => ({
     }
   },
   useIsFocused: () => mockIsFocused,
-  useRouter: () => ({ push: jest.fn() })
+  useRouter: () => ({ push: mockPush })
 }))
 jest.mock('@expo/ui/swift-ui', () => ({}))
 jest.mock('@expo/ui/swift-ui/modifiers', () => ({}))
@@ -59,7 +62,13 @@ jest.mock('react-native-reanimated', () => {
   }
 })
 jest.mock('@/lib/haptics', () => ({ impactLight: jest.fn() }))
-jest.mock('@/components/empty-state', () => ({ EmptyState: () => null }))
+jest.mock('@/components/empty-state', () => {
+  const { Pressable } = jest.requireActual('react-native')
+  return {
+    EmptyState: ({ onAction }: { onAction?: () => void }) =>
+      onAction ? <Pressable testID="empty-action" onPress={onAction} /> : null
+  }
+})
 jest.mock('@/components/navigation/no-organizations-state', () => {
   const { View } = jest.requireActual('react-native')
   return { NoOrganizationsState: () => <View testID="no-organizations" /> }
@@ -103,6 +112,8 @@ beforeEach(() => {
   storage.remove('last-home-generator')
   mockUserOrgs = [{ id: 'org-1' }]
   mockIsFocused = true
+  mockAdmin = false
+  jest.mocked(scrollTo).mockClear()
   mockScreenOptions.mockClear()
 })
 
@@ -207,3 +218,63 @@ it('offers to create or join an organization, with the header still shown', asyn
     expect.objectContaining({ headerShown: false })
   )
 })
+
+it('opens the carousel scrolled to the last viewed generator', async () => {
+  storage.set('last-home-generator', 'b')
+  setOrder('a', 'b')
+  await render(<HomeScreen />)
+
+  // Page 3 is generator b in the middle copy of the looped a, b.
+  expect(screen.getByTestId('home-carousel').props.initialScrollIndex).toBe(3)
+})
+
+it.each([
+  { settled: 1, middle: 3 },
+  { settled: 4, middle: 2 }
+])(
+  'jumps from outer page $settled back to middle page $middle',
+  async ({ settled, middle }) => {
+    setOrder('a', 'b')
+    await render(<HomeScreen />)
+    await settleOnPage(settled)
+
+    expect(scrollTo).toHaveBeenCalledWith(
+      expect.anything(),
+      middle * Dimensions.get('window').width,
+      0,
+      false
+    )
+  }
+)
+
+it('shows the plain title once only one generator is left', async () => {
+  setOrder('a', 'b')
+  const { rerender } = await render(<HomeScreen />)
+  setOrder('a')
+  await rerender(<HomeScreen />)
+
+  expect(mockScreenOptions.mock.lastCall[0]).toMatchObject({ title: 'a' })
+  expect(mockScreenOptions.mock.lastCall[0].headerTitle).toBeUndefined()
+})
+
+it.each([true, false])(
+  'offers to add the first generator to admins only (admin: %s)',
+  async admin => {
+    jest.useFakeTimers()
+    try {
+      mockAdmin = admin
+      setOrder()
+      await render(<HomeScreen />)
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(150)
+      })
+      const action = screen.queryByTestId('empty-action')
+      expect(action !== null).toBe(admin)
+      if (!action) return
+      await fireEvent.press(action)
+      expect(mockPush).toHaveBeenCalledWith('/generator/create')
+    } finally {
+      jest.useRealTimers()
+    }
+  }
+)

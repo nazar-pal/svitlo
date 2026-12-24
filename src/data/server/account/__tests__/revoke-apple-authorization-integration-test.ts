@@ -85,4 +85,25 @@ describe('revokeAppleAuthorization', () => {
 
     await expect(revokeAppleAuthorization(authorization)).rejects.toThrow('400')
   })
+
+  it('authenticates both requests with a secret that expires', async () => {
+    await revokeAppleAuthorization(authorization)
+
+    const { client_id, client_secret } = formOf(0)
+    expect(formOf(1)).toMatchObject({ client_id, client_secret })
+    const { iat, exp } = decodeJwt(client_secret)
+    expect(exp! - iat!).toBe(300)
+  })
+
+  it('fails when Apple refuses the revocation', async () => {
+    fetchMock.mockImplementation(async url =>
+      String(url).endsWith('/auth/revoke')
+        ? Response.json({ error: 'invalid_client' }, { status: 400 })
+        : Response.json({ refresh_token: 'refresh' })
+    )
+
+    await expect(revokeAppleAuthorization(authorization)).rejects.toThrow(
+      'Apple /auth/revoke returned 400'
+    )
+  })
 })

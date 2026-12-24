@@ -79,3 +79,24 @@ describe('DrawerFooter', () => {
     expect(signOut).not.toHaveBeenCalled()
   })
 })
+
+it('offers to sign in again only after the session expired', async () => {
+  const { rerender } = await render(<DrawerFooter />)
+  expect(screen.queryByText('Sign In')).toBeNull()
+
+  jest.mocked<() => object>(useAuthSession).mockReturnValue({
+    status: 'expired',
+    signOut
+  })
+  await rerender(<DrawerFooter />)
+  await fireEvent.press(screen.getByText('Sign In'))
+  expect(mockPush).toHaveBeenCalledWith('/(protected)/re-auth')
+})
+
+it('does not start deleting the account while signing out', async () => {
+  signOut.mockReturnValue(new Promise(() => {}))
+  await render(<DrawerFooter />)
+  await fireEvent.press(screen.getByTestId('drawer-sign-out'))
+  await fireEvent.press(screen.getByTestId('drawer-delete-account'))
+  expect(deleteAccount).not.toHaveBeenCalled()
+})

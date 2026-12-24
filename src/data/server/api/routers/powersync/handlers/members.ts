@@ -109,10 +109,12 @@ export const handleOrganizationMembers: TableHandler = async ctx => {
     const deleteOwnInvitations = db.delete(invitations).where(ownInvitations)
 
     const lookup = serverLookup(db)
-    const isMember = await lookup('orgMembership.hasForUserAndOrg', {
-      userId,
-      organizationId: orgId
-    })
+    const checkIsMember = () =>
+      lookup('orgMembership.hasForUserAndOrg', {
+        userId,
+        organizationId: orgId
+      })
+    const isMember = await checkIsMember()
     const adminCheck = await runDecisionAsync(
       authz.isOrgAdmin,
       { userId, orgId },
@@ -135,7 +137,10 @@ export const handleOrganizationMembers: TableHandler = async ctx => {
       where: ownInvitations,
       columns: { id: true }
     })
-    if (!invitation) return fail('INVITATION_NOT_FOUND')
+    // Another upload of this accept may have used the invitation since the
+    // membership was checked.
+    if (!invitation)
+      return (await checkIsMember()) ? ok : fail('INVITATION_NOT_FOUND')
 
     await runBatch(db, [
       db
@@ -178,14 +183,19 @@ export const handleOrganizationMembers: TableHandler = async ctx => {
     if (!member) return ok
     if (member.userId !== userId) return remove.result
 
-    const leave = await checks.leaveOrganization({
-      userId,
-      organizationId: member.organizationId
-    })
-    if (!leave.ok) return fail(leave.code)
+    // The membership existed a moment ago, so another upload of this write may
+    // have removed it since.
+    const leave = replayShieldNotFound(
+      await checks.leaveOrganization({
+        userId,
+        organizationId: member.organizationId
+      }),
+      'NOT_MEMBER_OF_ORG'
+    )
+    if (leave.status === 'consume') return leave.result
     await transferAssignmentsAndRemoveMember(db, {
-      member: leave.member,
-      adminUserId: leave.adminUserId,
+      member: leave.data.member,
+      adminUserId: leave.data.adminUserId,
       now: ctx.now()
     })
     return ok

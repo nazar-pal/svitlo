@@ -48,22 +48,25 @@ jest.mock('@/components/create-org-dialog', () => ({
   CreateOrgDialog: () => null
 }))
 jest.mock('@/components/delete-org-dialog', () => ({
-  DeleteOrgDialog: () => null
+  DeleteOrgDialog: jest.fn(() => null)
 }))
 jest.mock('@/components/leave-org-dialog', () => ({
-  LeaveOrgDialog: () => null
+  LeaveOrgDialog: jest.fn(() => null)
 }))
+const mockSetSelectedOrgId = jest.fn()
 jest.mock('@/lib/haptics', () => ({ selection: jest.fn() }))
 jest.mock('@/lib/organization/use-selected-org', () => ({
   useSelectedOrg: () => ({
     selectedOrgId: 'org-1',
-    setSelectedOrgId: jest.fn()
+    setSelectedOrgId: mockSetSelectedOrgId
   })
 }))
 jest.mock('@/lib/organization/use-user-orgs', () => ({
   useUserOrgs: jest.fn()
 }))
 
+import { DeleteOrgDialog } from '@/components/delete-org-dialog'
+import { LeaveOrgDialog } from '@/components/leave-org-dialog'
 import { useUserOrgs } from '@/lib/organization/use-user-orgs'
 
 import { DrawerOrgSection } from '../drawer-org-section'
@@ -90,6 +93,15 @@ it('tells a screen reader which organization is selected', async () => {
   expect(screen.getByTestId('drawer-org-Office')).not.toBeSelected()
 })
 
+it('announces the rows as buttons', async () => {
+  await renderSection(true)
+
+  expect(screen.getByRole('button', { name: 'Workshop' })).toBeOnTheScreen()
+  expect(
+    screen.getByRole('button', { name: 'Create Organization' })
+  ).toBeOnTheScreen()
+})
+
 it('lets an admin rename or delete the organization, but not leave it', async () => {
   await renderSection(true)
 
@@ -114,4 +126,26 @@ it('keeps the menu outside the row, which would swallow its taps', async () => {
   const row = within(screen.getByTestId('drawer-org-Workshop'))
   expect(row.getByText('Workshop')).toBeOnTheScreen()
   expect(row.queryByText('Rename')).toBeNull()
+})
+
+it('switches to the organization whose row is pressed', async () => {
+  await renderSection(true)
+  await fireEvent.press(screen.getByTestId('drawer-org-Office'))
+  expect(mockSetSelectedOrgId).toHaveBeenCalledWith('org-2')
+})
+
+it('deletes or leaves the organization of the menu, not the selected one', async () => {
+  const deleteId = () => jest.mocked(DeleteOrgDialog).mock.lastCall?.[0].orgId
+  const leaveId = () => jest.mocked(LeaveOrgDialog).mock.lastCall?.[0].orgId
+
+  const { unmount } = await renderSection(true)
+  await fireEvent.press(screen.getAllByText('Delete')[1])
+  expect(deleteId()).toBe('org-2')
+  expect(leaveId()).toBeNull()
+  await unmount()
+
+  await renderSection(false)
+  await fireEvent.press(screen.getAllByText('Leave')[1])
+  expect(leaveId()).toBe('org-2')
+  expect(deleteId()).toBeNull()
 })

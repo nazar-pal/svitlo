@@ -66,11 +66,12 @@ export const handleInvitations: TableHandler = async ctx => {
     // Replay path: row already gone, sync queue should advance silently.
     if (cancel.result.ok) return cancel.result
 
-    const decline = await checks.declineInvitation({
-      userEmail,
-      invitationId: id
-    })
-    if (!decline.ok) return fail(decline.code)
+    // The row may also disappear between the two checks.
+    const decline = replayShieldNotFound(
+      await checks.declineInvitation({ userEmail, invitationId: id }),
+      'INVITATION_NOT_FOUND'
+    )
+    if (decline.status === 'consume') return decline.result
 
     const caller = await db.query.user.findFirst({
       where: eq(user.id, userId),

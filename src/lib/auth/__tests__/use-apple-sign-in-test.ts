@@ -95,4 +95,38 @@ describe('useAppleSignIn', () => {
     expect(result.current.error).toContain("Couldn't reach the server")
     expect(result.current.isSigningIn).toBe(false)
   })
+
+  it('asks Apple for the name and the email', async () => {
+    await signIn()
+
+    expect(signInAsyncMock).toHaveBeenCalledWith({
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL
+      ]
+    })
+  })
+
+  it('still signs in when the missing name cannot be saved', async () => {
+    socialMock.mockResolvedValue({
+      data: { user: { id: 'user-1', name: '' } },
+      error: null
+    })
+    updateUserMock.mockRejectedValue(new TypeError('Network request failed'))
+    const { result, onSuccess } = await signIn()
+
+    expect(onSuccess).toHaveBeenCalledWith('user-1')
+    expect(result.current.error).toBe('')
+  })
+
+  it('does not send an empty name when Apple supplies none', async () => {
+    authorizeAs(null, null)
+    socialMock.mockResolvedValue({
+      data: { user: { id: 'user-1', name: '' } },
+      error: null
+    })
+    await signIn()
+
+    expect(updateUserMock).not.toHaveBeenCalled()
+  })
 })

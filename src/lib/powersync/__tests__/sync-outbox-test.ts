@@ -61,4 +61,26 @@ describe('createSyncOutbox', () => {
     storage.set('sync-rejections', JSON.stringify([{ id: 'g1' }]))
     expect(createSyncOutbox().getRejections()).toEqual([])
   })
+
+  it('restores the times of a refused run after a restart', () => {
+    const run = {
+      ...rejection('s1'),
+      table: 'generator_sessions',
+      occurredAt: 10,
+      endedAt: 20
+    }
+    createSyncOutbox({ now: () => 30 }).recordRejection(run)
+
+    expect(createSyncOutbox().getRejections()).toEqual([
+      { ...run, timestamp: 30 }
+    ])
+  })
+
+  it('keeps a refused edit and a refused delete of the same row apart', () => {
+    const outbox = createSyncOutbox()
+    outbox.recordRejection({ ...rejection('g1'), op: 'update' })
+    outbox.recordRejection({ ...rejection('g1'), op: 'delete' })
+
+    expect(outbox.getRejections().map(r => r.op)).toEqual(['update', 'delete'])
+  })
 })

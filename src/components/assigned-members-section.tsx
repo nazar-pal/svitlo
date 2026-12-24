@@ -74,7 +74,11 @@ export function AssignedMembersSection({
             {unassignedMembers.map((member, index) => (
               <View key={member.id}>
                 {index > 0 ? <Separator className="mx-4" /> : null}
-                <ListGroup.Item onPress={() => onAssign(member.userId)}>
+                <ListGroup.Item
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('assignedMembers.assign')}, ${getUserName(member.userId)}`}
+                  onPress={() => onAssign(member.userId)}
+                >
                   <ListGroup.ItemPrefix>
                     <SymbolView
                       name="plus.circle"

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router'
+import { useNavigation, useRouter } from 'expo-router'
 import { Button } from 'heroui-native'
 import { useRef, useState } from 'react'
 import {
@@ -32,11 +32,18 @@ type SignInInput = {
 
 export default function ReAuthScreen() {
   const router = useRouter()
+  const navigation = useNavigation()
   const { t } = useTranslation()
   const { identity } = useAuthSession()
 
   const [showEmailForm, setShowEmailForm] = useState(false)
   const passwordRef = useRef<TextInputInstance>(null)
+
+  // The user can leave while a sign-in is still running, and `router.back()`
+  // would then close whatever screen is open instead.
+  function closeIfStillOpen() {
+    if (navigation.isFocused()) router.back()
+  }
 
   async function handleAccountMismatch(newUserId: string) {
     if (!identity || newUserId === identity.userId) return false
@@ -49,7 +56,7 @@ export default function ReAuthScreen() {
 
   const { isSigningIn, error, signIn } = useAppleSignIn({
     async onSuccess(userId) {
-      if (!(await handleAccountMismatch(userId))) router.back()
+      if (!(await handleAccountMismatch(userId))) closeIfStillOpen()
     }
   })
 
@@ -82,7 +89,7 @@ export default function ReAuthScreen() {
         return fail('AUTH_FAILED', { message: t('auth.differentAccountDesc') })
       return ok
     },
-    onSuccess: () => router.back()
+    onSuccess: closeIfStillOpen
   })
 
   const emailBinding = bind.text('email')

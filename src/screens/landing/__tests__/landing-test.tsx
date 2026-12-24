@@ -45,6 +45,7 @@ jest.mock('motion/react', () => {
 
 describe('LandingScreen', () => {
   afterEach(() => {
+    jest.useRealTimers()
     mockLinks.APP_STORE_URL = null
     setLocaleChoice('auto')
   })
@@ -77,5 +78,22 @@ describe('LandingScreen', () => {
     setLocaleChoice('uk')
 
     expect(renderToStaticMarkup(<LandingScreen />)).toBe(english)
+  })
+
+  it('is exported without the year, which may change before the next export', () => {
+    // Loaded again for each year, so that a year read on import is noticed too.
+    const exportIn = (year: number) => {
+      jest.useFakeTimers({ now: new Date(year, 5, 1) })
+      let html = ''
+      jest.isolateModules(() => {
+        const { createElement } = require('react')
+        const { renderToStaticMarkup } = require('react-dom/server')
+        html = renderToStaticMarkup(createElement(require('../screen').default))
+      })
+      return html
+    }
+
+    expect(exportIn(2026)).toContain('Svitlo')
+    expect(exportIn(2027)).toBe(exportIn(2026))
   })
 })

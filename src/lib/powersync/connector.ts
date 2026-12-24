@@ -42,13 +42,17 @@ export interface SyncTransport {
 
 // ── Requests of the current connection ──────────────────────────────────────
 
+// Expo's fetch has no time limit of its own, and PowerSync uploads nothing else
+// while it waits for an answer.
+const REQUEST_TIMEOUT_MS = 30_000
+
 let currentRequests = new AbortController()
 
 /**
  * Cancels the requests of every connector built so far. Call it right before
  * disconnecting: PowerSync waits for a running token request or upload and
  * cannot cancel either, so a stalled one would hold up sign-out and the next
- * connection. Interrupted writes stay queued.
+ * connection until it times out. Interrupted writes stay queued.
  */
 export function abortSyncRequests() {
   currentRequests.abort()
@@ -62,8 +66,8 @@ export function abortSyncRequests() {
  *
  * `uploadData` has two outcomes per write. An `ok: false` response is a
  * permanent verdict from our own API: it is recorded in the outbox and the
- * queue moves on. Anything thrown (network, 5xx, a 403 from a firewall or
- * proxy) keeps the whole transaction queued, and the SDK retries it. Writes
+ * queue moves on. Anything thrown (network, timeout, 5xx, a 403 from a firewall
+ * or proxy) keeps the whole transaction queued, and the SDK retries it. Writes
  * are never dropped because of an error the server did not mean as a verdict.
  */
 export function createPowerSyncConnector(opts: {
@@ -73,13 +77,16 @@ export function createPowerSyncConnector(opts: {
 }): PowerSyncBackendConnector {
   const transport = opts.transport ?? defaultTransport()
   const { outbox, onAuthExpired } = opts
-  const { signal } = currentRequests
+  const { signal: disconnectSignal } = currentRequests
+  const createRequestSignal = () =>
+    AbortSignal.any([disconnectSignal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
 
-  // Not cached here: the SDK keeps the token while connected and asks for a new
-  // one shortly before it expires or when it is rejected.
+  // Not cached here: the SDK requires a fresh token on every call and keeps the
+  // one it connected with. Shortly before that one expires it asks twice: the
+  // first answer only makes it reconnect, and the reconnect asks again.
   async function fetchCredentials(): Promise<PowerSyncCredentials> {
     try {
-      return await transport.fetchToken(signal)
+      return await transport.fetchToken(createRequestSignal())
     } catch (error) {
       if (isAuthExpired(error)) onAuthExpired?.()
       throw error
@@ -107,7 +114,7 @@ export function createPowerSyncConnector(opts: {
         if (write.op === 'update' && Object.keys(write.data ?? {}).length === 0)
           continue
 
-        const result = await transport.applyWrite(write, signal)
+        const result = await transport.applyWrite(write, createRequestSignal())
         if (result.ok) continue
 
         rejections.push({
