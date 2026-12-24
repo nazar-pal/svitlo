@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router'
 import { Alert, Button } from 'heroui-native'
 import { useState } from 'react'
 import { View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useAuthSession } from '@/lib/auth/session'
 import { useTranslation } from '@/lib/i18n'
@@ -13,7 +12,6 @@ export function ReAuthBanner() {
   const { status: sessionStatus } = useAuthSession()
   const router = useRouter()
   const [dismissed, setDismissed] = useState(false)
-  const insets = useSafeAreaInsets()
   const pendingCount = usePendingChangesCount()
 
   // Dismissing covers one expiry, not later ones.
@@ -30,8 +28,7 @@ export function ReAuthBanner() {
   return (
     <Alert
       status="warning"
-      className="border-warning/20 rounded-none border-b"
-      style={{ paddingTop: insets.top }}
+      className="border-warning/20 pt-safe rounded-none border-b"
     >
       <Alert.Indicator />
       <Alert.Content>

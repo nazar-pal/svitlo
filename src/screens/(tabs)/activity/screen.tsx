@@ -11,7 +11,6 @@ import { type FlatList, View } from 'react-native'
 import type { SwipeableRowRef } from '@/components/swipeable-row'
 import Animated, {
   Extrapolation,
-  FadeIn,
   LinearTransition,
   interpolate,
   useAnimatedScrollHandler,
@@ -37,8 +36,6 @@ export default function ActivityScreen() {
   const router = useRouter()
   const { t } = useTranslation()
   const [filter, setFilter] = useState<Filter>('all')
-  const [mutedColor, successColor, warningColor, backgroundColor] =
-    useThemeColor(['muted', 'success', 'warning', 'background'])
   const isLiquidGlass = isLiquidGlassAvailable()
   const openRowRef = useRef<SwipeableRowRef | null>(null)
 
@@ -75,8 +72,7 @@ export default function ActivityScreen() {
             Extrapolation.CLAMP
           )
         }
-      ],
-      backgroundColor: 'transparent'
+      ]
     }
   })
 
@@ -123,19 +119,12 @@ export default function ActivityScreen() {
           accessibilityLabel={accessibilityLabel}
         >
           {isSession ? (
-            <SessionItem
-              item={item}
-              kind={kind}
-              description={description}
-              mutedColor={mutedColor}
-              successColor={successColor}
-            />
+            <SessionItem item={item} kind={kind} description={description} />
           ) : (
             <MaintenanceItem
               item={item}
               kind={kind}
               description={description}
-              warningColor={warningColor}
             />
           )}
         </NativeTapOverlay>
@@ -173,29 +162,16 @@ export default function ActivityScreen() {
       pointerEvents="box-none"
     >
       <Animated.View style={stickyHeaderStyle}>
-        <View className="pb-6">
+        <View className="px-4 pt-4 pb-6">
           {isLiquidGlass ? (
-            <GlassView
-              style={{
-                borderRadius: 80,
-                height: 32,
-                marginHorizontal: 16,
-                marginTop: 16,
-                width: 'auto'
-              }}
-            >
+            <GlassView style={{ borderRadius: 80, height: 32 }}>
               {pickerContent}
             </GlassView>
           ) : (
             <BlurView
               tint="systemMaterial"
               intensity={100}
-              style={{
-                marginHorizontal: 16,
-                marginTop: 16,
-                borderRadius: 10,
-                overflow: 'hidden'
-              }}
+              style={{ borderRadius: 10, overflow: 'hidden' }}
             >
               {pickerContent}
             </BlurView>
@@ -234,7 +210,7 @@ export default function ActivityScreen() {
       <Animated.FlatList
         testID="activity-screen"
         ref={scrollRef}
-        style={{ backgroundColor }}
+        className="bg-background"
         contentInsetAdjustmentBehavior="automatic"
         scrollToOverflowEnabled
         onScroll={scrollHandler}
@@ -266,18 +242,19 @@ export default function ActivityScreen() {
 function SessionItem({
   item,
   kind,
-  description,
-  mutedColor,
-  successColor
+  description
 }: {
   item: Extract<ActivityItem, { type: 'session' }>
   kind: string
   description: string
-  mutedColor: string
-  successColor: string
 }) {
+  const [mutedColor, successColor] = useThemeColor(['muted', 'success'])
+
   return (
-    <Animated.View entering={FadeIn.duration(200)} pointerEvents="none">
+    <View
+      className="uw-entering-fade-in uw-entering-duration-200"
+      pointerEvents="none"
+    >
       <ListGroup.Item>
         <ListGroup.ItemPrefix>
           <SymbolView
@@ -298,23 +275,26 @@ function SessionItem({
           {kind}
         </Chip>
       </ListGroup.Item>
-    </Animated.View>
+    </View>
   )
 }
 
 function MaintenanceItem({
   item,
   kind,
-  description,
-  warningColor
+  description
 }: {
   item: Extract<ActivityItem, { type: 'maintenance' }>
   kind: string
   description: string
-  warningColor: string
 }) {
+  const warningColor = useThemeColor('warning')
+
   return (
-    <Animated.View entering={FadeIn.duration(200)} pointerEvents="none">
+    <View
+      className="uw-entering-fade-in uw-entering-duration-200"
+      pointerEvents="none"
+    >
       <ListGroup.Item>
         <ListGroup.ItemPrefix>
           <SymbolView name="wrench.fill" size={16} tintColor={warningColor} />
@@ -327,6 +307,6 @@ function MaintenanceItem({
           {kind}
         </Chip>
       </ListGroup.Item>
-    </Animated.View>
+    </View>
   )
 }

@@ -103,7 +103,7 @@
     "tailwind-merge": "^3.7.3",
     "tailwind-variants": "^4.1.0",
     "tailwindcss": "^4.3.5",
-    "uniwind": "^1.14.1",
+    "uniwind": "npm:uniwind-pro@1.10.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -136,6 +136,11 @@
   "engines": {
     "node": ">=22.22.1"
   },
+  "trustedDependencies": [
+    "better-sqlite3",
+    "esbuild",
+    "uniwind-pro"
+  ],
   "patchedDependencies": {
     "react-native-screens@4.31.0": "patches/react-native-screens@4.31.0.patch"
   },

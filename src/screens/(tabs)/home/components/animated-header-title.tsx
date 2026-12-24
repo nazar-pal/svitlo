@@ -59,7 +59,7 @@ export function AnimatedHeaderTitle({
   pageWidth
 }: AnimatedHeaderTitleProps) {
   return (
-    <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+    <View className="items-center justify-center">
       {titles.map((title, index) => (
         <Title
           key={index}

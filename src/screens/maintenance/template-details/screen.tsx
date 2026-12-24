@@ -25,7 +25,9 @@ import { useNow } from '@/lib/hooks/use-now'
 import {
   computeAllMaintenanceItems,
   formatMaintenanceLabel,
-  formatScheduleLabel
+  formatScheduleLabel,
+  MAINTENANCE_URGENCY_META,
+  type MaintenanceItemInfo
 } from '@/lib/maintenance/due'
 import { useUserOrgs } from '@/lib/organization/use-user-orgs'
 import { useLocalUserId } from '@/lib/powersync'
@@ -40,12 +42,7 @@ export default function TemplateDetailsScreen() {
   const { isAdmin } = useUserOrgs()
   const userId = useLocalUserId()
   const { now } = useNow()
-  const [mutedColor, dangerColor, warningColor, successColor] = useThemeColor([
-    'muted',
-    'danger',
-    'warning',
-    'success'
-  ])
+  const [mutedColor, successColor] = useThemeColor(['muted', 'success'])
 
   const { data: templateData } = useDrizzleQuery(
     templateId ? getMaintenanceTemplate(templateId) : undefined
@@ -86,30 +83,6 @@ export default function TemplateDetailsScreen() {
 
   const scheduleLabel = formatScheduleLabel(template, t)
 
-  const urgencyColor = !itemInfo
-    ? mutedColor
-    : itemInfo.urgency === 'overdue'
-      ? dangerColor
-      : itemInfo.urgency === 'due_soon'
-        ? warningColor
-        : mutedColor
-
-  const urgencyTextClass = !itemInfo
-    ? 'text-muted'
-    : itemInfo.urgency === 'overdue'
-      ? 'text-danger'
-      : itemInfo.urgency === 'due_soon'
-        ? 'text-warning'
-        : 'text-muted'
-
-  const urgencyBgClass = !itemInfo
-    ? 'bg-default'
-    : itemInfo.urgency === 'overdue'
-      ? 'bg-danger/15'
-      : itemInfo.urgency === 'due_soon'
-        ? 'bg-warning/15'
-        : 'bg-default'
-
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
@@ -141,7 +114,7 @@ export default function TemplateDetailsScreen() {
         {/* Urgency Status */}
         {isOneTimeDone && lastRecord ? (
           <Surface variant="secondary" className="flex-row items-center gap-3">
-            <View className="bg-success/15 size-10 items-center justify-center rounded-xl">
+            <View className="bg-success-soft size-10 items-center justify-center rounded-xl">
               <SymbolView
                 name="checkmark.circle.fill"
                 size={20}
@@ -158,25 +131,7 @@ export default function TemplateDetailsScreen() {
             </View>
           </Surface>
         ) : itemInfo ? (
-          <Surface variant="secondary" className="flex-row items-center gap-3">
-            <View
-              className={`${urgencyBgClass} size-10 items-center justify-center rounded-xl`}
-            >
-              <SymbolView
-                name="clock.fill"
-                size={20}
-                tintColor={urgencyColor}
-              />
-            </View>
-            <View className="flex-1">
-              <Text className="text-foreground text-sm font-medium">
-                {t('maintenanceTemplate.nextDue')}
-              </Text>
-              <Text className={`text-sm ${urgencyTextClass}`}>
-                {formatMaintenanceLabel(itemInfo, t)}
-              </Text>
-            </View>
-          </Surface>
+          <NextDue itemInfo={itemInfo} />
         ) : null}
 
         {/* Description / Instructions */}
@@ -255,5 +210,30 @@ export default function TemplateDetailsScreen() {
         ) : null}
       </View>
     </ScrollView>
+  )
+}
+
+function NextDue({ itemInfo }: { itemInfo: MaintenanceItemInfo }) {
+  const { t } = useTranslation()
+  const { color, textClass, bgClass } =
+    MAINTENANCE_URGENCY_META[itemInfo.urgency]
+  const iconColor = useThemeColor(color)
+
+  return (
+    <Surface variant="secondary" className="flex-row items-center gap-3">
+      <View
+        className={`${bgClass} size-10 items-center justify-center rounded-xl`}
+      >
+        <SymbolView name="clock.fill" size={20} tintColor={iconColor} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-foreground text-sm font-medium">
+          {t('maintenanceTemplate.nextDue')}
+        </Text>
+        <Text className={`text-sm ${textClass}`}>
+          {formatMaintenanceLabel(itemInfo, t)}
+        </Text>
+      </View>
+    </Surface>
   )
 }

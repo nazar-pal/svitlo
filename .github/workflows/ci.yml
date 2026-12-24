@@ -75,6 +75,10 @@ jobs:
       - &install
         name: Install dependencies
         run: bun install --frozen-lockfile
+        env:
+          # Downloads Uniwind Pro. GitHub does not give secrets to pull requests
+          # from forks, so the checks fail there.
+          UNIWIND_AUTH_TOKEN: ${{ secrets.UNIWIND_AUTH_TOKEN }}
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
 

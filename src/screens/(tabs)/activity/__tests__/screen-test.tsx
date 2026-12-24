@@ -30,7 +30,6 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     default: { FlatList, View },
-    FadeIn: { duration: jest.fn() },
     LinearTransition: undefined,
     useAnimatedScrollHandler: jest.fn(),
     useAnimatedStyle: () => ({}),
@@ -50,7 +49,7 @@ jest.mock('heroui-native', () => {
       ItemDescription: Text
     },
     Separator: () => null,
-    useThemeColor: (colors: string[]) => colors
+    useThemeColor: (colors: string | string[]) => colors
   }
 })
 jest.mock('@/components/generator-scope-menu', () => ({

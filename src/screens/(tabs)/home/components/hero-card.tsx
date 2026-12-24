@@ -20,7 +20,7 @@ import { useSingleFlight } from '@/lib/hooks/use-single-flight'
 import { useTranslation } from '@/lib/i18n'
 import {
   formatMaintenanceLabel,
-  type MaintenanceUrgency,
+  MAINTENANCE_URGENCY_META,
   type NextMaintenanceCardInfo
 } from '@/lib/maintenance/due'
 import { formatHours } from '@/lib/utils/time'
@@ -68,12 +68,6 @@ function statusColorClass(status: GeneratorStatus): string {
   }
 }
 
-function maintenanceLabelColor(urgency: MaintenanceUrgency): string {
-  if (urgency === 'overdue') return 'text-danger'
-  if (urgency === 'due_soon') return 'text-warning'
-  return 'text-muted'
-}
-
 function StatusHeader({
   status,
   isMyActiveSession,
@@ -90,7 +84,7 @@ function StatusHeader({
     <View className="flex-row items-center">
       {isMyActiveSession ? (
         <View className="flex-row items-center gap-1.5">
-          <View className="bg-success/15 size-5 items-center justify-center rounded-md">
+          <View className="bg-success-soft size-5 items-center justify-center rounded-md">
             <SymbolView name="bolt.fill" size={10} tintColor={successColor} />
           </View>
           <Text className="text-success text-xs font-semibold tracking-wide uppercase">
@@ -144,8 +138,7 @@ function TimerText({
 }) {
   return (
     <Text
-      className={`text-center text-[52px] leading-none font-bold tracking-tight ${colorClass}`}
-      style={{ fontVariant: ['tabular-nums'] }}
+      className={`text-center text-[52px] leading-none font-bold tracking-tight tabular-nums ${colorClass}`}
       numberOfLines={1}
       adjustsFontSizeToFit
       maxFontSizeMultiplier={1.3}
@@ -309,13 +302,6 @@ export function HeroCard({
 }: HeroCardProps) {
   const { t } = useTranslation()
   const { run, isPending } = useSingleFlight()
-  const [mutedColor, accentColor, dangerColor, warningColor] = useThemeColor([
-    'muted',
-    'accent',
-    'danger',
-    'warning'
-  ])
-
   const {
     generator,
     statusInfo,
@@ -327,6 +313,13 @@ export function HeroCard({
   } = item
 
   const { status, openSession, restEndsAt, consecutiveRunHours } = statusInfo
+
+  const urgencyMeta = MAINTENANCE_URGENCY_META[nextMaintenance?.urgency ?? 'ok']
+  const [mutedColor, accentColor, urgencyColor] = useThemeColor([
+    'muted',
+    'accent',
+    urgencyMeta.color
+  ])
 
   function maintenanceLabelText(info: NextMaintenanceCardInfo): string {
     if (info.urgency === 'overdue') return t('generator.overdue')
@@ -349,20 +342,6 @@ export function HeroCard({
   }
 
   const clock = { isCurrent, isActive, clockSampleKey }
-
-  const maintenanceIconBg =
-    nextMaintenance?.urgency === 'overdue'
-      ? 'bg-danger/15'
-      : nextMaintenance?.urgency === 'due_soon'
-        ? 'bg-warning/15'
-        : 'bg-default'
-
-  const maintenanceIconColor =
-    nextMaintenance?.urgency === 'overdue'
-      ? dangerColor
-      : nextMaintenance?.urgency === 'due_soon'
-        ? warningColor
-        : mutedColor
 
   return (
     <ScrollView
@@ -451,12 +430,12 @@ export function HeroCard({
         {nextMaintenance ? (
           <InfoRow
             icon="wrench.fill"
-            iconBgClass={maintenanceIconBg}
-            iconColor={maintenanceIconColor}
+            iconBgClass={urgencyMeta.bgClass}
+            iconColor={urgencyColor}
           >
             {nextMaintenance.taskName}
             {' · '}
-            <Text className={maintenanceLabelColor(nextMaintenance.urgency)}>
+            <Text className={urgencyMeta.textClass}>
               {maintenanceLabelText(nextMaintenance)}
             </Text>
           </InfoRow>

@@ -20,7 +20,8 @@ import { useNow } from '@/lib/hooks/use-now'
 import {
   computeAllMaintenanceItems,
   formatMaintenanceLabel,
-  formatScheduleLabel
+  formatScheduleLabel,
+  MAINTENANCE_URGENCY_META
 } from '@/lib/maintenance/due'
 
 export default function MaintenanceScreen() {
@@ -165,15 +166,13 @@ export default function MaintenanceScreen() {
                       </Text>
                     ) : itemInfo && itemInfo.urgency !== 'ok' ? (
                       <Text
-                        className={`text-xs ${itemInfo.urgency === 'overdue' ? 'text-danger' : 'text-warning'}`}
+                        className={`text-xs ${MAINTENANCE_URGENCY_META[itemInfo.urgency].textClass}`}
                       >
                         {formatMaintenanceLabel(itemInfo, t)}
                       </Text>
                     ) : null}
                   </ListGroup.ItemContent>
-                  <ListGroup.ItemSuffix
-                    iconProps={{ size: 14, color: mutedColor }}
-                  />
+                  <ListGroup.ItemSuffix iconProps={{ size: 14 }} />
                 </ListGroup.Item>
               </View>
             )

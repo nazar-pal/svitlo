@@ -99,11 +99,7 @@ export default function ActivityScreen() {
         contentInsetAdjustmentBehavior="automatic"
         onScrollBeginDrag={() => openRowRef.current?.close()}
         itemLayoutAnimation={LinearTransition}
-        contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingBottom: 40,
-          paddingTop: 8
-        }}
+        contentContainerClassName="px-5 pt-2 pb-10"
         keyExtractor={item => item.id}
         ItemSeparatorComponent={ItemSeparator}
         ListHeaderComponent={

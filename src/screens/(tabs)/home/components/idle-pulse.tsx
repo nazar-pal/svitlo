@@ -1,7 +1,7 @@
 import { Canvas, Fill, Shader, Skia, vec } from '@shopify/react-native-skia'
 import { useThemeColor } from 'heroui-native'
 import { useEffect, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import {
   cancelAnimation,
   Easing,
@@ -76,7 +76,7 @@ export function IdlePulse({ color, active }: IdlePulseProps) {
 
   return (
     <View
-      style={StyleSheet.absoluteFill}
+      className="absolute inset-0"
       pointerEvents="none"
       onLayout={e =>
         setLayout({

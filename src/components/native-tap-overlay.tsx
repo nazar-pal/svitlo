@@ -1,3 +1,4 @@
+import { cn } from 'heroui-native'
 import type { ReactNode } from 'react'
 import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import {
@@ -55,7 +56,7 @@ export function NativeTapOverlay({
   accessibilityHint,
   children
 }: Props) {
-  const dimmedClassName = disabled ? `${className ?? ''} opacity-50` : className
+  const dimmedClassName = cn(className, disabled && 'opacity-50')
 
   if (!NEEDS_OVERLAY || !onPress)
     return (

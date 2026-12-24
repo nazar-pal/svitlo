@@ -11,6 +11,7 @@ import { SectionHeader } from '@/components/section-header'
 import { useTranslation } from '@/lib/i18n'
 import {
   formatMaintenanceLabel,
+  MAINTENANCE_URGENCY_META,
   type MaintenanceItemInfo
 } from '@/lib/maintenance/due'
 
@@ -129,7 +130,7 @@ function NoMaintenance({
     testID: 'maintenance-empty',
     icon: 'wrench',
     title: t('maintenanceTab.noMaintenance')
-  }
+  } as const
 
   if (!admin)
     return (
@@ -178,38 +179,13 @@ function MaintenanceListItem({
   onRecord: () => void
 }) {
   const { t } = useTranslation()
-  const [mutedColor, dangerColor, warningColor] = useThemeColor([
-    'muted',
-    'danger',
-    'warning'
-  ])
-
   const { urgency } = item
-
-  const iconColor =
-    urgency === 'overdue'
-      ? dangerColor
-      : urgency === 'due_soon'
-        ? warningColor
-        : mutedColor
-
-  const iconBgClass =
-    urgency === 'overdue'
-      ? 'bg-danger/15'
-      : urgency === 'due_soon'
-        ? 'bg-warning/15'
-        : 'bg-default'
+  const { color, textClass, bgClass } = MAINTENANCE_URGENCY_META[urgency]
+  const [mutedColor, iconColor] = useThemeColor(['muted', color])
 
   const statusText = formatMaintenanceLabel(item, t)
   const generatorTitle =
     generator?.title ?? t('maintenanceTab.unknownGenerator')
-
-  const statusColorClass =
-    urgency === 'overdue'
-      ? 'text-danger'
-      : urgency === 'due_soon'
-        ? 'text-warning'
-        : 'text-muted'
 
   return (
     <Surface variant="secondary">
@@ -223,7 +199,7 @@ function MaintenanceListItem({
             className="flex-row items-center gap-3 active:opacity-80"
           >
             <View
-              className={`${iconBgClass} size-10 items-center justify-center rounded-xl`}
+              className={`${bgClass} size-10 items-center justify-center rounded-xl`}
             >
               <SymbolView name="wrench.fill" size={20} tintColor={iconColor} />
             </View>
@@ -238,7 +214,7 @@ function MaintenanceListItem({
               <Text className="text-muted text-[13px]" numberOfLines={3}>
                 {generatorTitle}
                 {' · '}
-                <Text className={statusColorClass}>{statusText}</Text>
+                <Text className={textClass}>{statusText}</Text>
               </Text>
             </View>
 

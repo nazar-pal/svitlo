@@ -16,6 +16,23 @@ import { usesCalendar, usesHours } from './trigger-type'
 
 export type MaintenanceUrgency = 'overdue' | 'due_soon' | 'ok'
 
+export const MAINTENANCE_URGENCY_META = {
+  overdue: {
+    color: 'danger',
+    textClass: 'text-danger',
+    bgClass: 'bg-danger-soft'
+  },
+  due_soon: {
+    color: 'warning',
+    textClass: 'text-warning',
+    bgClass: 'bg-warning-soft'
+  },
+  ok: { color: 'muted', textClass: 'text-muted', bgClass: 'bg-default' }
+} as const satisfies Record<
+  MaintenanceUrgency,
+  { color: string; textClass: string; bgClass: string }
+>
+
 // ── Shared remaining-time calculation ──────────────────────────────────────
 
 interface RemainingTime {

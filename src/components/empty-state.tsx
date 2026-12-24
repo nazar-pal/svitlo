@@ -1,9 +1,10 @@
 import { SymbolView } from 'expo-symbols'
 import { Button, useThemeColor } from 'heroui-native'
 import { Text, View } from 'react-native'
+import type { SFSymbol } from 'sf-symbols-typescript'
 
 interface EmptyStateProps {
-  icon: string
+  icon: SFSymbol
   title: string
   description?: string
   actionLabel?: string
@@ -23,7 +24,7 @@ export function EmptyState({
 
   return (
     <View testID={testID} className="items-center gap-4 py-12">
-      <SymbolView name={icon as any} size={48} tintColor={mutedColor} />
+      <SymbolView name={icon} size={48} tintColor={mutedColor} />
       <View className="items-center gap-2">
         <Text className="text-foreground text-center text-lg font-semibold">
           {title}

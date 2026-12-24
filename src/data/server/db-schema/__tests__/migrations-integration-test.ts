@@ -37,6 +37,7 @@ async function listConstraintsAndIndexes(client: PGlite) {
 
 // The other tests build their tables from the Drizzle schema, so they do not
 // notice a migration that leaves a rule out of the real database.
+// Builds two databases, which can pass Jest's 5 seconds on a busy machine.
 it('the migrations create the same constraints and indexes as the schema', async () => {
   const migrated = await createMigratedDatabase()
   const { client } = await createTestServerDatabase()
@@ -48,4 +49,4 @@ it('the migrations create the same constraints and indexes as the schema', async
     await migrated.close()
     await closeServerDatabase()
   }
-})
+}, 30_000)

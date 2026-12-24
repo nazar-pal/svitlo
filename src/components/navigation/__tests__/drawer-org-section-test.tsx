@@ -41,7 +41,7 @@ jest.mock('heroui-native', () => {
       ItemTitle: Text
     }),
     Separator: () => null,
-    useThemeColor: () => 'black'
+    useThemeColor: (colors: string | string[]) => colors
   }
 })
 jest.mock('@/components/create-org-dialog', () => ({
